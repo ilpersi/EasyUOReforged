@@ -1,17 +1,18 @@
 ---
 title: "menu Radio"
-description: "Creates a radio button; checking one unchecks the others in the same window or panel."
+description: "Creates a radio button; checking one unchecks the others in the same window, panel or group box."
 kind: subcommand
 category: menu
 syntax: "menu Radio {name} {x} {y} {width} {height} {checked} {text...}"
 menuLogic: ['1.6']
-related: ["menu Check", "menu Panel", "menu Get", "menu Set"]
+related: ["menu Check", "menu Panel", "menu Group", "menu Get", "menu Set"]
 aliases: ["option button"]
 credits: ['scriptuo']
 ---
 
-`menu Radio` creates a radio button. Of the radio buttons with the same parent (a window or a
-[`menu Panel`](/commands/menu/panel/)), only one is checked at a time.
+`menu Radio` creates a radio button. Of the radio buttons with the same parent (a window, a
+[`menu Panel`](/commands/menu/panel/) or a [`menu Group`](/commands/menu/group/)), only one is checked at a
+time.
 
 ## Parameters
 

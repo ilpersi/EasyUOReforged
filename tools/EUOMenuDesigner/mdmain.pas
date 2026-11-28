@@ -1384,7 +1384,7 @@ begin
       if TMdComponent(Sel[Cnt]).Parent=P then List.Add(Sel[Cnt]);
     if (List.Count<2) and not (Op in [aoParentH,aoParentV]) then
     begin
-      ShowMessageText('Select two or more components in the same form or panel.');
+      ShowMessageText('Select two or more components in the same form, panel or group box.');
       Exit;
     end;
     SetLength(Rects,List.Count);
@@ -1394,6 +1394,10 @@ begin
       Rects[Cnt]:=Bounds(C.Left,C.Top,C.Width,C.Height);
     end;
     Par:=Rect(0,0,P.Width,P.Height);
+    // a group box's children are placed inside its frame: centre them in its client area
+    if not P.IsForm and (Engine.Control(P) is TWinControl) then
+      Par:=Rect(0,0,TWinControl(Engine.Control(P)).ClientWidth,
+        TWinControl(Engine.Control(P)).ClientHeight);
     AlignRects(Rects,Op,Par);
     BeforeChange(Self);
     for Cnt:=0 to List.Count-1 do

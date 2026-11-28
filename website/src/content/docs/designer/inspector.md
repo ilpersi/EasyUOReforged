@@ -37,7 +37,7 @@ created:
 | Checked | the creating line of a check box or a radio button |
 | Tooltip, Enabled, Visible | `menu SetProp` after the creating line |
 | Scroll bars, Word wrap (memo) | `menu SetProp` `scrollbars` / `wordwrap` after the creating line, when not the default (both bars, no wrap) |
-| Parent | which form or panel the control is created in ([`menu SetDef parent`](/commands/menu/setdef/)) |
+| Parent | which form, panel or group box the control is created in ([`menu SetDef parent`](/commands/menu/setdef/)) |
 | Items, Selected | [`menu Combo`](/commands/menu/combo/) or [`menu List`](/commands/menu/list/) `add` and `select` |
 | Shape, Line, Fill and their colours | the [`menu Shape`](/commands/menu/shape/) line |
 | Drawing, Stretched | [`menu Image`](/commands/menu/image/create/) drawing lines and [`menu Image Pos`](/commands/menu/image/pos/) |

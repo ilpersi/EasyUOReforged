@@ -15,6 +15,11 @@ unit mdcanvas;
 
   Dragging moves or sizes the real controls; on mouse-up the change goes into the model through
   OnBeforeChange / OnAfterChange, and the form is built again.
+
+  A container's children are placed from its client origin, not its corner (ClientShift). For a
+  form or a panel the two are the same; a group box's client area starts inside its frame, below
+  its caption, so positions inside one (hit-testing, placing, dropping, outlines, guides, the snap
+  area) are counted from there, as the script counts them.
 }
 
 {$mode delphi}{$H+}
@@ -70,6 +75,9 @@ type
     function    Frame(const Box : TRect; HasBox : Boolean; const Handles : array of TRect;
                   Color : TColor) : TMdFrame;
     function    ParentRect(C : TMdComponent) : TRect;
+    function    ClientShift(C : TMdComponent) : TPoint;
+    function    ClientOriginIn(C : TMdComponent) : TPoint;
+    function    ClientArea(C : TMdComponent) : TRect;
     function    Offset(C : TMdComponent) : TPoint;
     function    HitIn(Container : TMdComponent; P : TPoint) : TMdComponent;
     function    HandleRect(const R : TRect; H : TMdHandle) : TRect;
@@ -337,9 +345,48 @@ begin
   while (P<>nil) and not P.IsForm do
   begin
     Ctrl:=FEngine.Control(P);
-    if Ctrl<>nil then Result:=Add(Result,Point(Ctrl.Left,Ctrl.Top));
+    if Ctrl<>nil then Result:=Add(Result,Add(Point(Ctrl.Left,Ctrl.Top),ClientShift(P)));
     P:=P.Parent;
   end;
+end;
+
+// How far a container's client area starts from its corner: nothing for a form or a panel; a
+// group box's starts inside its frame, below its caption (LCL's client area). Read from the real
+// control, whose window the canvas has made (MakeHitTransparent).
+function TMdFormView.ClientShift(C : TMdComponent) : TPoint;
+var
+  Ctrl : TControl;
+  O    : TPoint;
+  K    : TPoint;
+begin
+  Result:=Point(0,0);
+  if C.IsForm or not C.IsContainer then Exit;
+  Ctrl:=FEngine.Control(C);
+  if not (Ctrl is TWinControl) or (Ctrl.Parent=nil) then Exit;
+  if not TWinControl(Ctrl).HandleAllocated or not Ctrl.Parent.HandleAllocated then Exit;
+  O:=TWinControl(Ctrl).ClientOrigin;
+  K:=Ctrl.Parent.ClientToScreen(Point(Ctrl.Left,Ctrl.Top));
+  Result:=Sub(O,K);
+end;
+
+// A container's client origin in the view.
+function TMdFormView.ClientOriginIn(C : TMdComponent) : TPoint;
+begin
+  if C.IsForm then Result:=Point(0,TitleH)
+  else Result:=Add(ViewRect(C).TopLeft,ClientShift(C));
+end;
+
+// A container's client area, in the coordinates its children's rectangles use.
+function TMdFormView.ClientArea(C : TMdComponent) : TRect;
+var
+  Ctrl : TControl;
+begin
+  if C.IsForm then Exit(Rect(0,0,FSurface.Width,FSurface.Height));
+  Ctrl:=FEngine.Control(C);
+  if Ctrl is TWinControl then
+    Exit(Rect(0,0,TWinControl(Ctrl).ClientWidth,TWinControl(Ctrl).ClientHeight));
+  Result:=ParentRect(C);
+  Result:=Rect(0,0,Result.Right-Result.Left,Result.Bottom-Result.Top);
 end;
 
 function TMdFormView.ParentRect(C : TMdComponent) : TRect;
@@ -373,7 +420,7 @@ begin
     if not PtInRect(R,P) then Continue;
     if C.IsContainer then
     begin
-      D:=HitIn(C,Sub(P,R.TopLeft));
+      D:=HitIn(C,Sub(P,Add(R.TopLeft,ClientShift(C))));
       if D<>nil then Exit(D);
     end;
     Exit(C);
@@ -389,7 +436,7 @@ begin
   if Result=nil then Result:=FForm;
 end;
 
-// The form or panel a point drops into, leaving out Skip and what is inside it.
+// The form, panel or group box a point drops into, leaving out Skip and what is inside it.
 function TMdFormView.ContainerAt(P : TPoint; Skip : TMdComponent) : TMdComponent;
 
   function Find(Container : TMdComponent; Q : TPoint) : TMdComponent;
@@ -403,7 +450,7 @@ function TMdFormView.ContainerAt(P : TPoint; Skip : TMdComponent) : TMdComponent
       C:=Container.Child(Cnt);
       if (C=Skip) or not C.IsContainer then Continue;
       R:=ParentRect(C);
-      if PtInRect(R,Q) then Exit(Find(C,Sub(Q,R.TopLeft)));
+      if PtInRect(R,Q) then Exit(Find(C,Sub(Q,Add(R.TopLeft,ClientShift(C)))));
     end;
     Result:=Container;
   end;
@@ -636,8 +683,7 @@ begin
   begin
     Placing:=False;
     Box:=ContainerAt(P,nil);
-    if Box.IsForm then Pos:=Sub(P,Point(0,TitleH))
-    else Pos:=Sub(P,ViewRect(Box).TopLeft);
+    Pos:=Sub(P,ClientOriginIn(Box));
     if Snap.ToGrid and (Snap.Grid>1) then
       Pos:=Point(Round(Pos.X/Snap.Grid)*Snap.Grid,Round(Pos.Y/Snap.Grid)*Snap.Grid);
     if Assigned(OnBeforeChange) then OnBeforeChange(Self);
@@ -754,12 +800,7 @@ begin
   R:=MovedRect(Starts[0],Edges,DX,DY);
   // the parent's client area, in the coordinates the component's rectangle uses
   if C.IsForm then Par:=Rect(0,0,100000,100000)
-  else if C.Parent.IsForm then Par:=Rect(0,0,FSurface.Width,FSurface.Height)
-  else
-  begin
-    Par:=ParentRect(C.Parent);
-    Par:=Rect(0,0,Par.Right-Par.Left,Par.Bottom-Par.Top);
-  end;
+  else Par:=ClientArea(C.Parent);
   S:=SnapRect(R,Edges,Siblings(C),Par,Sn,G);
   DX:=DX+(S.Left-R.Left);
   DY:=DY+(S.Top-R.Top);
@@ -808,8 +849,8 @@ begin
   UpdateMarks;
 end;
 
-// The live positions and sizes into the model; a drop onto another form or panel moves the
-// component into it.
+// The live positions and sizes into the model; a drop onto another form, panel or group box
+// moves the component into it.
 procedure TMdFormView.Commit;
 var
   Cnt  : Integer;
@@ -859,9 +900,7 @@ begin
     Box:=ContainerAt(Drop,C);
     if (Box<>C.Parent) and FDoc.CanMoveTo(C,Box) then
     begin
-      Org:=ViewRect(C).TopLeft;
-      if Box.IsForm then Org:=Sub(Org,Point(0,TitleH))
-      else Org:=Sub(Org,ViewRect(Box).TopLeft);
+      Org:=Sub(ViewRect(C).TopLeft,ClientOriginIn(Box));
       FDoc.MoveTo(C,Box);
       C.Left:=Org.X;
       C.Top:=Org.Y;

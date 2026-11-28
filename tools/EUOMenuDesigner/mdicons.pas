@@ -408,7 +408,14 @@ const
     'co2ullPHWFn1sK5PN29WUjARgCvu1gZOjcHdnJk87ORAl/7mTZMWGoAQWLqQJICQ4J0++zBagJef' +
     'zzcoGWT8PYTT+/826O8Fe74A4++s5KmH8mji1egt8mbDozdVfjiftix+amDrZum6l72xiKi0GhyP' +
     'iMqAV+wGfl3A4OEQZY8m7kVDamt2hHzQBw6ttoI+mB1R+bshtem0iTGpqm0ZNF0V71dxuCs8Kxgq' +
-    '5tIIApR0Nt0OsVSy83oqgs7y8m+k7DZVbvySO4n/7Kd/AfwF9G3x/HYIj78AAAAASUVORK5CYII=');
+    '5tIIApR0Nt0OsVSy83oqgs7y8m+k7DZVbvySO4n/7Kd/AfwF9G3x/HYIj78AAAAASUVORK5CYII=',
+    // group (tgroupbox)
+    'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAACXBIWXMAAA7DAAAOwwHHb6hkAAAA' +
+    'GXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAAK5JREFUSIlj/P//PwMtARNNTaeH' +
+    'BSzYBLUaGbwY//1fz8DAwIZF+td/JsbAa/UM24ixgBE5Dnwm/XtS5v6X588/Rv6i1cwMv/9iamBl' +
+    'ZmDoC/3LwML0/+PBWwwf0OVP3mdm2ZLHJIPVB+aKf/9YKP7nZ2D4z3Cq4h8hx/FbKDLwowt27vz7' +
+    'EDnkh34kj1owasGoBaMWjAgLUOqDk/eZWSDlOfng5H1mFDMZh3yrAgAPQTU5DPlw7gAAAABJRU5E' +
+    'rkJggg==');
 
 ////////////////////////////////////////////////////////////////////////////////
 procedure LoadMdIcons(AList : TImageList);

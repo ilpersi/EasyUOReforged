@@ -28,11 +28,13 @@ against the real program; the few places where it differs on purpose are on
 When a stopped script starts, Reforged reads its text once:
 
 1. A [`menu Reforge Mode`](/commands/menu/reforge/mode/) line decides: `1.5` or `1.6`.
-2. Otherwise, a `menu` line using any of the nine sub-commands only 1.6 has selects the 1.6 logic:
-   [`Form`](/commands/menu/form/), [`Panel`](/commands/menu/panel/), [`Radio`](/commands/menu/radio/),
-   [`GetProp`](/commands/menu/getprop/), [`SetProp`](/commands/menu/setprop/),
-   [`GetDef`](/commands/menu/getdef/), [`SetDef`](/commands/menu/setdef/),
-   [`PushDef`](/commands/menu/pushdef/) and [`PopDef`](/commands/menu/popdef/).
+2. Otherwise, a `menu` line using any of the sub-commands only 1.6 has selects the 1.6 logic:
+   - the nine of EasyUO 1.6: [`Form`](/commands/menu/form/), [`Panel`](/commands/menu/panel/),
+     [`Radio`](/commands/menu/radio/), [`GetProp`](/commands/menu/getprop/),
+     [`SetProp`](/commands/menu/setprop/), [`GetDef`](/commands/menu/getdef/),
+     [`SetDef`](/commands/menu/setdef/), [`PushDef`](/commands/menu/pushdef/) and
+     [`PopDef`](/commands/menu/popdef/);
+   - the controls Reforged adds to the 1.6 logic only: [`Group`](/commands/menu/group/).
 3. Otherwise, the 1.5 logic.
 
 ```euo
@@ -109,6 +111,7 @@ change logic, stop the script and start it again; the windows of the old logic a
 | [menu GetDef](/commands/menu/getdef/) | | ✓ | |
 | [menu GetNum](/commands/menu/getnum/) | ✓ | ✓ | [Differs](/commands/menu/getnum/#15-and-16) |
 | [menu GetProp](/commands/menu/getprop/) | | ✓ | |
+| [menu Group](/commands/menu/group/) (Reforged) | | ✓ | |
 | [menu Hide](/commands/menu/hide/) | ✓ | ✓ | [Differs](/commands/menu/hide/#15-and-16) |
 | [menu HideEUO](/commands/menu/hideeuo/) | ✓ | | ignored by 1.6 |
 | [menu Image Create](/commands/menu/image/create/) | ✓ | ✓ | [Differs](/commands/menu/image/create/#15-and-16) |
@@ -218,7 +221,8 @@ background, in the colour set by [`menu Font BgColor`](/commands/menu/font/bgcol
 
 ## Moving a script from 1.6 to 1.5
 
-The nine 1.6-only sub-commands do nothing in 1.5. Build a single window with
+The 1.6-only sub-commands do nothing in 1.5, and neither do the controls Reforged adds to 1.6 only
+([`menu Group`](/commands/menu/group/)). Build a single window with
 [`menu Window`](/commands/menu/window/size/) and [`menu Show`](/commands/menu/show/) instead of forms, place
 controls directly instead of in panels, use check boxes instead of radio buttons, and read values with
 [`menu Get`](/commands/menu/get/) instead of `menu GetProp`.

@@ -43,6 +43,7 @@ type
     procedure TestButton;
     procedure TestEditHasNoHeight;
     procedure TestMemo;
+    procedure TestGroup;
     procedure TestCheckAlignmentInverted;
     procedure TestRadio;
     procedure TestCombo;
@@ -330,6 +331,28 @@ begin
   Lines(Doc.Form0);
   AssertHas('menu setprop m scrollbars 2');
   AssertHas('menu setprop m wordwrap #true');
+end;
+
+// A group box: its creating line ends with its caption, and the components after it go into it
+// with no setdef parent, as after a panel.
+procedure TMenuDesignerGenerateTests.TestGroup;
+var
+  G : TMdComponent;
+begin
+  G:=Doc.Add(mdtGroup,Doc.Form0,10,10,'opts');
+  G.Text:='Loot options';
+  G.FontSize:=14;
+  Doc.Add(mdtButton,G,5,5,'a');
+  Doc.Add(mdtButton,Doc.Form0,10,100,'d');
+  Lines(Doc.Form0);
+  AssertHas('menu group opts 10 10 150 80 Loot options');
+  AssertTrue('its font before it', IndexOf('menu font size 14')<IndexOf('menu group opts 10 10 150 80 Loot options'));
+  AssertTrue('a goes into it with no setdef parent',
+    IndexOf('menu button a 5 5 80 25 a')>IndexOf('menu group opts 10 10 150 80 Loot options'));
+  AssertHasNot('menu setdef parent opts');
+  AssertTrue('back to form0 for d',
+    Got.LastIndexOf('menu setdef parent form0')<IndexOf('menu button d 10 100 80 25 d'));
+  AssertTrue(Got.LastIndexOf('menu setdef parent form0')>IndexOf('menu button a 5 5 80 25 a'));
 end;
 
 procedure TMenuDesignerGenerateTests.TestCheckAlignmentInverted;

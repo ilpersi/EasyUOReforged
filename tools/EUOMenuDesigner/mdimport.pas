@@ -456,7 +456,7 @@ begin
 
   // Creating lines.
   if (Sub='FORM') or (Sub='PANEL') or (Sub='TEXT') or (Sub='BUTTON') or (Sub='EDIT') or
-     (Sub='MEMO') or (Sub='CHECK') or (Sub='RADIO') or (Sub='SHAPE') then
+     (Sub='MEMO') or (Sub='CHECK') or (Sub='RADIO') or (Sub='SHAPE') or (Sub='GROUP') then
   begin
     ReadCreate(R,R.Word(2));
     Exit;
@@ -737,7 +737,7 @@ begin
       Place(Comp,Menu.RegistryCtrl(Cnt));
     end;
 
-    // whatever is left has no form above it, or a parent that is neither a form nor a panel
+    // whatever is left has no form above it, or a parent that is not a form, panel or group box
     for Cnt:=0 to Menu.RegistryCount-1 do
     begin
       Comp:=TMdComponent(Comps[Cnt]);
@@ -748,12 +748,13 @@ begin
       if (P=nil) or (K<0) then
         Note(LineOf(C),rkNoParent,'"'+Comp.Name+'" is in no window (its container was deleted, '+
           'or is a duplicate nothing can reach). Not loaded.')
-      else if (Menu.RegistryKind(K)=MT_FORM) or (Menu.RegistryKind(K)=MT_PANEL) then
+      else if (Menu.RegistryKind(K)=MT_FORM) or (Menu.RegistryKind(K)=MT_PANEL) or
+              (Menu.RegistryKind(K)=MT_GROUP) then
         Note(LineOf(C),rkNoParent,'"'+Comp.Name+'" is inside "'+Menu.RegistryName(K)+'", '+
           'which is not loaded. Not loaded.')
       else
         Note(LineOf(C),rkBadParent,'"'+Comp.Name+'" is inside "'+Menu.RegistryName(K)+'", '+
-          'which is not a form or a panel. Not loaded.');
+          'which is not a form, a panel or a group box. Not loaded.');
       Comp.Free;
       Comps[Cnt]:=nil;
     end;

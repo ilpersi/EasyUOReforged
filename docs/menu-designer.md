@@ -162,6 +162,7 @@ is mostly a new row plus its tests.
 | list | `MT_LIST` | `menu list create n x y w h` + `add` + `select` | w h | Out-of-range select leaves it alone |
 | image | `MT_IMAGE` | `menu image create n x y w h` + drawing ops + `image pos` | w h | Ellipse and rectangle take corners |
 | shape | `MT_IMAGE` | `menu shape n x y w h st lt lw lc ft fc` | w h | An image at runtime; types 1, 5, 6 are kept square |
+| group | `MT_GROUP` | `menu group n x y w h text` | w h | Reforged only (added 2026-11-28, `docs/menu-controls-prompt.md`); a container whose children are placed from inside its frame, below its caption (the canvas's `ClientShift`) |
 
 ## 4. The saved file
 

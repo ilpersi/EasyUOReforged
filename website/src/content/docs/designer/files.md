@@ -47,7 +47,7 @@ Double-click one to find it: until the next change, the script pane shows the te
   [`menu Font Transparent`](/commands/menu/font/transparent/), [`menu Image PixLine`](/commands/menu/image/pixline/);
 - a line EasyUO 1.6 does nothing with (a value missing or out of range), and an unknown sub-command;
 - a name used twice: 1.6 shows the second control but nothing can reach it;
-- a control that ended up in no window, or inside something that is not a form or a panel;
+- a control that ended up in no window, or inside something that is not a form, a panel or a group box;
 - `menu Delete form0`.
 
 When EasyUO Reforged would run the text under the [1.5 MENU system](/commands/menu/versions/) (it has none of

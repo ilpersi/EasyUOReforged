@@ -12,9 +12,10 @@ colour of its form.
 
 ## Adding
 
-Click a kind of control in the palette, then click the form or a panel. The control goes into the form or
-panel you click, at the grid point nearest the click, with its default size and a free name
-(`button1`, `button2`, ...). **Esc** cancels.
+Click a kind of control in the palette, then click the form, a panel or a group box. The control goes into
+the form, panel or group box you click, at the grid point nearest the click, with its default size and a
+free name (`button1`, `button2`, ...). **Esc** cancels. Inside a [group box](/designer/components/#group),
+positions count from inside its frame, below its caption, as in the script.
 
 A new form comes from *Form → New form*. See [Several forms](/designer/forms/).
 
@@ -37,7 +38,7 @@ The inspector shows the first selected component.
 - A form grows from its right and bottom handles.
 - **Arrow keys** move the selection by one pixel, **Shift+arrows** by one grid step, and **Ctrl+arrows**
   change its size.
-- **Drop** a single control onto a panel, or onto empty space of the form, to move it there.
+- **Drop** a single control onto a panel or a group box, or onto empty space of the form, to move it there.
 
 ## Z-order
 
@@ -48,12 +49,12 @@ order.
 
 ## Aligning
 
-Select two or more controls in the same form or panel, then use the *Arrange* menu or the toolbar. The
+Select two or more controls in the same form, panel or group box, then use the *Arrange* menu or the toolbar. The
 first control you selected stays where it is; the others move to it:
 
 - align left, right, top or bottom edges;
 - align centres, across or down;
-- centre the selection in its form or panel;
+- centre the selection in its form, panel or group box (inside the group box's frame);
 - spread across or down, with equal gaps (three or more controls);
 - same width, height or size.
 
@@ -61,8 +62,8 @@ first control you selected stays where it is; the others move to it:
 
 While you move or resize, an edge or the centre of the control jumps to:
 
-- an edge or the centre of another control in the same form or panel, or of the form or panel itself,
-  when it is within 4 pixels; a pink line shows what it lined up with;
+- an edge or the centre of another control in the same form, panel or group box, or of that container's
+  inside, when it is within 4 pixels; a pink line shows what it lined up with;
 - otherwise, the nearest grid point.
 
 Hold **Alt** to move freely. The *View* menu turns the grid, snapping to the grid and snapping to components

@@ -243,6 +243,17 @@ begin
   C.Text:='Done';
   C.FontName:='Times New Roman';
   Doc.Add(mdtButton,F,5,30,'close');
+  // a group box (Reforged addition) with its own radio pair and a caption in its own font
+  P:=Doc.Add(mdtGroup,F,5,60,'mode');
+  P.Text:='Mode $ of play';
+  P.Width:=150;
+  P.Height:=70;
+  P.FontSize:=12;
+  P.FontColor:=128;
+  P.Color:=12632256;
+  C:=Doc.Add(mdtRadio,P,5,5,'quick');
+  Doc.SetChecked(C,True);
+  Doc.Add(mdtRadio,P,5,25,'careful');
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

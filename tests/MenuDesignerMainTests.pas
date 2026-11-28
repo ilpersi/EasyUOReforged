@@ -53,6 +53,7 @@ type
     procedure TestPaletteIsAlphabetical;
     procedure TestEveryCommandHasAnIcon;
     procedure TestMemoScrollBarsAndWordWrap;
+    procedure TestGroupOnTheCanvas;
   end;
 
 implementation
@@ -618,6 +619,72 @@ begin
   Pick('edit1');
   AssertTrue('an edit has no Scroll bars row', Insp.Strings.IndexOfName('Scroll bars')<0);
   AssertTrue('an edit has no Word wrap row', Insp.Strings.IndexOfName('Word wrap')<0);
+end;
+
+// A group box's children are counted from inside its frame, below its caption, as the script
+// counts them: a click inside it places a component there, the outline lands on the real control,
+// a click finds it, and a click on the caption finds the box.
+procedure TMenuDesignerMainTests.TestGroupOnTheCanvas;
+
+  function FindCtl(W : TWinControl; AClass : TClass; const Cap : String) : TControl;
+  var
+    I : Integer;
+  begin
+    for I:=0 to W.ControlCount-1 do
+    begin
+      if (W.Controls[I] is AClass) and (W.Controls[I].Caption=Cap) then Exit(W.Controls[I]);
+      if W.Controls[I] is TWinControl then
+      begin
+        Result:=FindCtl(TWinControl(W.Controls[I]),AClass,Cap);
+        if Result<>nil then Exit;
+      end;
+    end;
+    Result:=nil;
+  end;
+
+var
+  V     : TMdFormView;
+  GB    : TGroupBox;
+  Btn   : TControl;
+  Shift : TPoint;
+  Want  : TPoint;
+  P     : TPoint;
+  G, B  : TMdComponent;
+  R     : TRect;
+begin
+  Place(0,mdtGroup,40,40);
+  Pick('group1');
+  G:=Picked;
+  AssertTrue('a group box', G.TypeId=mdtGroup);
+  V:=View(0);
+  GB:=TGroupBox(FindCtl(V,TGroupBox,G.Text));
+  AssertTrue('the canvas has it', GB<>nil);
+  Shift:=GB.ClientOrigin;
+  P:=GB.Parent.ClientToScreen(Point(GB.Left,GB.Top));
+  Shift:=Point(Shift.X-P.X,Shift.Y-P.Y);
+  AssertTrue('its inside starts below its caption', (Shift.X>0) and (Shift.Y>10));
+
+  Place(0,mdtButton,G.Left+40,G.Top+40);
+  Pick('button1');
+  B:=Picked;
+  AssertEquals('into the group box', 'group1', B.Parent.Name);
+  V:=View(0);
+  Want:=Point(40-Shift.X,40-Shift.Y);
+  if V.Snap.ToGrid and (V.Snap.Grid>1) then
+    Want:=Point(Round(Want.X/V.Snap.Grid)*V.Snap.Grid,Round(Want.Y/V.Snap.Grid)*V.Snap.Grid);
+  AssertEquals('left, from inside the frame', Want.X, B.Left);
+  AssertEquals('top, from below the caption', Want.Y, B.Top);
+
+  Btn:=FindCtl(V,TCustomControl,B.Text);
+  AssertTrue('the canvas has the button', Btn<>nil);
+  P:=V.ScreenToClient(TWinControl(Btn).ClientOrigin);
+  R:=V.ViewRect(B);
+  AssertEquals('the outline is on the real button', P.X, R.Left);
+  AssertEquals('the outline is on the real button', P.Y, R.Top);
+  AssertTrue('a click on it finds it', V.ComponentAt(Point(R.Left+3,R.Top+3))=B);
+  R:=V.ViewRect(G);
+  AssertTrue('a click on the caption finds the box',
+    V.ComponentAt(Point(R.Left+Shift.X+1,R.Top+2))=G);
 end;
 
 initialization

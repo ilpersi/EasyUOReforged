@@ -211,7 +211,7 @@ def menu_icons(s):
 PALETTE = [('form', None), ('panel', 'tpanel'), ('text', 'tlabel'), ('button', 'tbutton'),
            ('edit', 'tedit'), ('memo', 'tmemo'), ('check', 'tcheckbox'),
            ('radio', 'tradiobutton'), ('combo', 'tcombobox'), ('list', 'tlistbox'),
-           ('image', 'timage'), ('shape', 'tshape')]
+           ('image', 'timage'), ('shape', 'tshape'), ('group', 'tgroupbox')]
 
 
 # ---------------------------------------------------------------------------------------------

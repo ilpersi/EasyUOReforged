@@ -110,6 +110,7 @@ their `menu` lines for you. It opens existing scripts too.
 |---|---|
 | [menu Form](/commands/menu/form/) | Another window. |
 | [menu Panel](/commands/menu/panel/) | An area that holds controls. |
+| [menu Group](/commands/menu/group/) | A frame with a caption that holds controls (Reforged only). |
 | [menu Radio](/commands/menu/radio/) | A radio button. |
 | [menu GetProp](/commands/menu/getprop/) / [menu SetProp](/commands/menu/setprop/) | Reads or changes any property of a control or window. |
 | [menu GetDef](/commands/menu/getdef/) / [menu SetDef](/commands/menu/setdef/) | Reads or changes what new controls are created with, and where they go. |

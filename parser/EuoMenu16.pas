@@ -70,6 +70,17 @@ unit EuoMenu16;
   wrapped display adds no "$": TMemo.Text is the window's text (WM_GETTEXT), not its visual
   lines, and a window rebuilt for either property keeps it.
 
+  Reforged addition: "menu group {name} {x} {y} {w} {h} {text}", a group box (LCL's TGroupBox) as a
+  control type of its own (MT_GROUP), with the same checks as "menu memo". It is a container, built
+  as "menu panel" builds one: the default parent becomes it, even when its name is taken; "menu
+  delete" removes it with its children; and radio buttons in it are a group of their own. Its caption
+  is "text", written as it is (no "$" line break), and "menu get" and "menu set" read and write it
+  too, in statements of their own after the ported chains. Its properties are a panel's plus the
+  caption's font (the MT_GROUP bits in Props); it has no alignment. A child at 0 0 sits inside the
+  frame, below the caption: LCL's client area of a group box starts 2 pixels in and the caption
+  font's height plus 3 down (GetLCLClientBoundsOffset in LCL's win32proc.pp), so a bigger caption
+  font moves the children down with it.
+
   Not done here: the repaint bursts TMenuObj holds while a script rebuilds a visible window.
 
   Read-only views for the MENU designer (tools/EUOMenuDesigner, docs/menu-designer.md), which
@@ -105,6 +116,7 @@ const
   MT_IMAGE   = $200;
   MT_DEFAULT = $400;
   MT_MEMO    = $800;   // Reforged addition
+  MT_GROUP   = $1000;  // Reforged addition
 
   PT_STR  = 1;   // the types 1.6's GetProp returns
   PT_INT  = 2;
@@ -176,6 +188,7 @@ type
     procedure   ButtonCreate(const Name : String; X,Y,W,H : Integer; const Str : String);
     procedure   EditCreate(const Name : String; X,Y,W : Integer; const Str : String);
     procedure   MemoCreate(const Name : String; X,Y,W,H : Integer; const Str : String);
+    procedure   GroupCreate(const Name : String; X,Y,W,H : Integer; const Str : String);
     procedure   CheckCreate(const Name : String; X,Y,W,H : Integer; C : Boolean;
                   const Str : String; Radio : Boolean);
     procedure   ComboCreate(const Name : String; X,Y,W : Integer);
@@ -232,27 +245,28 @@ const
   PI_SCROLLBARS = 19;  PI_WORDWRAP = 20;
 
   // The table at $4cd9d0, plus MT_MEMO wherever edit has the property, plus the memo's own
-  // rows (Reforged additions) at the end.
+  // rows (Reforged additions) at the end. MT_GROUP (a Reforged addition) has a panel's
+  // properties, its caption ("text") and the caption's font.
   Props : array[0..20] of TPropRow = (
     (Name:'alignment'; Id:PI_ALIGNMENT;    PType:PT_INT;  Mask:$464),
     (Name:'checked';   Id:PI_CHECKED;      PType:PT_BOOL; Mask:$060),
-    (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO),
-    (Name:'enabled';   Id:PI_ENABLED;      PType:PT_BOOL; Mask:$3FF or MT_MEMO),
-    (Name:'fontcolor'; Id:PI_FONTCOLOR;    PType:PT_INT;  Mask:$5FC or MT_MEMO),
-    (Name:'fontname';  Id:PI_FONTNAME;     PType:PT_STR;  Mask:$5FC or MT_MEMO),
-    (Name:'fontsize';  Id:PI_FONTSIZE;     PType:PT_INT;  Mask:$5FC or MT_MEMO),
-    (Name:'fontstyle'; Id:PI_FONTSTYLE;    PType:PT_INT;  Mask:$5FC or MT_MEMO),
+    (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO or MT_GROUP),
+    (Name:'enabled';   Id:PI_ENABLED;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP),
+    (Name:'fontcolor'; Id:PI_FONTCOLOR;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP),
+    (Name:'fontname';  Id:PI_FONTNAME;     PType:PT_STR;  Mask:$5FC or MT_MEMO or MT_GROUP),
+    (Name:'fontsize';  Id:PI_FONTSIZE;     PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP),
+    (Name:'fontstyle'; Id:PI_FONTSTYLE;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP),
     (Name:'height';    Id:PI_CLIENTHEIGHT; PType:PT_INT;  Mask:MT_FORM),
-    (Name:'height';    Id:PI_HEIGHT;       PType:PT_INT;  Mask:$3FE or MT_MEMO),
-    (Name:'left';      Id:PI_LEFT;         PType:PT_INT;  Mask:$3FF or MT_MEMO),
-    (Name:'parent';    Id:PI_PARENT;       PType:PT_STR;  Mask:$7FE or MT_MEMO),
-    (Name:'text';      Id:PI_CAPTION;      PType:PT_STR;  Mask:$06D),
+    (Name:'height';    Id:PI_HEIGHT;       PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP),
+    (Name:'left';      Id:PI_LEFT;         PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP),
+    (Name:'parent';    Id:PI_PARENT;       PType:PT_STR;  Mask:$7FE or MT_MEMO or MT_GROUP),
+    (Name:'text';      Id:PI_CAPTION;      PType:PT_STR;  Mask:$06D or MT_GROUP),
     (Name:'text';      Id:PI_TEXT;         PType:PT_STR;  Mask:MT_EDIT or MT_MEMO),
-    (Name:'tooltip';   Id:PI_TOOLTIP;      PType:PT_STR;  Mask:$3FF or MT_MEMO),
-    (Name:'top';       Id:PI_TOP;          PType:PT_INT;  Mask:$3FF or MT_MEMO),
-    (Name:'visible';   Id:PI_VISIBLE;      PType:PT_BOOL; Mask:$3FF or MT_MEMO),
+    (Name:'tooltip';   Id:PI_TOOLTIP;      PType:PT_STR;  Mask:$3FF or MT_MEMO or MT_GROUP),
+    (Name:'top';       Id:PI_TOP;          PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP),
+    (Name:'visible';   Id:PI_VISIBLE;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP),
     (Name:'width';     Id:PI_CLIENTWIDTH;  PType:PT_INT;  Mask:MT_FORM),
-    (Name:'width';     Id:PI_WIDTH;        PType:PT_INT;  Mask:$3FE or MT_MEMO),
+    (Name:'width';     Id:PI_WIDTH;        PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP),
     (Name:'scrollbars'; Id:PI_SCROLLBARS;  PType:PT_INT;  Mask:MT_MEMO),
     (Name:'wordwrap';  Id:PI_WORDWRAP;     PType:PT_BOOL; Mask:MT_MEMO));
 
@@ -925,6 +939,7 @@ end;
 procedure TMenu16.Get(const Name : String);
 var
   C : TControl;
+  Item : TMenu16Item;   // Reforged addition, for a group box's caption
 begin
   MenuRes:='N/A';
   C:=FindCtrl(Name);
@@ -944,6 +959,9 @@ begin
   end
   else if C is TCheckBox then
     if TCheckBox(C).Checked then MenuRes:='-1' else MenuRes:='0';
+
+  // Reforged addition: a group box's caption.
+  if (C is TGroupBox) and Find(Name,Item) then MenuRes:=CaptionOf(Item,C);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -966,6 +984,9 @@ begin
     TRadioButton(C).Checked:=StrToIntDef(Str,0)<>0
   else if C is TCheckBox then
     TCheckBox(C).Checked:=StrToIntDef(Str,0)<>0;
+
+  // Reforged addition: a group box's caption, "$" as written.
+  if C is TGroupBox then SetCaption(Item,C,Str);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1095,6 +1116,27 @@ begin
   NewMemo.Parent:=DefBox;
   Created.Add(NewMemo);
   AddCtrl(NewMemo,Name,MT_MEMO);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: a group box, a container as PanelCreate makes one, with a caption in the
+// default font. The default parent becomes it even when its name is taken, as with a panel.
+procedure TMenu16.GroupCreate(const Name : String; X,Y,W,H : Integer; const Str : String);
+var
+  NewGroup : TGroupBox;
+begin
+  NewGroup:=TGroupBox.Create(nil);
+  NewGroup.Left:=X;
+  NewGroup.Top:=Y;
+  NewGroup.Width:=W;
+  NewGroup.Height:=H;
+  NewGroup.Font.Assign(Def.Font);
+  NewGroup.Color:=Def.Color;
+  NewGroup.ShowHint:=True;
+  NewGroup.Parent:=DefBox;
+  Created.Add(NewGroup);
+  SetCaption(AddCtrl(NewGroup,Name,MT_GROUP),NewGroup,Str);
+  SetDefParent(NewGroup);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1724,6 +1766,15 @@ begin
       ImageCreate(P[3].Str,P[4].Int,P[5].Int,P[6].Int,P[7].Int);
     end;
     RunImage;
+  end
+
+  // Reforged addition (see the header).
+  else if Sub='GROUP' then
+  begin
+    if P.Count<7 then Exit;
+    if not(P[3].IntValid and P[4].IntValid) then Exit;
+    if not(P[5].CardValid and P[6].CardValid) then Exit;
+    GroupCreate(P[2].Str,P[3].Int,P[4].Int,P[5].Int,P[6].Int,Rest(7));
   end;
 end;
 

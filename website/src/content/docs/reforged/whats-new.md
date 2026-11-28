@@ -117,6 +117,10 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
 - **[`menu Memo`](/commands/menu/memo/)**: a multi-line, scrollable text field for menu windows. Under the
   1.6 `menu`, its own properties `wordwrap` (break long lines at the right edge) and `scrollbars` (which bars
   it has) are set with [`menu SetProp`](/commands/menu/setprop/).
+- **[`menu Group`](/commands/menu/group/)**: a group box for menu windows, a frame with a caption that holds
+  other controls the way a panel does. Radio buttons in different group boxes are separate groups, and
+  [`menu Get`](/commands/menu/get/) / [`menu Set`](/commands/menu/set/) read and change the caption. It
+  belongs to the 1.6 `menu` only, so a script that uses it runs under that one by itself.
 - **[`#ReforgedVer`](/variables/reforgedver/)**: the build version of EasyUO Reforged.
   [`#EUOVer`](/variables/euover/) still returns `1_50_00`, so existing version checks keep working.
 

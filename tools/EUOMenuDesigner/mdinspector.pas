@@ -672,7 +672,7 @@ begin
     P:=FDoc.FindName(Trim(V));
     if (P=nil) or not FDoc.CanMoveTo(C,P) then
     begin
-      Problem:='"'+V+'" is not a form or a panel this can go into.';
+      Problem:='"'+V+'" is not a form, panel or group box this can go into.';
       Exit;
     end;
     FDoc.MoveTo(C,P);

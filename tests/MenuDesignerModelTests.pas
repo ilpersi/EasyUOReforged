@@ -31,6 +31,7 @@ type
     procedure TestContainment;
     procedure TestRadioGroupsByParent;
     procedure TestMovingACheckedRadio;
+    procedure TestGroupIsAContainer;
     procedure TestCloneIsDeepAndEqual;
     procedure TestPropertiesFromEuoMenu16;
     procedure TestEveryKindHasARow;
@@ -192,6 +193,35 @@ begin
   AssertFalse(R2.Checked);
 end;
 
+// A group box holds components as a panel does, and gets its name as its caption.
+procedure TMenuDesignerModelTests.TestGroupIsAContainer;
+var
+  G, H, B, R1, R2, R3 : TMdComponent;
+begin
+  G:=Doc.Add(mdtGroup,Doc.Form0,10,10,'g');
+  AssertTrue(G.IsContainer);
+  AssertEquals('its name as its caption', 'g', G.Text);
+  AssertEquals('Reforged only', True, G.Row.Reforged);
+  H:=Doc.Add(mdtGroup,G,5,5,'h');
+  B:=Doc.Add(mdtButton,Doc.Form0,0,100,'b');
+  AssertTrue('into a group box', Doc.CanMoveTo(B,G));
+  AssertTrue('into one inside another', Doc.CanMoveTo(B,H));
+  AssertFalse('not into its own child', Doc.CanMoveTo(G,H));
+  AssertFalse('nor into a button', Doc.CanMoveTo(G,B));
+  Doc.MoveTo(B,H);
+  AssertTrue(B.Parent=H);
+  AssertTrue(B.FormOf=Doc.Form0);
+  R1:=Doc.Add(mdtRadio,G,0,40,'r1');
+  R2:=Doc.Add(mdtRadio,H,0,40,'r2');
+  R3:=Doc.Add(mdtRadio,G,0,60,'r3');
+  Doc.SetChecked(R1,True);
+  Doc.SetChecked(R2,True);
+  AssertTrue('another box: kept', R1.Checked);
+  Doc.SetChecked(R3,True);
+  AssertFalse('the same box: unchecked', R1.Checked);
+  AssertTrue(R2.Checked);
+end;
+
 procedure TMenuDesignerModelTests.TestCloneIsDeepAndEqual;
 var
   Dup  : TMdDocument;
@@ -238,6 +268,14 @@ begin
   AssertFalse('an edit has no scroll bars', MdTypeHasProp(mdtEdit,'scrollbars'));
   AssertFalse('an edit does not wrap', MdTypeHasProp(mdtEdit,'wordwrap'));
   AssertFalse('a form does not wrap', MdTypeHasProp(mdtForm,'wordwrap'));
+  AssertTrue('a group box has a caption', MdTypeHasProp(mdtGroup,'text'));
+  AssertTrue('in a font', MdTypeHasProp(mdtGroup,'fontname'));
+  AssertTrue('and a colour', MdTypeHasProp(mdtGroup,'color'));
+  AssertTrue(MdTypeHasProp(mdtGroup,'fontcolor'));
+  AssertTrue(MdTypeHasProp(mdtGroup,'parent'));
+  AssertFalse('no alignment', MdTypeHasProp(mdtGroup,'alignment'));
+  AssertFalse(MdTypeHasProp(mdtGroup,'checked'));
+  AssertFalse(MdTypeHasProp(mdtGroup,'scrollbars'));
 end;
 
 // Every property in EuoMenu16's table has a row in the designer's, and every MT_* kind but
@@ -260,7 +298,7 @@ begin
   for T:=Low(TMdType) to High(TMdType) do
     Kinds:=Kinds or MdTypeRows[T].Kind;
   AssertEquals('every control kind', MT_FORM or MT_PANEL or MT_TEXT or MT_BUTTON or MT_EDIT or
-    MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO, Kinds);
+    MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO or MT_GROUP, Kinds);
 end;
 
 procedure TMenuDesignerModelTests.TestTypeByName;

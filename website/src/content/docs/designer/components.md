@@ -21,6 +21,15 @@ An area that groups controls: [`menu Panel`](/commands/menu/panel/). It takes th
 created, has no border, and is often the colour of its form, so the canvas draws a thin frame around
 it. Radio buttons in different panels belong to different groups.
 
+## Group
+
+A group box: [`menu Group`](/commands/menu/group/), a frame with a caption that holds controls as a panel
+does. It is a Reforged addition: real EasyUO 1.6 ignores the line, and the palette marks it *Reforged
+only*. Drop controls onto it as onto a panel. Their positions count from inside its frame, below its
+caption, as the script counts them, so a control at 0, 0 sits under the caption. The caption is its
+**Text**, in its own font and **Font colour**. **Colour** is the background inside it. Radio buttons in
+different group boxes belong to different groups.
+
 ## Text
 
 A label: [`menu Text`](/commands/menu/text/). It fits itself to its words, and `$` in its text is a line
@@ -55,8 +64,8 @@ writes what gives the side you chose.
 
 ## Radio
 
-A radio button: [`menu Radio`](/commands/menu/radio/). Radio buttons in the same form or panel are one
-group: checking one unchecks the others, in the designer as in the script.
+A radio button: [`menu Radio`](/commands/menu/radio/). Radio buttons in the same form, panel or group
+box are one group: checking one unchecks the others, in the designer as in the script.
 
 ## Combo
 

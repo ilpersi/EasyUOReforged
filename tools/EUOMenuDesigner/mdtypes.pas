@@ -20,7 +20,7 @@ uses
 
 type
   TMdType = (mdtForm, mdtPanel, mdtText, mdtButton, mdtEdit, mdtMemo, mdtCheck, mdtRadio,
-             mdtCombo, mdtList, mdtImage, mdtShape);
+             mdtCombo, mdtList, mdtImage, mdtShape, mdtGroup);
 
   // How one of a type's sizes reaches the script.
   TMdSize = (szLine,    // on the creating line
@@ -38,7 +38,7 @@ type
     Create      : String;   // the creating line, with {fields} the generator fills in
     W, H        : TMdSize;
     DefW, DefH  : Integer;  // size of a new one (for szFit sizes: what the canvas shows first)
-    Container   : Boolean;  // forms and panels: the default parent becomes it
+    Container   : Boolean;  // forms, panels, group boxes: the default parent becomes it
     Items       : Boolean;  // combo and list: items and a selection
     Drawing     : Boolean;  // image: drawing operations
     DollarBreak : Boolean;  // '$' in its text is a line break
@@ -89,7 +89,10 @@ const
     (Name:'shape';  Kind:MT_IMAGE;
      Create:'menu shape {name} {x} {y} {bw} {bh} {style} {linetype} {linewidth} {linecolor} {filltype} {fillcolor}';
      W:szLine; H:szLine; DefW:50; DefH:50; Container:False; Items:False; Drawing:False;
-     DollarBreak:False; HasText:False; Align:maNone; Reforged:False));
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:False),
+    (Name:'group';  Kind:MT_GROUP;  Create:'menu group {name} {x} {y} {w} {h} {text}';
+     W:szLine; H:szLine; DefW:150; DefH:80; Container:True; Items:False; Drawing:False;
+     DollarBreak:False; HasText:True; Align:maNone; Reforged:True));
 
 type
   TMdEditor = (edText, edInt, edBool, edColor, edFontName, edFontStyle, edAlign, edParent,
@@ -126,9 +129,9 @@ const
 
   // Every sub-command TMenu16.Run dispatches is in one of these three lists.
   // Written by the generator (and read by the importer):
-  MdSubsWritten : array[0..17] of String = (
+  MdSubsWritten : array[0..18] of String = (
     'FORM', 'PANEL', 'TEXT', 'BUTTON', 'EDIT', 'MEMO', 'CHECK', 'RADIO', 'COMBO', 'LIST',
-    'SHAPE', 'IMAGE', 'WINDOW', 'FONT', 'SETDEF', 'SETPROP', 'SHOW', 'DELETE');
+    'SHAPE', 'IMAGE', 'WINDOW', 'FONT', 'SETDEF', 'SETPROP', 'SHOW', 'DELETE', 'GROUP');
   // Read by the importer, never written:
   MdSubsRead : array[0..4] of String = (
     'HIDE', 'CLEAR', 'PUSHDEF', 'POPDEF', 'SET');

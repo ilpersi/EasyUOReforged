@@ -1,0 +1,138 @@
+; menu-group-hand-test.euo -- hand test of MENU GROUP, the group box (EasyUO Reforged, 1.6 logic).
+; No client needed. Run it in the editor (Play) and follow the lines in the Output panel: each
+; step says what to look at, then waits up to three minutes for Yes or No in the menu window.
+; Every check logs PASS or FAIL; the last line gives the totals.
+;
+; The window shows two group boxes with a pair of radio buttons each (Size, and a light green
+; Speed with a dark red caption), and below them a box Outer holding a button In and a box Inner
+; with a bigger caption holding the word deep.
+
+menu reforge mode 1.6
+
+set %pass 0
+set %fail 0
+
+menu Clear
+menu Window Title menu group hand test
+menu Window Size 420 290
+
+menu Group size 10 5 190 90 Size
+menu Radio small 10 5 150 20 #true Small
+menu Radio large 10 30 150 20 #false Large
+menu SetDef parent form0
+
+menu Group speed 210 5 200 90 Speed
+menu Radio slow 10 5 150 20 #true Slow
+menu Radio fast 10 30 150 20 #false Fast
+menu SetProp speed color 12648384        ; $C0FFC0: light green
+menu SetProp slow color 12648384
+menu SetProp fast color 12648384
+menu SetProp speed fontcolor 192         ; $0000C0: dark red
+menu SetDef parent form0
+
+menu Group outer 10 105 400 140 Outer
+menu Button inbtn 0 0 60 22 In
+menu Font Size 14
+menu Group inner 120 5 260 100 Inner big font
+menu Font Size 10
+menu Text deep 0 0 deep
+menu SetDef parent form0
+
+menu Button yes 120 255 80 25 Yes
+menu Button no 220 255 80 25 No
+menu Show
+
+; what the script reads back, before anyone clicks
+menu Get size
+gosub check get_returns_the_caption #MenuRes Size
+menu GetProp small parent
+gosub check radio_is_in_its_box #MenuRes size
+menu GetProp inbtn left
+gosub check child_left_reads_0 #MenuRes 0
+menu GetProp inbtn top
+gosub check child_top_reads_0 #MenuRes 0
+menu GetProp inner parent
+gosub check box_in_a_box #MenuRes outer
+menu GetProp deep parent
+gosub check text_in_the_inner_box #MenuRes inner
+menu GetProp speed color
+gosub check box_colour #MenuRes 12648384
+
+log STEP 1 - Look at the window.
+log Two boxes at the top: Size and Speed. Each is a thin frame with its caption on the top edge.
+log Speed is light green inside and its caption is dark red.
+log Below them the box Outer: its button In sits just inside the left edge and right under the caption - not on the frame.
+log Inside Outer the box Inner has a bigger caption and the word deep right under it.
+log Click Yes if all that is so - No if not.
+gosub ask the_boxes_look_right
+
+log STEP 2 - In the Size box click Large. Then in the Speed box click Fast. Then click Yes.
+gosub ask radio_step_answered
+menu Get large
+gosub check large_checked #MenuRes -1
+menu Get small
+gosub check small_unchecked_by_large #MenuRes 0
+menu Get fast
+gosub check fast_checked #MenuRes -1
+menu Get slow
+gosub check slow_unchecked_by_fast #MenuRes 0
+
+menu Set size Changed
+menu SetProp speed fontsize 14
+menu Get size
+gosub check set_changes_the_caption #MenuRes Changed
+log STEP 3 - The first box's caption now reads Changed.
+log The Speed caption is bigger and its two radio buttons moved down with it - still below the caption and not over it.
+log Click Yes if so - No if not.
+gosub ask caption_and_font_change
+
+menu SetProp outer visible #false
+menu GetProp outer visible
+gosub check hidden #MenuRes 0
+log STEP 4 - The Outer box and everything in it are hidden. The rest is still there.
+log Click Yes if so - No if not.
+gosub ask hiding_hides_the_contents
+menu SetProp outer visible #true
+
+menu Delete outer
+set #MenuRes none
+menu GetProp inbtn left
+gosub check its_button_deleted_with_it #MenuRes none
+menu GetProp deep left
+gosub check its_inner_text_deleted_with_it #MenuRes none
+log STEP 5 - Outer was shown again and then deleted: it is gone with everything in it.
+log Size and Speed are still there. Click Yes if so - No if not.
+gosub ask delete_removes_the_contents
+
+menu Hide
+log menu group hand test: %pass passed and %fail failed
+halt
+
+sub check
+  if %2 = %3
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 expected %3 got %2
+  }
+return
+
+; Waits for Yes or No in the menu window; anything else counts as No.
+sub ask
+  set #MenuButton N/A
+  waitfor #MenuButton <> N/A 180s
+  if #MenuButton = yes
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 answer #MenuButton
+  }
+return

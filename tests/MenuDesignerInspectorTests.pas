@@ -43,6 +43,7 @@ type
     procedure TestARefusedValueIsShownAsItWas;
     procedure TestTheLinesDialogShowsItsButtons;
     procedure TestRowsAreInAlphabeticalOrder;
+    procedure TestGroupRows;
   end;
 
 implementation
@@ -258,6 +259,34 @@ begin
       Inc(Cnt);
       Check(C);
     end;
+end;
+
+// A group box: a caption in a font and colours, no alignment; and a place the Parent row offers.
+procedure TMenuDesignerInspectorTests.TestGroupRows;
+var
+  G, B : TMdComponent;
+begin
+  G:=Doc.Add(mdtGroup,Doc.Form0,10,10,'g');
+  B:=Doc.Add(mdtButton,Doc.Form0,10,120,'b');
+  Current:=G;
+  Insp.ShowComponent(Doc,G);
+  Settle;
+  RowOf('Text');
+  RowOf('Font');
+  RowOf('Font size');
+  RowOf('Font colour');
+  RowOf('Colour');
+  RowOf('Parent');
+  AssertTrue('no alignment', Insp.Strings.IndexOfName('Alignment')<0);
+  AssertTrue('no checked', Insp.Strings.IndexOfName('Checked')<0);
+  TypeInto(RowOf('Text'),'Loot options');
+  PressEnter;
+  AssertEquals('the caption', 'Loot options', G.Text);
+  Current:=B;
+  Insp.ShowComponent(Doc,B);
+  Settle;
+  AssertTrue('the Parent row offers the group box',
+    Insp.ItemProps['Parent'].PickList.IndexOf('g')>=0);
 end;
 
 initialization

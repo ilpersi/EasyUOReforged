@@ -438,6 +438,11 @@ begin
     Warn(['menu reforge mode 1.5','menu form f 0 0 100 100 Title','halt']));
   AssertEquals('1.5',Res.MenuLogic);
 
+  AssertEquals('a group box selects 1.6','',Warn(['menu group g 10 10 100 60 Options','halt']));
+  AssertEquals('1.6',Res.MenuLogic);
+  AssertEquals('a group box, with 1.5 forced','menu-logic@2',
+    Warn(['menu reforge mode 1.5','menu group g 10 10 100 60 Options','halt']));
+
   AssertEquals('1.5 only, under 1.6','menu-logic@2',
     Warn(['menu form f 0 0 100 100 Title','menu hideeuo','halt']));
 

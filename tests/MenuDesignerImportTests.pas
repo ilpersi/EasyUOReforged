@@ -42,6 +42,7 @@ type
     procedure TestRightAlignedText;
     procedure TestCheckAndRadioAlignment;
     procedure TestRadioGroups;
+    procedure TestGroupBox;
     procedure TestComboAndList;
     procedure TestSetChangesState;
     procedure TestShapeSqueezed;
@@ -275,6 +276,33 @@ begin
   AssertFalse('b unchecked a', C('a').Checked);
   AssertTrue(C('b').Checked);
   AssertTrue('another parent', C('c').Checked);
+end;
+
+// A group box comes back with its caption, font and colour, and holds what was created after it.
+procedure TMenuDesignerImportTests.TestGroupBox;
+begin
+  Load(['menu font size 14', 'menu group opts 10 10 160 90 Loot options', 'menu font size 10',
+    'menu radio a 5 5 80 20 1 Gold', 'menu radio b 5 30 80 20 0 Gems',
+    'menu group inner 90 5 60 60 In', 'menu button go 0 0 40 20 Go',
+    'menu setdef parent form0', 'menu radio c 10 120 80 20 1 Other',
+    'menu setprop opts color 255', 'menu setprop opts fontcolor 16711680',
+    'menu set inner Inside $ box']);
+  AssertEquals('nothing reported', '', Kinds);
+  AssertTrue('a group box', C('opts').TypeId=mdtGroup);
+  AssertEquals('Loot options', C('opts').Text);
+  AssertEquals(14, C('opts').FontSize);
+  AssertEquals(255, C('opts').Color);
+  AssertEquals(16711680, C('opts').FontColor);
+  AssertEquals(10, C('opts').Left);
+  AssertEquals(160, C('opts').Width);
+  AssertEquals('opts', C('a').Parent.Name);
+  AssertEquals('opts', C('inner').Parent.Name);
+  AssertEquals('inner', C('go').Parent.Name);
+  AssertEquals('form0', C('c').Parent.Name);
+  AssertEquals('z-order kept', 'a', C('opts').Child(0).Name);
+  AssertTrue('a checked in its box', C('a').Checked);
+  AssertTrue('c checked in form0', C('c').Checked);
+  AssertEquals('menu set, $ as written', 'Inside $ box', C('inner').Text);
 end;
 
 procedure TMenuDesignerImportTests.TestComboAndList;

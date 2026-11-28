@@ -33,7 +33,8 @@ halt
 ## 1.5 and 1.6
 
 - **1.5:** removes every control with that name.
-- **1.6:** removes the one control the name belongs to. For a window ([`menu Form`](/commands/menu/form/)) or
-  a [`menu Panel`](/commands/menu/panel/), everything in it goes too: what has a name is removed, what has
+- **1.6:** removes the one control the name belongs to. For a window ([`menu Form`](/commands/menu/form/)),
+  a [`menu Panel`](/commands/menu/panel/) or a [`menu Group`](/commands/menu/group/), everything in it goes
+  too: what has a name is removed, what has
   none disappears. `menu Delete form0` removes the main window until the script is started again;
   [`menu Show`](/commands/menu/show/), [`menu Hide`](/commands/menu/hide/) and `menu Window` then do nothing.

@@ -26,7 +26,7 @@ no game client.
 - **Palette** (top left): one button per kind of control, in alphabetical order. Click one, then click the
   form where it goes.
 - **Structure** (left): every form, panel and control as a tree. Click one to select it; drag one onto a
-  form or a panel to move it there.
+  form, a panel or a group box to move it there.
 - **Canvas** (centre): one tab per form. The form is built by the same MENU code that runs your scripts,
   so what you see is what the script shows.
 - **Inspector** (right): the properties of the selected component. See [The inspector](/designer/inspector/).

@@ -20,6 +20,7 @@ source: wiki
 | [Text](/commands/menu/text/) | Its text; `$` does **not** start a new line here. |
 | [Button](/commands/menu/button/) | Its caption. |
 | [Check](/commands/menu/check/) | Checked with any number other than 0 (`#true`), unchecked with `0` (`#false`). |
+| [Group](/commands/menu/group/) (1.6 only, Reforged) | Its caption; `$` stays a `$`. |
 
 Drop-down lists and list boxes are changed with [`menu Combo`](/commands/menu/combo/) and
 [`menu List`](/commands/menu/list/) instead. If several controls share the name, all of them change.
