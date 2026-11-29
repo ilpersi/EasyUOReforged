@@ -90,7 +90,7 @@ function ParseDrawOp(const KindWord : String; Words : TStrings; First : Integer;
 implementation
 
 uses
-  Graphics, mdgenerate;
+  Graphics, ComCtrls, mdgenerate;
 
 ////////////////////////////////////////////////////////////////////////////////
 // The model of a text, report in hand: what most callers want.
@@ -213,6 +213,7 @@ end;
 
 function TMdImporter.GetProp(const Name, Prop : String) : String;
 begin
+  Menu.MenuRes:='';   // a property the control lacks leaves #MenuRes as it was
   RunMenuLine(Menu,'menu getprop '+Name+' '+Prop);
   Result:=Menu.MenuRes;
 end;
@@ -456,7 +457,8 @@ begin
 
   // Creating lines.
   if (Sub='FORM') or (Sub='PANEL') or (Sub='TEXT') or (Sub='BUTTON') or (Sub='EDIT') or
-     (Sub='MEMO') or (Sub='CHECK') or (Sub='RADIO') or (Sub='SHAPE') or (Sub='GROUP') then
+     (Sub='MEMO') or (Sub='CHECK') or (Sub='RADIO') or (Sub='SHAPE') or (Sub='GROUP') or
+     (Sub='TABS') or (Sub='PAGE') then
   begin
     ReadCreate(R,R.Word(2));
     Exit;
@@ -586,19 +588,28 @@ begin
   if Name=MdForm0Name then Result:=Doc.Form0
   else Result:=TMdComponent.Create(Ty);
   Result.Name:=Name;
-  Result.Left:=Prop('left',0);
-  Result.Top:=Prop('top',0);
-  Result.Width:=Prop('width',0);
-  Result.Height:=Prop('height',0);
+  if MdTypeHasProp(Ty,'left') then
+  begin
+    Result.Left:=Prop('left',0);
+    Result.Top:=Prop('top',0);
+    Result.Width:=Prop('width',0);
+    Result.Height:=Prop('height',0);
+  end
+  else
+  begin
+    // a page fills its tab control
+    Result.Width:=C.Width;
+    Result.Height:=C.Height;
+  end;
   if MdTypeHasProp(Ty,'text') then
   begin
     Result.Text:=GetProp(Name,'text');
     if Ty=mdtMemo then Result.Text:=StringReplace(Result.Text,'$',#13#10,[rfReplaceAll]);
   end;
-  Result.Tooltip:=GetProp(Name,'tooltip');
-  Result.Enabled:=Prop('enabled',-1)<>0;
+  if MdTypeHasProp(Ty,'tooltip') then Result.Tooltip:=GetProp(Name,'tooltip');
+  if MdTypeHasProp(Ty,'enabled') then Result.Enabled:=Prop('enabled',-1)<>0;
   if Ty=mdtForm then Result.Visible:=(T<>nil) and T.Shown
-  else Result.Visible:=Prop('visible',-1)<>0;
+  else if MdTypeHasProp(Ty,'visible') then Result.Visible:=Prop('visible',-1)<>0;
   if MdTypeHasProp(Ty,'checked') then Result.Checked:=Prop('checked',0)<>0;
   if MdTypeHasProp(Ty,'color') then Result.Color:=Prop('color',MdDefColor);
   if MdTypeHasProp(Ty,'fontname') then
@@ -606,8 +617,15 @@ begin
     Result.FontName:=GetProp(Name,'fontname');
     Result.FontSize:=Prop('fontsize',MdDefFontSize);
     Result.FontStyle:=Prop('fontstyle',0);
-    Result.FontColor:=Prop('fontcolor',0);
+    if MdTypeHasProp(Ty,'fontcolor') then Result.FontColor:=Prop('fontcolor',0);
   end;
+  if MdTypeHasProp(Ty,'page') then
+  begin
+    Result.ActivePage:=Prop('page',1);
+    if Result.ActivePage<1 then Result.ActivePage:=1;
+    Result.ShownPage:=Result.ActivePage;
+  end;
+  if MdTypeHasProp(Ty,'tabposition') then Result.TabPosition:=Prop('tabposition',0);
   if MdTypeHasProp(Ty,'scrollbars') then Result.ScrollBars:=Prop('scrollbars',MdDefScrollBars);
   if MdTypeHasProp(Ty,'wordwrap') then Result.WordWrap:=Prop('wordwrap',0)<>0;
   case MdTypeRows[Ty].Align of
@@ -693,7 +711,13 @@ var
     else Box:=TWinControl(Ctrl);
     for I:=0 to Box.ControlCount-1 do
     begin
-      Kid:=Box.Controls[I];
+      // a tab control's pages in their tab order, which is not always their window order
+      if Box is TPageControl then
+      begin
+        if I>=TPageControl(Box).PageCount then Break;
+        Kid:=TPageControl(Box).Pages[I];
+      end
+      else Kid:=Box.Controls[I];
       Idx:=IndexOfCtrl(Kid);
       if (Idx<0) or (Comps[Idx]=nil) or (Done.IndexOf(Comps[Idx])>=0) then Continue;
       TMdComponent(Comps[Idx]).Parent:=Owner;
@@ -737,7 +761,7 @@ begin
       Place(Comp,Menu.RegistryCtrl(Cnt));
     end;
 
-    // whatever is left has no form above it, or a parent that is not a form, panel or group box
+    // whatever is left has no form above it, or a parent that holds no components
     for Cnt:=0 to Menu.RegistryCount-1 do
     begin
       Comp:=TMdComponent(Comps[Cnt]);
@@ -749,12 +773,13 @@ begin
         Note(LineOf(C),rkNoParent,'"'+Comp.Name+'" is in no window (its container was deleted, '+
           'or is a duplicate nothing can reach). Not loaded.')
       else if (Menu.RegistryKind(K)=MT_FORM) or (Menu.RegistryKind(K)=MT_PANEL) or
-              (Menu.RegistryKind(K)=MT_GROUP) then
+              (Menu.RegistryKind(K)=MT_GROUP) or (Menu.RegistryKind(K)=MT_TABS) or
+              (Menu.RegistryKind(K)=MT_PAGE) then
         Note(LineOf(C),rkNoParent,'"'+Comp.Name+'" is inside "'+Menu.RegistryName(K)+'", '+
           'which is not loaded. Not loaded.')
       else
         Note(LineOf(C),rkBadParent,'"'+Comp.Name+'" is inside "'+Menu.RegistryName(K)+'", '+
-          'which is not a form, a panel or a group box. Not loaded.');
+          'which is not a form, a panel, a group box, a tab control or a page. Not loaded.');
       Comp.Free;
       Comps[Cnt]:=nil;
     end;

@@ -203,7 +203,7 @@ as two separate implementations and runs a script under one of them:
   button classes, Symbol-font remapping, the image primitives, colour conversion.
 - `parser/EuoMenuSelect.pas` chooses one when a stopped script starts (`TEuoInterpreter.Clear`):
   `menu reforge mode` in the script, otherwise any of the 1.6-only sub-commands (EasyUO 1.6's
-  nine, and the controls Reforged adds to the 1.6 logic only, such as `group`), otherwise 1.5. `TExecutor.LoadScript` puts the new text in place before that `Clear`, since Play does not
+  nine, and the controls Reforged adds to the 1.6 logic only: `group`, `tabs`, `page`), otherwise 1.5. `TExecutor.LoadScript` puts the new text in place before that `Clear`, since Play does not
   reliably run a second one.
 
 Both logics run on the main thread through `TThread.Synchronize`, like any LCL work. The editor's

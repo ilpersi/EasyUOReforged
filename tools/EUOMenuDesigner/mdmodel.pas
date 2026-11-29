@@ -10,6 +10,11 @@ unit mdmodel;
   For check and radio boxes 'Alignment' is the side of the text (0 right of the box, 1 left);
   the generator and the importer map it to and from 1.6's inverted values.
 
+  A tab control (Reforged addition) holds only pages, and a page goes only into a tab control
+  (CanMoveTo); the order of its pages is their order in Children. ActivePage is the page the script
+  shows first; ShownPage is the page the canvas shows, never written to the script. A page has no
+  position: it fills its tab control.
+
   No GUI: the tests use it directly.
 }
 
@@ -73,6 +78,9 @@ type
     Transparency : Integer;        // form0: -1 none, else 0..100 as "window transparent" takes it
     ScrollBars   : Integer;        // memo: 0 none, 1 horizontal, 2 vertical, 3 both, as setprop takes it
     WordWrap     : Boolean;        // memo
+    ActivePage   : Integer;        // tabs: the page the script shows first, 1-based
+    TabPosition  : Integer;        // tabs: 0 top, 1 bottom, 2 left, 3 right, as setprop takes it
+    ShownPage    : Integer;        // tabs: the page the canvas shows, 1-based (designer only)
     constructor Create(AType : TMdType);
     destructor  Destroy; override;
     function    Row : TMdTypeRow;
@@ -84,6 +92,8 @@ type
     function    Child(Index : Integer) : TMdComponent;
     procedure   AddOp(const Op : TMdDrawOp);
     procedure   AssignValues(Src : TMdComponent);
+    function    Shown : TMdComponent;
+    function    PageNumber : Integer;
   end;
 
   // A change to the model, made in F (nil: anywhere, or between forms).
@@ -146,6 +156,8 @@ begin
   BitmapH:=Height;
   Transparency:=-1;
   ScrollBars:=MdDefScrollBars;
+  ActivePage:=1;
+  ShownPage:=1;
 end;
 
 destructor TMdComponent.Destroy;
@@ -238,6 +250,30 @@ begin
   Transparency:=Src.Transparency;
   ScrollBars:=Src.ScrollBars;
   WordWrap:=Src.WordWrap;
+  ActivePage:=Src.ActivePage;
+  TabPosition:=Src.TabPosition;
+  ShownPage:=Src.ShownPage;
+end;
+
+// A tab control's page the canvas shows (ShownPage, kept in range); nil with no pages or for
+// anything but a tab control.
+function TMdComponent.Shown : TMdComponent;
+var
+  N : Integer;
+begin
+  Result:=nil;
+  if not Row.PagesOnly or (Children.Count=0) then Exit;
+  N:=ShownPage;
+  if N<1 then N:=1;
+  if N>Children.Count then N:=Children.Count;
+  Result:=TMdComponent(Children[N-1]);
+end;
+
+// A page's number in its tab control, 1-based; 0 for anything else.
+function TMdComponent.PageNumber : Integer;
+begin
+  if not Row.OnTabs or (Parent=nil) then Exit(0);
+  Result:=Parent.Children.IndexOf(Self)+1;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -382,7 +418,7 @@ begin
   FForms.Add(F);
 end;
 
-// A new component of AType in AParent (a form or a panel) at X, Y, on top of its siblings.
+// A new component of AType in AParent (a container) at X, Y, on top of its siblings.
 function TMdDocument.Add(AType : TMdType; AParent : TMdComponent; X, Y : Integer;
   const AName : String) : TMdComponent;
 begin
@@ -392,6 +428,11 @@ begin
   else Result.Name:=UniqueName(MdTypeRows[AType].Name);
   Result.Left:=X;
   Result.Top:=Y;
+  if MdTypeRows[AType].OnTabs then
+  begin
+    Result.Left:=0;   // a page fills its tab control
+    Result.Top:=0;
+  end;
   if MdTypeRows[AType].HasText and (AType<>mdtEdit) and (AType<>mdtMemo) then
     Result.Text:=Result.Name;
   if AType=mdtShape then
@@ -403,13 +444,52 @@ begin
   AParent.Children.Add(Result);
 end;
 
-// Frees C with everything in it. Form0 cannot go.
+// A tab control's start page and page shown, as the pages themselves (nil: none there).
+procedure PagesOf(T : TMdComponent; out Active, Shown : TMdComponent);
+begin
+  Active:=nil;
+  Shown:=nil;
+  if (T=nil) or not T.Row.PagesOnly then Exit;
+  if (T.ActivePage>=1) and (T.ActivePage<=T.ChildCount) then Active:=T.Child(T.ActivePage-1);
+  Shown:=T.Shown;
+end;
+
+// After its pages changed: the same pages again, at their new numbers; for a page that is gone,
+// the page now at its old number (kept in range).
+procedure KeepPages(T : TMdComponent; Active, Shown : TMdComponent);
+
+  function Number(P : TMdComponent; Old : Integer) : Integer;
+  begin
+    Result:=T.Children.IndexOf(P)+1;
+    if Result>0 then Exit;
+    Result:=Old;
+    if Result>T.ChildCount then Result:=T.ChildCount;
+    if Result<1 then Result:=1;
+  end;
+
+begin
+  if (T=nil) or not T.Row.PagesOnly then Exit;
+  T.ActivePage:=Number(Active,T.ActivePage);
+  T.ShownPage:=Number(Shown,T.ShownPage);
+end;
+
+// Frees C with everything in it. Form0 cannot go. Deleting a page keeps its tab control on the
+// same start page and page shown.
 procedure TMdDocument.Remove(C : TMdComponent);
+var
+  T, A, S : TMdComponent;
 begin
   if C.IsForm0 then Exit;
+  T:=nil;
+  if C.Row.OnTabs then
+  begin
+    T:=C.Parent;
+    PagesOf(T,A,S);
+  end;
   if C.Parent=nil then FForms.Remove(C)
   else C.Parent.Children.Remove(C);
   C.Free;
+  if T<>nil then KeepPages(T,A,S);
 end;
 
 // Forms after form0 can change places; form0 stays first.
@@ -421,13 +501,15 @@ begin
   FForms.Move(FForms.IndexOf(C),Index);
 end;
 
-// A component can go into a form or a panel, but not into itself or one of its own children.
+// A component can go into a container, but not into itself or one of its own children; a page
+// only into a tab control, and into a tab control only a page.
 function TMdDocument.CanMoveTo(C, NewParent : TMdComponent) : Boolean;
 var
   Up : TMdComponent;
 begin
   Result:=False;
   if C.IsForm or (NewParent=nil) or not NewParent.IsContainer then Exit;
+  if C.Row.OnTabs<>NewParent.Row.PagesOnly then Exit;
   Up:=NewParent;
   while Up<>nil do
   begin
@@ -438,15 +520,23 @@ begin
 end;
 
 // Into NewParent at Index in its z-order (-1: on top). A checked radio button keeps its check
-// and the others in its new parent lose theirs.
+// and the others in its new parent lose theirs. A page moved (a new tab order, or another tab
+// control) leaves both tab controls on the same start page and page shown.
 procedure TMdDocument.MoveTo(C, NewParent : TMdComponent; Index : Integer);
+var
+  OldT, OA, OS, NA, NS : TMdComponent;
 begin
   if not CanMoveTo(C,NewParent) then Exit;
+  OldT:=C.Parent;
+  PagesOf(OldT,OA,OS);
+  PagesOf(NewParent,NA,NS);
   C.Parent.Children.Remove(C);
   if (Index<0) or (Index>NewParent.ChildCount) then Index:=NewParent.ChildCount;
   NewParent.Children.Insert(Index,C);
   C.Parent:=NewParent;
   if (C.TypeId=mdtRadio) and C.Checked then SetChecked(C,True);
+  KeepPages(OldT,OA,OS);
+  if NewParent<>OldT then KeepPages(NewParent,NA,NS);
 end;
 
 // 1.6 groups radio buttons by parent: checking one unchecks the others in the same parent.
@@ -509,7 +599,10 @@ var
 begin
   R:=C.Row;
   if C.Parent<>nil then P:=C.Parent.Name else P:='-';
-  Result:=Format('%s %s in %s at %d,%d size %d,%d',[R.Name,C.Name,P,C.Left,C.Top,C.Width,C.Height]);
+  if MdTypeHasProp(C.TypeId,'left') or C.IsForm then
+    Result:=Format('%s %s in %s at %d,%d size %d,%d',[R.Name,C.Name,P,C.Left,C.Top,C.Width,C.Height])
+  else
+    Result:=Format('%s %s in %s',[R.Name,C.Name,P]);   // a page: it fills its tab control
   if R.W=szAuto then Result:=Result+' fixedw='+BoolStr(C.FixedW);
   if R.H=szAuto then Result:=Result+' fixedh='+BoolStr(C.FixedH);
   if MdTypeHasProp(C.TypeId,'text') then Result:=Result+' text='+Quoted(C.Text);
@@ -522,6 +615,8 @@ begin
   if R.Align<>maNone then Result:=Result+' align='+IntToStr(C.Alignment);
   if MdTypeHasProp(C.TypeId,'scrollbars') then Result:=Result+' scrollbars='+IntToStr(C.ScrollBars);
   if MdTypeHasProp(C.TypeId,'wordwrap') then Result:=Result+' wordwrap='+BoolStr(C.WordWrap);
+  if MdTypeHasProp(C.TypeId,'page') then Result:=Result+' page='+IntToStr(C.ActivePage);
+  if MdTypeHasProp(C.TypeId,'tabposition') then Result:=Result+' tabposition='+IntToStr(C.TabPosition);
   if R.Items then
   begin
     Result:=Result+' items=';

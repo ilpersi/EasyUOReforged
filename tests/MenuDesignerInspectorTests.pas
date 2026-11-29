@@ -44,6 +44,7 @@ type
     procedure TestTheLinesDialogShowsItsButtons;
     procedure TestRowsAreInAlphabeticalOrder;
     procedure TestGroupRows;
+    procedure TestTabsAndPageRows;
   end;
 
 implementation
@@ -231,9 +232,10 @@ end;
 // Every kind of component, form0 and another form among them, lists its rows by caption.
 procedure TMenuDesignerInspectorTests.TestRowsAreInAlphabeticalOrder;
 var
-  T   : TMdType;
-  C   : TMdComponent;
-  Cnt : Integer;
+  T    : TMdType;
+  C    : TMdComponent;
+  Cnt  : Integer;
+  Tabs : TMdComponent;
 
   procedure Check(Comp : TMdComponent);
   var
@@ -252,10 +254,14 @@ begin
   Check(Doc.Form0);
   Check(Doc.AddForm('opts'));
   Cnt:=0;
+  Tabs:=nil;
   for T:=Low(TMdType) to High(TMdType) do
     if T<>mdtForm then
     begin
-      C:=Doc.Add(T,Doc.Form0,10,10+20*Cnt,'');
+      // a page goes into the tab control made before it (mdtTabs comes first)
+      if MdTypeRows[T].OnTabs then C:=Doc.Add(T,Tabs,0,0,'')
+      else C:=Doc.Add(T,Doc.Form0,10,10+20*Cnt,'');
+      if MdTypeRows[T].PagesOnly then Tabs:=C;
       Inc(Cnt);
       Check(C);
     end;
@@ -287,6 +293,57 @@ begin
   Settle;
   AssertTrue('the Parent row offers the group box',
     Insp.ItemProps['Parent'].PickList.IndexOf('g')>=0);
+end;
+
+// A page: a caption, a tab to hide, no position; its Parent row offers tab controls only, and
+// nothing else's offers one. A tab control: the page shown first and the side of its tabs.
+procedure TMenuDesignerInspectorTests.TestTabsAndPageRows;
+var
+  T, P1, B : TMdComponent;
+  Picks    : TStrings;
+begin
+  T:=Doc.Add(mdtTabs,Doc.Form0,10,10,'book');
+  P1:=Doc.Add(mdtPage,T,0,0,'one');
+  Doc.Add(mdtPage,T,0,0,'two');
+  Doc.Add(mdtTabs,Doc.Form0,10,200,'other');
+  B:=Doc.Add(mdtButton,Doc.Form0,10,300,'b');
+  Current:=P1;
+  Insp.ShowComponent(Doc,P1);
+  Settle;
+  RowOf('Text');
+  RowOf('Visible');
+  RowOf('Colour');
+  RowOf('Tooltip');
+  RowOf('Enabled');
+  RowOf('Parent');
+  AssertTrue('no Left', Insp.Strings.IndexOfName('Left')<0);
+  AssertTrue('no Width', Insp.Strings.IndexOfName('Width')<0);
+  AssertTrue('no Font', Insp.Strings.IndexOfName('Font')<0);
+  Picks:=Insp.ItemProps['Parent'].PickList;
+  AssertTrue('a page goes into a tab control', Picks.IndexOf('other')>=0);
+  AssertTrue('not into a form', Picks.IndexOf('form0')<0);
+
+  Current:=T;
+  Insp.ShowComponent(Doc,T);
+  Settle;
+  RowOf('Page');
+  RowOf('Tab position');
+  RowOf('Font');
+  AssertTrue('no Font colour: the tabs keep the system''s', Insp.Strings.IndexOfName('Font colour')<0);
+  AssertTrue('no Text', Insp.Strings.IndexOfName('Text')<0);
+  AssertEquals('page one shown first', 'one', Insp.Values['Page']);
+  Picks:=Insp.ItemProps['Page'].PickList;
+  AssertEquals('its pages to pick from', 2, Picks.Count);
+  AssertEquals('two', Picks[1]);
+  Picks:=Insp.ItemProps['Tab position'].PickList;
+  AssertEquals(4, Picks.Count);
+
+  Current:=B;
+  Insp.ShowComponent(Doc,B);
+  Settle;
+  Picks:=Insp.ItemProps['Parent'].PickList;
+  AssertTrue('a button onto a page', Picks.IndexOf('one')>=0);
+  AssertTrue('not into a tab control', Picks.IndexOf('book')<0);
 end;
 
 initialization

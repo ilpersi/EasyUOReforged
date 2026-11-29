@@ -43,6 +43,7 @@ type
     procedure TestCheckAndRadioAlignment;
     procedure TestRadioGroups;
     procedure TestGroupBox;
+    procedure TestTabsAndPages;
     procedure TestComboAndList;
     procedure TestSetChangesState;
     procedure TestShapeSqueezed;
@@ -303,6 +304,37 @@ begin
   AssertTrue('a checked in its box', C('a').Checked);
   AssertTrue('c checked in form0', C('c').Checked);
   AssertEquals('menu set, $ as written', 'Inside $ box', C('inner').Text);
+end;
+
+// A tab control's pages come back in tab order, with what is on them, the page shown first,
+// the tab side and a hidden tab.
+procedure TMenuDesignerImportTests.TestTabsAndPages;
+begin
+  Load(['menu font size 11', 'menu tabs book 10 10 200 120', 'menu font size 10',
+    'menu page one book First', 'menu check sound 5 5 80 20 1 Sound',
+    'menu page two book Second', 'menu radio fast 5 5 80 20 1 Fast',
+    'menu page three book Third', 'menu setprop three visible #false',
+    'menu setprop book page 2', 'menu setprop book tabposition 1',
+    'menu setprop two color 65535', 'menu setdef parent form0', 'menu button d 10 150 60 25 D']);
+  AssertEquals('nothing reported', '', Kinds);
+  AssertTrue('a tab control', C('book').TypeId=mdtTabs);
+  AssertTrue('a page', C('one').TypeId=mdtPage);
+  AssertEquals(3, C('book').ChildCount);
+  AssertEquals('tab order', 'one', C('book').Child(0).Name);
+  AssertEquals('two', C('book').Child(1).Name);
+  AssertEquals('three', C('book').Child(2).Name);
+  AssertEquals('Second', C('two').Text);
+  AssertEquals('the page shown first', 2, C('book').ActivePage);
+  AssertEquals('and on the canvas', 2, C('book').ShownPage);
+  AssertEquals('the tab side', 1, C('book').TabPosition);
+  AssertEquals(11, C('book').FontSize);
+  AssertFalse('a hidden tab', C('three').Visible);
+  AssertTrue('a tab shown', C('one').Visible);
+  AssertEquals(65535, C('two').Color);
+  AssertEquals('one', C('sound').Parent.Name);
+  AssertEquals('two', C('fast').Parent.Name);
+  AssertEquals('form0', C('d').Parent.Name);
+  AssertEquals('a page has no position', 0, C('two').Left);
 end;
 
 procedure TMenuDesignerImportTests.TestComboAndList;

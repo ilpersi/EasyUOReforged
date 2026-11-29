@@ -27,14 +27,17 @@ credits: ['scriptuo']
 - **Numbers** must be written as numbers. A colour name such as `red` counts as 0, which is black: use
   `$0000FF` for red.
 - **Yes/no** properties: `#true`, or any number other than 0, is yes.
-- **`parent`** moves the control into another window, panel or [group box](/commands/menu/group/) by its
-  name, keeping its `left` and `top`.
+- **`parent`** moves the control into another window, panel, [group box](/commands/menu/group/) or
+  [page](/commands/menu/page/) by its name, keeping its `left` and `top`. A page goes only into another
+  [tab control](/commands/menu/tabs/), and nothing else goes into a tab control.
   A label or an image cannot hold controls; neither can the control itself.
 - **`width` and `height` of a form** set the size of its inside, exactly.
 - **A memo** ([`menu Memo`](/commands/menu/memo/), Reforged only) also has `wordwrap` and `scrollbars`:
   `menu SetProp notes wordwrap #true` breaks its long lines at the right edge.
 - **A group box** ([`menu Group`](/commands/menu/group/), Reforged only): `text` is its caption, and the font
   properties are the caption's.
+- **A tab control** ([`menu Tabs`](/commands/menu/tabs/), Reforged only): `page` shows another page and
+  `tabposition` moves the tabs. On **a page**, `visible` hides or shows its tab.
 
 ## Example
 

@@ -61,8 +61,8 @@ procedure TEuoCompleteTests.TestMenuSubCommands;
 begin
   // both MENU logics' sub-commands (the 1.6 ones and REFORGE included)
   AssertEquals('ACTIVATE,BUTTON,CHECK,CLEAR,COMBO,DELETE,EDIT,FONT,FORM,GET,GETDEF,GETNUM,'+
-    'GETPROP,GROUP,HIDE,HIDEEUO,IMAGE,LIST,MEMO,PANEL,POPDEF,PUSHDEF,RADIO,REFORGE,SET,SETDEF,'+
-    'SETPROP,SHAPE,SHOW,TEXT,WINDOW',Words('menu '));
+    'GETPROP,GROUP,HIDE,HIDEEUO,IMAGE,LIST,MEMO,PAGE,PANEL,POPDEF,PUSHDEF,RADIO,REFORGE,SET,SETDEF,'+
+    'SETPROP,SHAPE,SHOW,TABS,TEXT,WINDOW',Words('menu '));
   AssertEquals('CLOSE,DELETE,EXEC,LOAD,OPEN,QUERY,ROW,SAVE',Words('SQL '));
   AssertEquals('CONTTOP,DRAG,EXMSG,MACRO,PATHFIND,PROPERTY,SKILLLOCK,STATBAR,SYSMESSAGE',
     Words('Event '));
@@ -108,7 +108,7 @@ begin
   AssertEquals('GLOBAL,LOCAL',Words('namespace copy * to '));
   AssertEquals('only FROM/TO lead on','',Words('namespace copy * into '));
   AssertEquals('ALIGNMENT,CHECKED,COLOR,ENABLED,FONTCOLOR,FONTNAME,FONTSIZE,FONTSTYLE,HEIGHT,'+
-    'LEFT,PARENT,SCROLLBARS,TEXT,TOOLTIP,TOP,VISIBLE,WIDTH,WORDWRAP',Words('menu getprop ok '));
+    'LEFT,PAGE,PARENT,SCROLLBARS,TABPOSITION,TEXT,TOOLTIP,TOP,VISIBLE,WIDTH,WORDWRAP',Words('menu getprop ok '));
   AssertEquals(Words('menu getprop ok '),Words('menu SetProp %btn '));
 end;
 

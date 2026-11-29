@@ -202,9 +202,9 @@ end;
 
 procedure TEuoMenuSelectTests.TestEachOneSixOnlyWordSelectsOneSix;
 const
-  Words : array[0..9] of String =
+  Words : array[0..11] of String =
     ('form', 'Panel', 'RADIO', 'getprop', 'SetProp', 'getdef', 'setdef', 'pushdef', 'popdef',
-     'Group');   // the last: Reforged's own 1.6-only controls
+     'Group', 'tabs', 'PAGE');   // the last three: Reforged's own 1.6-only controls
 var
   Cnt : Integer;
 begin

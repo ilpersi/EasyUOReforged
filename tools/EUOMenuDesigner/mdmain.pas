@@ -820,6 +820,10 @@ var
   C    : TMdComponent;
 begin
   if Sel.Count>0 then C:=TMdComponent(Sel[0]) else C:=nil;
+  // what is selected on a page is shown: its tab control shows that page
+  if C<>nil then
+    for Cnt:=0 to Views.Count-1 do
+      if TMdFormView(Views[Cnt]).FormComponent=C.FormOf then TMdFormView(Views[Cnt]).ShowPageOf(C);
   Inspector.Warnings.Assign(Engine.Warnings);
   Inspector.ShowComponent(Doc,C);
   for Cnt:=0 to Views.Count-1 do
@@ -907,7 +911,10 @@ begin
   else
   begin
     C:=TMdComponent(Sel[0]);
-    StatusBar.Panels[0].Text:=Format('%s  %d, %d  %d x %d',[C.Name,C.Left,C.Top,C.Width,C.Height]);
+    if C.Row.OnTabs and (C.Parent<>nil) then
+      StatusBar.Panels[0].Text:=Format('%s  page %d of %s',[C.Name,C.PageNumber,C.Parent.Name])
+    else
+      StatusBar.Panels[0].Text:=Format('%s  %d, %d  %d x %d',[C.Name,C.Left,C.Top,C.Width,C.Height]);
     if Sel.Count>1 then
       StatusBar.Panels[0].Text:=StatusBar.Panels[0].Text+Format('  (+%d)',[Sel.Count-1]);
   end;
@@ -994,10 +1001,15 @@ begin
   Accept:=TMdComponent(Target.Data).IsContainer and
     Doc.CanMoveTo(TMdComponent(Tree.Selected.Data),TMdComponent(Target.Data)) or
     not TMdComponent(Target.Data).IsContainer and (TMdComponent(Target.Data).Parent<>nil) and
+    Doc.CanMoveTo(TMdComponent(Tree.Selected.Data),TMdComponent(Target.Data).Parent) or
+    // a page dropped on a page: the tab order changes
+    TMdComponent(Tree.Selected.Data).Row.OnTabs and TMdComponent(Target.Data).Row.OnTabs and
+    (TMdComponent(Target.Data).Parent<>nil) and
     Doc.CanMoveTo(TMdComponent(Tree.Selected.Data),TMdComponent(Target.Data).Parent);
 end;
 
-// Dropped on a form or a panel: into it, on top. Dropped on a component: just under it.
+// Dropped on a container: into it, on top. Dropped on a component: just under it. A page
+// dropped on a page goes just before it, in the tab order.
 procedure TMdMainForm.TreeDragDrop(Sender, Source : TObject; X, Y : Integer);
 var
   Target : TTreeNode;
@@ -1009,7 +1021,8 @@ begin
   T:=TMdComponent(Target.Data);
   if (C=T) or C.IsForm then Exit;
   BeforeChange(Self);
-  if T.IsContainer then Doc.MoveTo(C,T)
+  if C.Row.OnTabs and T.Row.OnTabs then Doc.MoveTo(C,T.Parent,T.Parent.Children.IndexOf(T))
+  else if T.IsContainer then Doc.MoveTo(C,T)
   else Doc.MoveTo(C,T.Parent,T.Parent.Children.IndexOf(T));
   Sel.Clear;
   Sel.Add(C);
@@ -1376,7 +1389,8 @@ var
   P     : TMdComponent;
   Par   : TRect;
 begin
-  if (Sel.Count=0) or TMdComponent(Sel[0]).IsForm then Exit;
+  // a page fills its tab control: nothing to align
+  if (Sel.Count=0) or TMdComponent(Sel[0]).IsForm or TMdComponent(Sel[0]).Row.OnTabs then Exit;
   P:=TMdComponent(Sel[0]).Parent;
   List:=TList.Create;
   try
@@ -1436,7 +1450,8 @@ var
 begin
   F:=nil;
   for Cnt:=0 to Sel.Count-1 do
-    if not TMdComponent(Sel[Cnt]).IsForm then
+    // a page's place is its place in the tab order: moved in the Structure tree
+    if not TMdComponent(Sel[Cnt]).IsForm and not TMdComponent(Sel[Cnt]).Row.OnTabs then
     begin
       if F=nil then BeforeChange(Self);
       C:=TMdComponent(Sel[Cnt]);

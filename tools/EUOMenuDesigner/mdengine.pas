@@ -222,6 +222,12 @@ begin
       if Ctrl=nil then Continue;
       if (C.Row.W=szFit) or ((C.Row.W=szAuto) and not C.FixedW) then C.Width:=Ctrl.Width;
       if (C.Row.H=szFit) or ((C.Row.H=szAuto) and not C.FixedH) then C.Height:=Ctrl.Height;
+      // a page fills its tab control's inside; LCL sizes only the pages that have a window
+      if C.Row.OnTabs and (Ctrl.Parent<>nil) then
+      begin
+        C.Width:=Ctrl.Parent.ClientWidth;
+        C.Height:=Ctrl.Parent.ClientHeight;
+      end;
       // a form's client area as Windows allows it (its minimum size)
       if C.IsForm then
       begin

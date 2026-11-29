@@ -34,7 +34,8 @@ When a stopped script starts, Reforged reads its text once:
      [`SetProp`](/commands/menu/setprop/), [`GetDef`](/commands/menu/getdef/),
      [`SetDef`](/commands/menu/setdef/), [`PushDef`](/commands/menu/pushdef/) and
      [`PopDef`](/commands/menu/popdef/);
-   - the controls Reforged adds to the 1.6 logic only: [`Group`](/commands/menu/group/).
+   - the controls Reforged adds to the 1.6 logic only: [`Group`](/commands/menu/group/),
+     [`Tabs`](/commands/menu/tabs/) and [`Page`](/commands/menu/page/).
 3. Otherwise, the 1.5 logic.
 
 ```euo
@@ -121,6 +122,7 @@ change logic, stop the script and start it again; the windows of the old logic a
 | [menu Image Pos](/commands/menu/image/pos/) | ✓ | ✓ | [Differs](/commands/menu/image/pos/#15-and-16) |
 | [menu List](/commands/menu/list/) (Create, Add, Select, Clear) | ✓ | ✓ | [Differs](/commands/menu/list/#15-and-16) |
 | [menu Memo](/commands/menu/memo/) (Reforged) | ✓ | ✓ | [Differs](/commands/menu/memo/#15-and-16) |
+| [menu Page](/commands/menu/page/) (Reforged) | | ✓ | |
 | [menu Panel](/commands/menu/panel/) | | ✓ | |
 | [menu PopDef](/commands/menu/popdef/), [menu PushDef](/commands/menu/pushdef/) | | ✓ | |
 | [menu Radio](/commands/menu/radio/) | | ✓ | |
@@ -130,6 +132,7 @@ change logic, stop the script and start it again; the windows of the old logic a
 | [menu SetProp](/commands/menu/setprop/) | | ✓ | |
 | [menu Shape](/commands/menu/shape/) | ✓ | ✓ | [Differs](/commands/menu/shape/#15-and-16) |
 | [menu Show](/commands/menu/show/) | ✓ | ✓ | [Differs](/commands/menu/show/#15-and-16) |
+| [menu Tabs](/commands/menu/tabs/) (Reforged) | | ✓ | |
 | [menu Text](/commands/menu/text/) | ✓ | ✓ | [Differs](/commands/menu/text/#15-and-16) |
 | [menu Window Color](/commands/menu/window/color/), [Size](/commands/menu/window/size/), [Title](/commands/menu/window/title/), [Transparent](/commands/menu/window/transparent/) | ✓ | ✓ | |
 
@@ -222,7 +225,8 @@ background, in the colour set by [`menu Font BgColor`](/commands/menu/font/bgcol
 ## Moving a script from 1.6 to 1.5
 
 The 1.6-only sub-commands do nothing in 1.5, and neither do the controls Reforged adds to 1.6 only
-([`menu Group`](/commands/menu/group/)). Build a single window with
+([`menu Group`](/commands/menu/group/), [`menu Tabs`](/commands/menu/tabs/),
+[`menu Page`](/commands/menu/page/)). Build a single window with
 [`menu Window`](/commands/menu/window/size/) and [`menu Show`](/commands/menu/show/) instead of forms, place
 controls directly instead of in panels, use check boxes instead of radio buttons, and read values with
 [`menu Get`](/commands/menu/get/) instead of `menu GetProp`.

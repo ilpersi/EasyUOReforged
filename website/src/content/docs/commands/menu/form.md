@@ -24,8 +24,8 @@ credits: ['scriptuo']
 
 ## Description
 
-- **Controls created after it go into it**, until another `menu Form`, [`menu Panel`](/commands/menu/panel/) or
-  [`menu Group`](/commands/menu/group/),
+- **Controls created after it go into it**, until another `menu Form`, [`menu Panel`](/commands/menu/panel/),
+  [`menu Group`](/commands/menu/group/) or [`menu Page`](/commands/menu/page/),
   [`menu SetDef parent`](/commands/menu/setdef/), [`menu PopDef`](/commands/menu/popdef/) or
   [`menu Clear`](/commands/menu/clear/). `menu SetDef parent form0` goes back to the main window.
 - **Closing it** with its × hides it and puts its name in [`#MenuButton`](/variables/menubutton/). The main

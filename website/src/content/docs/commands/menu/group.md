@@ -28,9 +28,9 @@ The caption uses the current [`menu Font`](/commands/menu/font/name/) settings. 
 
 ## Description
 
-- **Controls created after it go into it**, as with a panel. This lasts until another form, panel or group
-  box, [`menu SetDef parent`](/commands/menu/setdef/), [`menu PopDef`](/commands/menu/popdef/) or
-  [`menu Clear`](/commands/menu/clear/).
+- **Controls created after it go into it**, as with a panel. This lasts until another form, panel, group
+  box or [page](/commands/menu/page/), [`menu SetDef parent`](/commands/menu/setdef/),
+  [`menu PopDef`](/commands/menu/popdef/) or [`menu Clear`](/commands/menu/clear/).
 - **Positions inside it are counted from inside the frame, below the caption.** A control at `0 0` sits
   just inside the left edge and under the caption, not on the frame. How much room the caption takes
   depends on its font, so a bigger caption moves what is inside down with it.

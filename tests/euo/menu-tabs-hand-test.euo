@@ -1,0 +1,134 @@
+; menu-tabs-hand-test.euo -- hand test of MENU TABS and MENU PAGE, the tab control (EasyUO
+; Reforged, 1.6 logic). No client needed. Run it in the editor (Play) and follow the lines in the
+; Output panel: each step says what to do and look at, then waits up to three minutes for Yes or No
+; in the menu window. Every check logs PASS or FAIL; the last line gives the totals.
+;
+; The window shows a tab control with three pages: General (a check box and two radio buttons),
+; Speed (two radio buttons) and Colours (light green inside).
+
+menu reforge mode 1.6
+
+set %pass 0
+set %fail 0
+
+menu Clear
+menu Window Title menu tabs hand test
+menu Window Size 360 300
+
+menu Tabs book 10 10 340 200
+menu Page general book General
+menu Check sound 10 10 150 20 #true Play sounds
+menu Radio loud 10 40 150 20 #true Loud
+menu Radio quiet 10 65 150 20 #false Quiet
+menu Page speed book Speed
+menu Radio slow 10 10 150 20 #true Slow
+menu Radio fast 10 35 150 20 #false Fast
+menu Page colours book Colours
+menu Text note 10 10 This page is light green.
+menu SetProp colours color 12648384      ; $C0FFC0: light green
+menu SetDef parent form0
+
+menu Button yes 90 260 80 25 Yes
+menu Button no 190 260 80 25 No
+menu Show
+
+; what the script reads back, before anyone clicks
+menu Get book
+gosub check first_page_shown #MenuRes 1
+menu GetProp sound parent
+gosub check check_box_on_general #MenuRes general
+menu GetProp fast parent
+gosub check radio_on_speed #MenuRes speed
+menu GetProp general parent
+gosub check page_in_the_tab_control #MenuRes book
+menu Get speed
+gosub check page_caption #MenuRes Speed
+
+log STEP 1 - Look at the window: a tab control with the tabs General - Speed - Colours.
+log General is shown: a check box Play sounds and the radio buttons Loud and Quiet.
+log Click the Speed tab: its own two radio buttons Slow and Fast. Then click Colours: light green inside.
+log Click Yes if all that is so - No if not.
+gosub ask the_pages_look_right
+menu Get book
+gosub check page_shown_is_the_last_clicked #MenuRes 3
+
+log STEP 2 - On the General page click Quiet. On the Speed page click Fast. Then click Yes.
+gosub ask radio_step_answered
+menu Get quiet
+gosub check quiet_checked #MenuRes -1
+menu Get loud
+gosub check loud_unchecked_by_quiet #MenuRes 0
+menu Get fast
+gosub check fast_checked #MenuRes -1
+menu Get slow
+gosub check slow_unchecked_by_fast #MenuRes 0
+
+menu Set book 1
+menu Set general Main
+menu SetProp colours visible #false
+menu Get general
+gosub check set_changes_the_caption #MenuRes Main
+menu GetProp colours visible
+gosub check tab_hidden #MenuRes 0
+log STEP 3 - The first page is shown again and its tab now reads Main. The Colours tab is gone.
+log Click Yes if so - No if not.
+gosub ask set_rename_and_hide
+
+menu Delete speed
+set #MenuRes none
+menu GetProp fast left
+gosub check its_radio_deleted_with_it #MenuRes none
+menu SetProp colours visible #true
+log STEP 4 - The Speed tab is gone with its page. The Colours tab is back: the tabs read Main - Colours.
+log Click Yes if so - No if not.
+gosub ask delete_and_show_again
+
+menu SetProp book tabposition 1
+menu GetProp book tabposition
+gosub check tabs_at_the_bottom #MenuRes 1
+log STEP 5 - The tabs are now at the bottom of the tab control and the page is above them.
+log Click Yes if so - No if not.
+gosub ask tabs_at_the_bottom_look_right
+
+menu SetProp book tabposition 2
+log STEP 6 - The tabs are now on the left with their captions written sideways.
+log The check box Play sounds sits just right of the tabs - not under them. Click Yes if so - No if not.
+gosub ask tabs_on_the_left_look_right
+
+menu SetProp book tabposition 3
+log STEP 7 - The tabs are now on the right with their captions written sideways.
+log The check box sits at the left of the page. Click Yes if so - No if not.
+gosub ask tabs_on_the_right_look_right
+
+menu Hide
+log menu tabs hand test: %pass passed and %fail failed
+halt
+
+sub check
+  if %2 = %3
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 expected %3 got %2
+  }
+return
+
+; Waits for Yes or No in the menu window; anything else counts as No.
+sub ask
+  set #MenuButton N/A
+  waitfor #MenuButton <> N/A 180s
+  if #MenuButton = yes
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 answer #MenuButton
+  }
+return

@@ -24,7 +24,7 @@ of them into [`#MenuRes`](/variables/menures/); [`menu SetDef`](/commands/menu/s
 | `fontname` | Font | [`menu Font Name`](/commands/menu/font/name/) |
 | `fontsize` | Font size in points | [`menu Font Size`](/commands/menu/font/size/) |
 | `fontstyle` | Sum of 1 bold, 2 italic, 4 underline, 8 strike-out | [`menu Font Style`](/commands/menu/font/style/) |
-| `parent` | Name of the window, panel or group box new controls go into | [`menu Form`](/commands/menu/form/), [`menu Panel`](/commands/menu/panel/), [`menu Group`](/commands/menu/group/) |
+| `parent` | Name of the window, panel, group box or page new controls go into | [`menu Form`](/commands/menu/form/), [`menu Panel`](/commands/menu/panel/), [`menu Group`](/commands/menu/group/), [`menu Page`](/commands/menu/page/) |
 
 When a script starts, and after [`menu Clear`](/commands/menu/clear/), they are Arial 10, plain, black text
 on the standard button colour (`-16777201`), aligned left, in `form0`, the main window.

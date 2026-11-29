@@ -289,7 +289,7 @@ begin
       Emit('menu setdef fontstyle '+IntToStr(C.FontStyle));
       DefStyle:=C.FontStyle;
     end;
-    if C.FontColor<>DefFontCol then
+    if MdTypeHasProp(C.TypeId,'fontcolor') and (C.FontColor<>DefFontCol) then
     begin
       DefaultColor(True,C.FontColor);
       DefFontCol:=C.FontColor;
@@ -335,6 +335,7 @@ begin
   R:=C.Row;
   Result:=R.Create;
   Field('name',C.Name);
+  if C.Parent<>nil then Field('tabs',C.Parent.Name);   // a page names its tab control
   Field('x',IntToStr(C.Left));
   Field('y',IntToStr(C.Top));
   Field('w',IntToStr(C.Width));
@@ -412,6 +413,8 @@ begin
     Emit('menu setprop '+C.Name+' scrollbars '+IntToStr(C.ScrollBars));
   if MdTypeHasProp(C.TypeId,'wordwrap') and C.WordWrap then
     Emit('menu setprop '+C.Name+' wordwrap #true');
+  if MdTypeHasProp(C.TypeId,'tabposition') and (C.TabPosition<>0) then
+    Emit('menu setprop '+C.Name+' tabposition '+IntToStr(C.TabPosition));
 
   if C.Tooltip<>'' then
     Emit('menu setprop '+C.Name+' tooltip '+Written(C,'tooltip',C.Tooltip,False));
@@ -422,8 +425,10 @@ end;
 procedure TMdGenerator.EmitComponent(C : TMdComponent);
 var
   Cnt : Integer;
+  N   : Integer;
 begin
-  NeedParent(C.Parent);
+  // a page's line names its tab control, which is never a default parent
+  if not C.Row.OnTabs then NeedParent(C.Parent);
   NeedDefaults(C);
   if (C.Row.W=szLine) and (C.Width<0) and not C.IsContainer then
     Warn(C,'width','1.6 does not create it with a negative width');
@@ -433,9 +438,17 @@ begin
   AfterCreate(C);
   if C.IsContainer then
   begin
-    DefParent:=C;
+    // a tab control does not become the default parent; each of its pages does
+    if not C.Row.PagesOnly then DefParent:=C;
     for Cnt:=0 to C.ChildCount-1 do
       EmitComponent(C.Child(Cnt));
+    // the page it shows, once its pages exist: the canvas shows the designer's page
+    if C.Row.PagesOnly then
+    begin
+      if FForCanvas then N:=C.ShownPage else N:=C.ActivePage;
+      if N>C.ChildCount then N:=C.ChildCount;   // as TMdComponent.Shown keeps it in range
+      if N>1 then Emit('menu setprop '+C.Name+' page '+IntToStr(N));
+    end;
   end;
 end;
 

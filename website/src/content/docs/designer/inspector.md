@@ -37,7 +37,8 @@ created:
 | Checked | the creating line of a check box or a radio button |
 | Tooltip, Enabled, Visible | `menu SetProp` after the creating line |
 | Scroll bars, Word wrap (memo) | `menu SetProp` `scrollbars` / `wordwrap` after the creating line, when not the default (both bars, no wrap) |
-| Parent | which form, panel or group box the control is created in ([`menu SetDef parent`](/commands/menu/setdef/)) |
+| Parent | which form, panel, group box or page the control is created in ([`menu SetDef parent`](/commands/menu/setdef/)); a page's tab control is on its [`menu Page`](/commands/menu/page/) line |
+| Page, Tab position (tab control) | `menu SetProp` `page` after its pages are made, when not the first page; `tabposition` after the creating line, when not at the top |
 | Items, Selected | [`menu Combo`](/commands/menu/combo/) or [`menu List`](/commands/menu/list/) `add` and `select` |
 | Shape, Line, Fill and their colours | the [`menu Shape`](/commands/menu/shape/) line |
 | Drawing, Stretched | [`menu Image`](/commands/menu/image/create/) drawing lines and [`menu Image Pos`](/commands/menu/image/pos/) |

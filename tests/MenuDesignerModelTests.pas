@@ -32,6 +32,8 @@ type
     procedure TestRadioGroupsByParent;
     procedure TestMovingACheckedRadio;
     procedure TestGroupIsAContainer;
+    procedure TestTabsHoldOnlyPages;
+    procedure TestStartPageFollowsItsPage;
     procedure TestCloneIsDeepAndEqual;
     procedure TestPropertiesFromEuoMenu16;
     procedure TestEveryKindHasARow;
@@ -222,6 +224,77 @@ begin
   AssertTrue(R2.Checked);
 end;
 
+// A tab control holds only pages, a page goes only into a tab control; the page shown and the
+// page the script starts on are kept by a clone (undo).
+procedure TMenuDesignerModelTests.TestTabsHoldOnlyPages;
+var
+  T, U, P1, P2, B, Pan : TMdComponent;
+  D                    : TMdDocument;
+begin
+  T:=Doc.Add(mdtTabs,Doc.Form0,10,10,'t');
+  P1:=Doc.Add(mdtPage,T,30,40,'p1');
+  P2:=Doc.Add(mdtPage,T,0,0,'p2');
+  U:=Doc.Add(mdtTabs,Doc.Form0,10,200,'u');
+  B:=Doc.Add(mdtButton,Doc.Form0,0,0,'b');
+  Pan:=Doc.Add(mdtPanel,Doc.Form0,0,0,'pan');
+  AssertTrue(T.IsContainer);
+  AssertEquals('a page has no position', 0, P1.Left);
+  AssertEquals('a page has no position', 0, P1.Top);
+  AssertEquals('its name as its caption', 'p1', P1.Text);
+  AssertEquals('first page', 1, P1.PageNumber);
+  AssertEquals('second page', 2, P2.PageNumber);
+  AssertFalse('a button not into a tab control', Doc.CanMoveTo(B,T));
+  AssertTrue('a button onto a page', Doc.CanMoveTo(B,P1));
+  AssertFalse('a page not into a form', Doc.CanMoveTo(P1,Doc.Form0));
+  AssertFalse('nor into a panel', Doc.CanMoveTo(P1,Pan));
+  AssertFalse('nor into another page', Doc.CanMoveTo(P1,P2));
+  AssertTrue('into another tab control', Doc.CanMoveTo(P1,U));
+  AssertTrue('a tab control onto a page', Doc.CanMoveTo(U,P1));
+  AssertTrue('shown: page 1', T.Shown=P1);
+  T.ShownPage:=5;
+  AssertTrue('shown: kept in range', T.Shown=P2);
+  AssertTrue('no pages: nothing shown', U.Shown=nil);
+  T.ActivePage:=2;
+  T.TabPosition:=3;
+  T.ShownPage:=2;
+  D:=Doc.Clone;
+  try
+    AssertEquals('the start page cloned', 2, D.FindName('t').ActivePage);
+    AssertEquals('the tab side cloned', 3, D.FindName('t').TabPosition);
+    AssertEquals('the page shown cloned', 2, D.FindName('t').ShownPage);
+  finally
+    D.Free;
+  end;
+end;
+
+// The page the script starts on and the page the canvas shows are pages, not numbers: reordering
+// the pages, deleting one or moving one to another tab control keeps them on the same page. The
+// page picked in the inspector's Page row must stay the one the script starts on (it was the page
+// at the old number after a reorder, hand check 2026-11-29).
+procedure TMenuDesignerModelTests.TestStartPageFollowsItsPage;
+var
+  T, U, P1, P2, P3 : TMdComponent;
+begin
+  T:=Doc.Add(mdtTabs,Doc.Form0,10,10,'t');
+  P1:=Doc.Add(mdtPage,T,0,0,'p1');
+  P2:=Doc.Add(mdtPage,T,0,0,'p2');
+  P3:=Doc.Add(mdtPage,T,0,0,'p3');
+  U:=Doc.Add(mdtTabs,Doc.Form0,10,200,'u');
+  T.ActivePage:=2;   // p2
+  T.ShownPage:=3;    // p3
+  Doc.MoveTo(P3,T,0);   // p3 p1 p2
+  AssertEquals('the start page is still p2, now the third', 3, T.ActivePage);
+  AssertEquals('the page shown is still p3, now the first', 1, T.ShownPage);
+  Doc.Remove(P1);       // p3 p2
+  AssertEquals('p1 deleted: p2 is the second', 2, T.ActivePage);
+  AssertEquals('p3 still first', 1, T.ShownPage);
+  Doc.MoveTo(P2,U);     // t: p3; u: p2
+  AssertEquals('the start page left: the one left is it', 1, T.ActivePage);
+  AssertTrue(T.Shown=P3);
+  AssertEquals('u starts on its only page', 1, U.ActivePage);
+  AssertTrue(U.Shown=P2);
+end;
+
 procedure TMenuDesignerModelTests.TestCloneIsDeepAndEqual;
 var
   Dup  : TMdDocument;
@@ -298,7 +371,7 @@ begin
   for T:=Low(TMdType) to High(TMdType) do
     Kinds:=Kinds or MdTypeRows[T].Kind;
   AssertEquals('every control kind', MT_FORM or MT_PANEL or MT_TEXT or MT_BUTTON or MT_EDIT or
-    MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO or MT_GROUP, Kinds);
+    MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE, Kinds);
 end;
 
 procedure TMenuDesignerModelTests.TestTypeByName;

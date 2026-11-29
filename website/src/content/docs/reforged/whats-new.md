@@ -121,6 +121,12 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
   other controls the way a panel does. Radio buttons in different group boxes are separate groups, and
   [`menu Get`](/commands/menu/get/) / [`menu Set`](/commands/menu/set/) read and change the caption. It
   belongs to the 1.6 `menu` only, so a script that uses it runs under that one by itself.
+- **[`menu Tabs`](/commands/menu/tabs/)** and **[`menu Page`](/commands/menu/page/)**: a tab control for
+  menu windows, several pages in one place with one shown at a time. The controls created after a page go
+  onto it, and radio buttons on different pages are separate groups. [`menu Get`](/commands/menu/get/) /
+  [`menu Set`](/commands/menu/set/) on the tab control read and change the page shown, and its
+  `tabposition` puts the tabs at the top, bottom, left or right. Like `menu Group`, they belong to the 1.6
+  `menu` only.
 - **[`#ReforgedVer`](/variables/reforgedver/)**: the build version of EasyUO Reforged.
   [`#EUOVer`](/variables/euover/) still returns `1_50_00`, so existing version checks keep working.
 

@@ -415,7 +415,22 @@ const
     'BSzYBLUaGbwY//1fz8DAwIZF+td/JsbAa/UM24ixgBE5Dnwm/XtS5v6X588/Rv6i1cwMv/9iamBl' +
     'ZmDoC/3LwML0/+PBWwwf0OVP3mdm2ZLHJIPVB+aKf/9YKP7nZ2D4z3Cq4h8hx/FbKDLwowt27vz7' +
     'EDnkh34kj1owasGoBaMWjAgLUOqDk/eZWSDlOfng5H1mFDMZh3yrAgAPQTU5DPlw7gAAAABJRU5E' +
-    'rkJggg==');
+    'rkJggg==',
+    // tabs (tpagecontrol)
+    'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAACXBIWXMAAA7DAAAOwwHHb6hkAAAA' +
+    'GXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAANhJREFUSIlj/P//PwMtARNNTR8W' +
+    'FrAwMDAwJC/8v11agEEDXfLpB4Ybc+MZPSmxgPH///8Mbdv+36/yYlRAl0xe8PeTEMePj8hi116w' +
+    'C2hK/HqLLPbiE9ONJWkcWB3Cgtf6//+Ziuw/ySILVWwV/Fps/xHFMVOO8OE0Aq8FrtpMzKVbRb8i' +
+    'i/35w8BUhibGyMAoXLfx/31ksQuPGZg25TDK47UgwoyJM8KM6HTAi8xp2/b/AQPDcEimoxaMWjBq' +
+    'Ab3qg7MPGf717mK4Q02Dzz6EOJ5xtNInBADoukIIO31jiwAAAABJRU5ErkJggg==',
+    // page (ttabcontrol)
+    'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAACXBIWXMAAA7DAAAOwwHHb6hkAAAA' +
+    'GXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAAP9JREFUSIlj/P//PwMtARNNTR8W' +
+    'FrAwMDAwJC/8v11agEEDXfLpB4Ybc+MZPSmxgPH///8Mbdv+36/yYlRAl0xe8PeTEMePj8hi116w' +
+    'C2hK/HqLLPbiE9ONJWkcWB3Cgtf6//+Ziuw/ySILVWwV/Fps/xHFMVOO8OH3QdXa33dKnb58RZdc' +
+    'eY5N8OAdFmFksX9/GRlZmP+hpW2mf1L8v98ji1x5wc64vYBFlvH///8Mz58/P8DAwGCP1zekg4OS' +
+    'kpIOTAwMDAxTjvAoUNlwuJmjPsAHRn2AH4z6gBhAHx+wMDAwMGhJ/D118hH7e7w6SARaEn9vMzBA' +
+    'g4iWYOjXyQDv1okf8q+vvwAAAABJRU5ErkJggg==');
 
 ////////////////////////////////////////////////////////////////////////////////
 procedure LoadMdIcons(AList : TImageList);

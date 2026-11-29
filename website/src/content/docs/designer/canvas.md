@@ -17,6 +17,10 @@ the form, panel or group box you click, at the grid point nearest the click, wit
 free name (`button1`, `button2`, ...). **Esc** cancels. Inside a [group box](/designer/components/#group),
 positions count from inside its frame, below its caption, as in the script.
 
+A control placed or dropped on a [tab control](/designer/components/#tabs) goes onto the page it shows. A
+[page](/designer/components/#page) goes only onto a tab control, at the end. Click a tab to show its page:
+that changes only what the canvas shows, not the design.
+
 A new form comes from *Form → New form*. See [Several forms](/designer/forms/).
 
 ## Selecting

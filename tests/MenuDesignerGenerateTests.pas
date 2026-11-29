@@ -44,6 +44,7 @@ type
     procedure TestEditHasNoHeight;
     procedure TestMemo;
     procedure TestGroup;
+    procedure TestTabsAndPages;
     procedure TestCheckAlignmentInverted;
     procedure TestRadio;
     procedure TestCombo;
@@ -353,6 +354,55 @@ begin
   AssertTrue('back to form0 for d',
     Got.LastIndexOf('menu setdef parent form0')<IndexOf('menu button d 10 100 80 25 d'));
   AssertTrue(Got.LastIndexOf('menu setdef parent form0')>IndexOf('menu button a 5 5 80 25 a'));
+end;
+
+// A tab control and its pages: the page lines name the tab control and need no setdef parent;
+// what is on a page follows it; the page shown first is set once the pages exist; the canvas gets
+// the designer's page instead.
+procedure TMenuDesignerGenerateTests.TestTabsAndPages;
+var
+  T, P : TMdComponent;
+begin
+  T:=Doc.Add(mdtTabs,Doc.Form0,10,10,'book');
+  T.TabPosition:=2;
+  P:=Doc.Add(mdtPage,T,0,0,'one');
+  P.Text:='First';
+  P:=Doc.Add(mdtPage,T,0,0,'two');
+  P.Text:='Second';
+  P.Visible:=False;
+  Doc.Add(mdtButton,P,5,5,'go');
+  Doc.Add(mdtButton,Doc.Form0,10,150,'d');
+  T.ActivePage:=2;
+  Lines(Doc.Form0);
+  AssertHas('menu tabs book 10 10 200 120');
+  AssertTrue('its tab side after it', IndexOf('menu setprop book tabposition 2')>IndexOf('menu tabs book 10 10 200 120'));
+  AssertHas('menu page one book First');
+  AssertHas('menu page two book Second');
+  AssertHasNot('menu setdef parent book');
+  AssertHasNot('menu setdef parent one');
+  AssertTrue('the button follows its page',
+    IndexOf('menu button go 5 5 80 25 go')>IndexOf('menu page two book Second'));
+  AssertHasNot('menu setdef parent two');
+  AssertHas('menu setprop two visible #false');
+  AssertTrue('the page shown first, once the pages exist',
+    IndexOf('menu setprop book page 2')>IndexOf('menu button go 5 5 80 25 go'));
+  AssertTrue('back to form0 for d',
+    Got.LastIndexOf('menu setdef parent form0')<IndexOf('menu button d 10 150 80 25 d'));
+  AssertTrue(Got.LastIndexOf('menu setdef parent form0')>IndexOf('menu setprop book page 2'));
+  AssertHasNot('menu setprop one left');
+
+  T.ActivePage:=1;
+  Lines(Doc.Form0);
+  AssertHasNot('menu setprop book page 1');
+  T.ShownPage:=2;
+  Got.Clear;
+  Gen.FormLines(Doc,Doc.Form0,Got,True);
+  AssertHas('menu setprop book page 2');
+  AssertHasNot('menu setprop two visible #false');
+  T.ShownPage:=9;
+  Got.Clear;
+  Gen.FormLines(Doc,Doc.Form0,Got,True);
+  AssertHas('menu setprop book page 2');
 end;
 
 procedure TMenuDesignerGenerateTests.TestCheckAlignmentInverted;

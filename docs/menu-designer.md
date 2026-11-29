@@ -163,6 +163,8 @@ is mostly a new row plus its tests.
 | image | `MT_IMAGE` | `menu image create n x y w h` + drawing ops + `image pos` | w h | Ellipse and rectangle take corners |
 | shape | `MT_IMAGE` | `menu shape n x y w h st lt lw lc ft fc` | w h | An image at runtime; types 1, 5, 6 are kept square |
 | group | `MT_GROUP` | `menu group n x y w h text` | w h | Reforged only (added 2026-11-28, `docs/menu-controls-prompt.md`); a container whose children are placed from inside its frame, below its caption (the canvas's `ClientShift`) |
+| tabs | `MT_TABS` | `menu tabs n x y w h` | w h | Reforged only; holds only pages (`PagesOnly`) and is never the default parent; `page`/`tabposition` written after it; the canvas shows `ShownPage`, never saved |
+| page | `MT_PAGE` | `menu page n tabs text` | none: it fills its tab control | Reforged only (`OnTabs`): no position, never dragged; the default parent becomes it; tab order = order in the tree |
 
 ## 4. The saved file
 

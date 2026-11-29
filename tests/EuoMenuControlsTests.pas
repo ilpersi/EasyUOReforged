@@ -13,6 +13,14 @@ unit EuoMenuControlsTests;
   origin of a group box, 2 pixels in and the caption font's height plus 3 down, which a bigger font
   moves. Its colour and font colour show in a window with no themes manifest, as the real programs
   have none (checked on a shown window; ignored where none can be shown).
+
+  "menu tabs" / "menu page": a tab control and its pages. The tab control is never the default
+  parent, a page is; the page shown is 1-based in menu get / set and "page", and a number out of
+  range changes nothing; a page has a caption, a tab that "visible" hides, and no position; moving a
+  control into a tab control, a page into anything but one, or setdef parent to one changes nothing;
+  pages and their contents are freed with the tab control; "tabposition" puts the tabs on any side,
+  and a page's inside starts beside them. The colour of the tab row and of a page show; the tab
+  captions keep the system's colour (there is no "fontcolor").
 }
 
 {$mode delphi}{$H+}
@@ -21,7 +29,7 @@ interface
 
 uses
   Windows, Classes, SysUtils, Graphics, Forms, Controls, StdCtrls, fpcunit, testregistry,
-  EuoMenuCommon, EuoMenu16, mdscript;
+  ComCtrls, EuoMenuCommon, EuoMenu16, mdscript;
 
 type
   TEuoMenuGroupTests = class(TTestCase)
@@ -47,6 +55,35 @@ type
     procedure TestClearAndStartFreeIt;
     procedure TestDeletingItsFormFreesIt;
     procedure TestChildOriginIsInsideTheFrame;
+    procedure TestColoursShow;
+  end;
+
+  TEuoMenuTabsTests = class(TTestCase)
+  private
+    M : TMenu16;
+    function  Res(const Line : String) : String;
+    procedure Run(const Line : String);
+    function  Ctrl(const Name : String) : TControl;
+    function  Has(const Name : String) : Boolean;
+    function  Tabs(const Name : String) : TPageControl;
+    function  KindOf(const Name : String) : Integer;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestCreate;
+    procedure TestBadLinesCreateNothing;
+    procedure TestTakenPageNameStillTakesTheControlsAfterIt;
+    procedure TestActivePage;
+    procedure TestPageProperties;
+    procedure TestTabsProperties;
+    procedure TestHidingTheShownTab;
+    procedure TestRefusedParents;
+    procedure TestMovingAPage;
+    procedure TestRadioGroupsPerPage;
+    procedure TestDeletePages;
+    procedure TestDeleteTabsClearAndStart;
+    procedure TestChildOriginBesideTheTabs;
     procedure TestColoursShow;
   end;
 
@@ -442,6 +479,483 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// "menu tabs" / "menu page": a tab control (TPageControl) and its pages (TTabSheet).
+
+procedure TEuoMenuTabsTests.SetUp;
+begin
+  Application.Initialize;
+  M:=TMenu16.Create;
+  M.ScriptStart;
+end;
+
+procedure TEuoMenuTabsTests.TearDown;
+begin
+  M.Free;
+end;
+
+function TEuoMenuTabsTests.Res(const Line : String) : String;
+begin
+  M.MenuRes:='<unchanged>';
+  RunMenuLine(M,Line);
+  Result:=M.MenuRes;
+end;
+
+procedure TEuoMenuTabsTests.Run(const Line : String);
+begin
+  RunMenuLine(M,Line);
+end;
+
+function TEuoMenuTabsTests.Ctrl(const Name : String) : TControl;
+var
+  Cnt : Integer;
+begin
+  Result:=nil;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(M.RegistryCtrl(Cnt));
+  Fail(Name+' is not registered');
+end;
+
+function TEuoMenuTabsTests.Has(const Name : String) : Boolean;
+var
+  Cnt : Integer;
+begin
+  Result:=False;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(True);
+end;
+
+function TEuoMenuTabsTests.Tabs(const Name : String) : TPageControl;
+begin
+  AssertTrue(Name+' is a tab control', Ctrl(Name) is TPageControl);
+  Result:=TPageControl(Ctrl(Name));
+end;
+
+function TEuoMenuTabsTests.KindOf(const Name : String) : Integer;
+var
+  Cnt : Integer;
+begin
+  Result:=0;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(M.RegistryKind(Cnt));
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+procedure TEuoMenuTabsTests.TestCreate;
+begin
+  Run('menu tabs Book 10 20 200 120');
+  AssertTrue('a tab control', Ctrl('book') is TPageControl);
+  AssertEquals('its kind', MT_TABS, KindOf('book'));
+  AssertEquals('10', Res('menu getprop book left'));
+  AssertEquals('20', Res('menu getprop book top'));
+  AssertEquals('200', Res('menu getprop book width'));
+  AssertEquals('120', Res('menu getprop book height'));
+  AssertEquals('in form0', 'form0', Res('menu getprop book parent'));
+  AssertEquals('no page yet', '0', Res('menu get book'));
+  AssertEquals('no page yet', '0', Res('menu getprop book page'));
+  AssertEquals('tabs on top as created', '0', Res('menu getprop book tabposition'));
+  AssertEquals('it is not the default parent', 'form0', Res('menu getdef parent'));
+  Run('menu text a 0 0 hi');
+  AssertEquals('so controls still go into form0', 'form0', Res('menu getprop a parent'));
+
+  Run('menu page p1 book First page');
+  AssertTrue('a page', Ctrl('p1') is TTabSheet);
+  AssertEquals('its kind', MT_PAGE, KindOf('p1'));
+  AssertEquals('its caption', 'First page', TTabSheet(Ctrl('p1')).Caption);
+  AssertEquals('in the tab control', 'book', Res('menu getprop p1 parent'));
+  AssertEquals('one page', 1, Tabs('book').PageCount);
+  AssertEquals('the page is the default parent', 'p1', Res('menu getdef parent'));
+  AssertEquals('the first page is shown', '1', Res('menu get book'));
+  Run('menu button b 5 5 60 20 Go');
+  AssertEquals('controls go onto it', 'p1', Res('menu getprop b parent'));
+  Run('menu page p2 book');
+  AssertEquals('no text: an empty caption', '', Res('menu getprop p2 text'));
+  AssertTrue('the second is the second page', Tabs('book').Pages[1]=Ctrl('p2'));
+  AssertEquals('adding a page leaves the first shown', '1', Res('menu get book'));
+end;
+
+procedure TEuoMenuTabsTests.TestBadLinesCreateNothing;
+begin
+  Run('menu tabs a 10 20 200');
+  Run('menu tabs b x 20 200 100');
+  Run('menu tabs c 10 20 -5 100');
+  Run('menu tabs d 10 20 200 h');
+  AssertFalse('too few words', Has('a'));
+  AssertFalse('x not a number', Has('b'));
+  AssertFalse('negative width', Has('c'));
+  AssertFalse('height not a number', Has('d'));
+  Run('menu tabs t 10 10 200 100');
+  Run('menu button btn 10 120 60 20 B');
+  Run('menu page p1');
+  Run('menu page p2 nothere Two');
+  Run('menu page p3 form0 Three');
+  Run('menu page p4 btn Four');
+  AssertFalse('no tab control named', Has('p1'));
+  AssertFalse('no such control', Has('p2'));
+  AssertFalse('form0 is not a tab control', Has('p3'));
+  AssertFalse('a button is not either', Has('p4'));
+  AssertEquals('no page was added', 0, Tabs('t').PageCount);
+  AssertEquals('the default parent did not move', 'form0', Res('menu getdef parent'));
+end;
+
+// As with a panel, a second page of a taken name is not registered; it is still a page of the
+// tab control, and the controls after it go onto it.
+procedure TEuoMenuTabsTests.TestTakenPageNameStillTakesTheControlsAfterIt;
+var
+  B : TControl;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p t First');
+  Run('menu page p t Second');
+  AssertEquals('the first keeps the name', 'First', Res('menu getprop p text'));
+  AssertEquals('both are pages', 2, Tabs('t').PageCount);
+  Run('menu button b 5 5 60 20 Go');
+  B:=Ctrl('b');
+  AssertTrue('on a page', B.Parent is TTabSheet);
+  AssertTrue('the unregistered one', B.Parent<>Ctrl('p'));
+end;
+
+procedure TEuoMenuTabsTests.TestActivePage;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  Run('menu page p2 t Two');
+  Run('menu page p3 t Three');
+  Run('menu set t 2');
+  AssertEquals('menu set shows page 2', '2', Res('menu get t'));
+  AssertEquals('the property reads it', '2', Res('menu getprop t page'));
+  AssertTrue('really', Tabs('t').ActivePage=Ctrl('p2'));
+  Run('menu setprop t page 3');
+  AssertEquals('setprop page', '3', Res('menu get t'));
+  Run('menu set t 0');
+  AssertEquals('0 changes nothing', '3', Res('menu get t'));
+  Run('menu set t 4');
+  AssertEquals('past the last changes nothing', '3', Res('menu get t'));
+  Run('menu set t two');
+  AssertEquals('not a number changes nothing', '3', Res('menu get t'));
+  Run('menu setprop t page -1');
+  AssertEquals('-1 changes nothing', '3', Res('menu getprop t page'));
+  Run('menu setprop t page 1');
+  AssertEquals('1', Res('menu get t'));
+  AssertEquals('getnum reads it', '1', Res('menu getnum t 9'));
+end;
+
+procedure TEuoMenuTabsTests.TestPageProperties;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  AssertEquals('menu get: the caption', 'One', Res('menu get p1'));
+  Run('menu set p1 Pay $5');
+  AssertEquals('menu set, $ as written', 'Pay $5', Res('menu get p1'));
+  AssertEquals('on the tab', 'Pay $5', TTabSheet(Ctrl('p1')).Caption);
+  Run('menu setprop p1 text First');
+  AssertEquals('First', Res('menu getprop p1 text'));
+  Run('menu setprop p1 tooltip The first page');
+  AssertEquals('The first page', Res('menu getprop p1 tooltip'));
+  Run('menu setprop p1 enabled #false');
+  AssertEquals('0', Res('menu getprop p1 enabled'));
+  Run('menu setprop p1 color 65280');
+  AssertEquals('65280', Res('menu getprop p1 color'));
+  AssertEquals('its tab is shown', '-1', Res('menu getprop p1 visible'));
+  Run('menu setprop p1 visible #false');
+  AssertEquals('its tab is hidden', '0', Res('menu getprop p1 visible'));
+  AssertFalse('TabVisible', TTabSheet(Ctrl('p1')).TabVisible);
+  Run('menu setprop p1 visible #true');
+  AssertTrue('TabVisible again', TTabSheet(Ctrl('p1')).TabVisible);
+
+  AssertEquals('no position', '<unchanged>', Res('menu getprop p1 left'));
+  AssertEquals('no position', '<unchanged>', Res('menu getprop p1 top'));
+  AssertEquals('no size', '<unchanged>', Res('menu getprop p1 width'));
+  AssertEquals('no size', '<unchanged>', Res('menu getprop p1 height'));
+  AssertEquals('no font', '<unchanged>', Res('menu getprop p1 fontname'));
+  AssertEquals('no page of its own', '<unchanged>', Res('menu getprop p1 page'));
+end;
+
+procedure TEuoMenuTabsTests.TestTabsProperties;
+const
+  TCS_BOTTOM_   = $0002;
+  TCS_VERTICAL_ = $0080;
+var
+  T     : TPageControl;
+  Style : LongInt;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  T:=Tabs('t');
+  Run('menu setprop t fontname Courier New');
+  AssertEquals('Courier New', Res('menu getprop t fontname'));
+  Run('menu setprop t fontsize 12');
+  AssertEquals('12', Res('menu getprop t fontsize'));
+  Run('menu setprop t fontstyle 1');
+  AssertEquals('1', Res('menu getprop t fontstyle'));
+  AssertEquals('no font colour: the tabs keep the system''s', '<unchanged>',
+    Res('menu getprop t fontcolor'));
+  Run('menu setprop t color 255');
+  AssertEquals('255', Res('menu getprop t color'));
+  Run('menu setprop t tooltip Pick a page');
+  AssertEquals('Pick a page', Res('menu getprop t tooltip'));
+  Run('menu setprop t visible #false');
+  AssertEquals('0', Res('menu getprop t visible'));
+  Run('menu setprop t visible #true');
+  AssertEquals('no text', '<unchanged>', Res('menu getprop t text'));
+  AssertEquals('no checked', '<unchanged>', Res('menu getprop t checked'));
+
+  T.HandleNeeded;
+  Run('menu setprop t tabposition 1');
+  AssertEquals('1', Res('menu getprop t tabposition'));
+  Style:=GetWindowLong(T.Handle,GWL_STYLE);
+  AssertTrue('bottom: TCS_BOTTOM', (Style and TCS_BOTTOM_)<>0);
+  AssertTrue('bottom: not vertical', (Style and TCS_VERTICAL_)=0);
+  Run('menu setprop t tabposition 2');
+  AssertEquals('2', Res('menu getprop t tabposition'));
+  Style:=GetWindowLong(T.Handle,GWL_STYLE);
+  AssertTrue('left: TCS_VERTICAL', (Style and TCS_VERTICAL_)<>0);
+  AssertTrue('left: not TCS_RIGHT', (Style and TCS_BOTTOM_)=0);
+  Run('menu setprop t tabposition 3');
+  AssertEquals('3', Res('menu getprop t tabposition'));
+  Style:=GetWindowLong(T.Handle,GWL_STYLE);
+  AssertTrue('right: TCS_VERTICAL and TCS_RIGHT', (Style and (TCS_VERTICAL_ or TCS_BOTTOM_))=
+    (TCS_VERTICAL_ or TCS_BOTTOM_));
+  Run('menu setprop t tabposition 4');
+  AssertEquals('4 is ignored', '3', Res('menu getprop t tabposition'));
+  Run('menu setprop t tabposition -1');
+  AssertEquals('-1 is ignored', '3', Res('menu getprop t tabposition'));
+  Run('menu setprop t tabposition 0');
+  Style:=GetWindowLong(T.Handle,GWL_STYLE);
+  AssertTrue('top again', (Style and (TCS_VERTICAL_ or TCS_BOTTOM_))=0);
+end;
+
+// Hiding the tab of the page shown shows another page (LCL's PageRemoved).
+procedure TEuoMenuTabsTests.TestHidingTheShownTab;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  Run('menu page p2 t Two');
+  Tabs('t').HandleNeeded;
+  AssertEquals('1', Res('menu get t'));
+  Run('menu setprop p1 visible #false');
+  AssertEquals('the other page is shown', '2', Res('menu get t'));
+  Run('menu setprop p1 visible #true');
+  AssertEquals('showing the tab again leaves it', '2', Res('menu get t'));
+end;
+
+procedure TEuoMenuTabsTests.TestRefusedParents;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  Run('menu button b 5 5 60 20 Go');
+  Run('menu setdef parent form0');
+  Run('menu panel pan 10 120 100 50');
+  Run('menu setdef parent form0');
+  Run('menu setprop b parent t');
+  AssertEquals('a button is not moved into a tab control', 'p1', Res('menu getprop b parent'));
+  Run('menu setprop p1 parent form0');
+  AssertEquals('a page is not moved into a form', 't', Res('menu getprop p1 parent'));
+  Run('menu setprop p1 parent pan');
+  AssertEquals('nor into a panel', 't', Res('menu getprop p1 parent'));
+  Run('menu setprop p1 parent b');
+  AssertEquals('nor into a button', 't', Res('menu getprop p1 parent'));
+  AssertEquals('still a page of t', 1, Tabs('t').PageCount);
+  Run('menu setdef parent t');
+  AssertEquals('setdef parent to a tab control is refused', 'form0', Res('menu getdef parent'));
+  Run('menu edit e 10 180 100 hi');
+  AssertEquals('and a control made after it goes where it went', 'form0', Res('menu getprop e parent'));
+  Run('menu setdef parent p1');
+  AssertEquals('setdef parent to a page', 'p1', Res('menu getdef parent'));
+  Run('menu setprop pan parent p1');
+  AssertEquals('a panel onto a page', 'p1', Res('menu getprop pan parent'));
+end;
+
+procedure TEuoMenuTabsTests.TestMovingAPage;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  Run('menu button b 5 5 60 20 Go');
+  Run('menu page p2 t Two');
+  Run('menu setdef parent form0');
+  Run('menu tabs u 10 120 200 100');
+  Run('menu setprop p1 parent u');
+  AssertEquals('moved to another tab control', 'u', Res('menu getprop p1 parent'));
+  AssertEquals('t keeps one page', 1, Tabs('t').PageCount);
+  AssertEquals('u has it', 1, Tabs('u').PageCount);
+  AssertEquals('with its contents', 'p1', Res('menu getprop b parent'));
+end;
+
+procedure TEuoMenuTabsTests.TestRadioGroupsPerPage;
+begin
+  Run('menu tabs t 10 10 250 120');
+  Run('menu page a t Size');
+  Run('menu radio small 5 5 100 20 #true Small');
+  Run('menu radio large 5 30 100 20 #false Large');
+  Run('menu page b t Speed');
+  Run('menu radio slow 5 5 100 20 #true Slow');
+  Run('menu radio fast 5 30 100 20 #false Fast');
+  AssertEquals('small checked', '-1', Res('menu get small'));
+  AssertEquals('slow checked too: another group', '-1', Res('menu get slow'));
+  Run('menu set large 1');
+  AssertEquals('small unchecked', '0', Res('menu get small'));
+  AssertEquals('slow untouched', '-1', Res('menu get slow'));
+end;
+
+procedure TEuoMenuTabsTests.TestDeletePages;
+var
+  HP, HB : HWND;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  Run('menu page p2 t Two');
+  Run('menu button b 5 5 60 20 Go');
+  Run('menu page p3 t Three');
+  Tabs('t').HandleNeeded;
+  HP:=TWinControl(Ctrl('p2')).Handle;
+  HB:=TWinControl(Ctrl('b')).Handle;
+  Run('menu set t 3');
+  Run('menu delete p2');
+  AssertFalse('p2 gone', Has('p2'));
+  AssertFalse('its button gone', Has('b'));
+  AssertFalse('the page''s window is destroyed', IsWindow(HP));
+  AssertFalse('the button''s', IsWindow(HB));
+  AssertEquals('two pages left', 2, Tabs('t').PageCount);
+  AssertEquals('the page shown is still Three, now the second', '2', Res('menu get t'));
+  AssertTrue(Tabs('t').ActivePage=Ctrl('p3'));
+  Run('menu delete p3');
+  AssertEquals('the page shown deleted: another one is shown', '1', Res('menu get t'));
+  Run('menu delete p1');
+  AssertEquals('no page left', '0', Res('menu get t'));
+  AssertTrue('the tab control stays', Has('t'));
+end;
+
+procedure TEuoMenuTabsTests.TestDeleteTabsClearAndStart;
+var
+  HT, HP, HB : HWND;
+begin
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  Run('menu button b 5 5 60 20 Go');
+  Run('menu page p2 t Two');
+  Tabs('t').HandleNeeded;
+  HT:=Tabs('t').Handle;
+  HP:=TWinControl(Ctrl('p1')).Handle;
+  HB:=TWinControl(Ctrl('b')).Handle;
+  Run('menu delete t');
+  AssertFalse(Has('t') or Has('p1') or Has('p2') or Has('b'));
+  AssertFalse('windows destroyed', IsWindow(HT) or IsWindow(HP) or IsWindow(HB));
+  AssertEquals('only form0', 1, M.RegistryCount);
+  // the default parent was a page of t, gone with it (as 1.6 does for any container)
+  Run('menu setdef parent form0');
+
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  Run('menu page p2 t Two');
+  Run('menu set t 2');
+  HT:=Tabs('t').Handle;
+  Run('menu clear');
+  AssertEquals('only form0 after menu clear', 1, M.RegistryCount);
+  AssertFalse(IsWindow(HT));
+  Run('menu tabs t 10 10 200 100');
+  Run('menu page p1 t One');
+  Run('menu page p2 t Two');
+  AssertEquals('built again: page 1 is shown', '1', Res('menu get t'));
+  HT:=Tabs('t').Handle;
+  M.ScriptStart;
+  AssertEquals('only form0 after the next start', 1, M.RegistryCount);
+  AssertFalse(IsWindow(HT));
+end;
+
+// A page's inside starts beside the tab row, wherever the tabs are.
+procedure TEuoMenuTabsTests.TestChildOriginBesideTheTabs;
+var
+  T    : TPageControl;
+  B    : TWinControl;
+  O, K : TPoint;
+  Cnt  : Integer;
+  Pos  : Integer;
+  DX, DY : array[0..3] of Integer;
+begin
+  Run('menu window title EuoMenuTabsTests origin');
+  Run('menu window size 340 230');
+  Run('menu font size 12');
+  Run('menu tabs t 10 10 300 200');
+  Run('menu page p1 t First');
+  Run('menu button b 0 0 60 22 B');
+  Run('menu show 300 300');
+  T:=Tabs('t');
+  B:=TWinControl(Ctrl('b'));
+  for Cnt:=1 to 10 do Application.ProcessMessages;
+  if not GetParentForm(T).Showing then
+  begin
+    Ignore('MENU form could not be shown in this session');   // the windows are placed when shown
+    Exit;
+  end;
+  for Pos:=0 to 3 do
+  begin
+    Run('menu setprop t tabposition '+IntToStr(Pos));
+    for Cnt:=1 to 5 do Application.ProcessMessages;
+    O:=B.ClientOrigin;
+    K:=T.Parent.ClientToScreen(Point(T.Left,T.Top));
+    DX[Pos]:=O.X-K.X;
+    DY[Pos]:=O.Y-K.Y;
+    AssertEquals('still reads 0', '0', Res('menu getprop b left'));
+    AssertEquals('still reads 0', '0', Res('menu getprop b top'));
+  end;
+  AssertTrue(Format('top: below the tabs (%d,%d)',[DX[0],DY[0]]), (DY[0]>15) and (DX[0]<10));
+  AssertTrue(Format('bottom: at the top (%d,%d)',[DX[1],DY[1]]), (DY[1]<10) and (DX[1]<10));
+  AssertTrue(Format('left: right of the tabs (%d,%d)',[DX[2],DY[2]]), (DX[2]>15) and (DY[2]<10));
+  AssertTrue(Format('right: at the left (%d,%d)',[DX[3],DY[3]]), (DX[3]<10) and (DY[3]<10));
+end;
+
+// What the window shows: the tab control's colour in its tab row, a page's colour inside it.
+procedure TEuoMenuTabsTests.TestColoursShow;
+const
+  Title = 'EuoMenuTabsTests colours';
+var
+  F    : TCustomForm;
+  T    : TPageControl;
+  Bmp  : TBitmap;
+  Cnt  : Integer;
+  C    : TColor;
+  O    : TPoint;
+begin
+  Run('menu window title '+Title);
+  Run('menu window size 340 230');
+  Run('menu tabs t 10 10 320 200');
+  Run('menu page p1 t One');
+  Run('menu page p2 t Two');
+  Run('menu setprop t color 255');       // red
+  Run('menu setprop p1 color 65280');    // green
+  Run('menu show 300 300');
+  for Cnt:=1 to 20 do
+  begin
+    Application.ProcessMessages;
+    Sleep(10);
+  end;
+  T:=Tabs('t');
+  F:=GetParentForm(T);
+  if (F=nil) or not F.Showing then
+  begin
+    Ignore('MENU form could not be shown in this session');
+    Exit;
+  end;
+  Bmp:=F.GetFormImage;
+  try
+    O:=F.ScreenToClient(TWinControl(Ctrl('p1')).ClientOrigin);
+    C:=ColorToRGB(Bmp.Canvas.Pixels[O.X+100,O.Y+60]);
+    if C=0 then
+    begin
+      Ignore('the window could not be captured in this session');
+      Exit;
+    end;
+    AssertEquals('the page''s colour inside it', $00FF00, C);
+    C:=ColorToRGB(Bmp.Canvas.Pixels[T.Left+T.Width-12,T.Top+6]);
+    AssertEquals('the tab control''s colour in its tab row, past the tabs', $0000FF, C);
+  finally
+    Bmp.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
 initialization
   RegisterTest(TEuoMenuGroupTests);
+  RegisterTest(TEuoMenuTabsTests);
 end.

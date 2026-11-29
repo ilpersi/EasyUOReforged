@@ -24,14 +24,15 @@ other controls. Positions inside it are counted from its own top-left corner.
 ## Description
 
 - **Controls created after it go into it**, as with [`menu Form`](/commands/menu/form/), until another form,
-  panel or [group box](/commands/menu/group/), [`menu SetDef parent`](/commands/menu/setdef/), [`menu PopDef`](/commands/menu/popdef/) or
+  panel, [group box](/commands/menu/group/) or [page](/commands/menu/page/), [`menu SetDef parent`](/commands/menu/setdef/), [`menu PopDef`](/commands/menu/popdef/) or
   [`menu Clear`](/commands/menu/clear/).
 - What happens to the panel happens to its contents: hiding it with
   [`menu SetProp`](/commands/menu/setprop/) `{name} visible #false` hides them, moving it moves them, and
   [`menu Delete`](/commands/menu/delete/) removes them.
 - [Radio buttons](/commands/menu/radio/) in one panel form their own group.
 - Give it a colour with `menu SetProp {name} color {number}`.
-- For a frame with a caption around the controls, use [`menu Group`](/commands/menu/group/) (Reforged only).
+- For a frame with a caption around the controls, use [`menu Group`](/commands/menu/group/); for several
+  pages in one place, [`menu Tabs`](/commands/menu/tabs/) (both Reforged only).
 
 ## Example
 

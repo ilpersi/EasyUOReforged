@@ -91,6 +91,7 @@ const
   YesNo : array[0..1] of String = ('yes', 'no');
   AlignNames : array[0..2] of String = ('left', 'right', 'centre');
   ScrollNames : array[0..3] of String = ('0 none', '1 horizontal', '2 vertical', '3 both');
+  TabSideNames : array[0..3] of String = ('0 top', '1 bottom', '2 left', '3 right');
   LineMark = '¶';   // a line break, as the cell shows it
 
 function YN(B : Boolean) : String;
@@ -219,6 +220,7 @@ begin
     begin
       C:=TMdComponent(L[Cnt]);
       if not C.IsContainer or (C=FComp) then Continue;
+      if C.Row.PagesOnly<>FComp.Row.OnTabs then Continue;   // pages and tab controls only together
       In_:=False;
       Up:=C;
       while Up<>nil do
@@ -299,12 +301,16 @@ begin
       Exit;
     end;
 
-    AddRow('left','Left',IntToStr(C.Left),esSimple,[]);
-    AddRow('top','Top',IntToStr(C.Top),esSimple,[]);
-    if R.W=szAuto then AddRow('fixedw','Width fixed',YN(C.FixedW),esPickList,YesNo);
-    AddRow('width','Width',IntToStr(C.Width),esSimple,[],R.W=szFit);
-    if R.H=szAuto then AddRow('fixedh','Height fixed',YN(C.FixedH),esPickList,YesNo);
-    AddRow('height','Height',IntToStr(C.Height),esSimple,[],R.H=szFit);
+    // a page has no position or size: it fills its tab control
+    if Has('left') then
+    begin
+      AddRow('left','Left',IntToStr(C.Left),esSimple,[]);
+      AddRow('top','Top',IntToStr(C.Top),esSimple,[]);
+      if R.W=szAuto then AddRow('fixedw','Width fixed',YN(C.FixedW),esPickList,YesNo);
+      AddRow('width','Width',IntToStr(C.Width),esSimple,[],R.W=szFit);
+      if R.H=szAuto then AddRow('fixedh','Height fixed',YN(C.FixedH),esPickList,YesNo);
+      AddRow('height','Height',IntToStr(C.Height),esSimple,[],R.H=szFit);
+    end;
     if Has('text') then
     begin
       if R.DollarBreak then AddRow('text','Text',ShownText(C.Text),esEllipsis,[])
@@ -326,8 +332,23 @@ begin
       AddRow('fontname','Font',C.FontName,esPickList,A);
       AddRow('fontsize','Font size',IntToStr(C.FontSize),esSimple,[]);
       AddRow('fontstyle','Font style',StyleText(C.FontStyle),esEllipsis,[]);
-      AddRow('fontcolor','Font colour',ColorText(C.FontColor),esEllipsis,[]);
+      if Has('fontcolor') then AddRow('fontcolor','Font colour',ColorText(C.FontColor),esEllipsis,[]);
     end;
+    // a tab control: the page the script shows first, and where its tabs are
+    if Has('page') then
+    begin
+      SetLength(Picks,C.ChildCount);
+      for Cnt:=0 to C.ChildCount-1 do
+        Picks[Cnt]:=C.Child(Cnt).Name;
+      if (C.ActivePage>=1) and (C.ActivePage<=C.ChildCount) then S:=C.Child(C.ActivePage-1).Name
+      else if C.ChildCount>0 then S:=C.Child(0).Name
+      else S:='';
+      AddRow('page','Page',S,esPickList,Picks);
+      SetLength(Picks,0);
+    end;
+    if Has('tabposition') then
+      AddRow('tabposition','Tab position',TabSideNames[Max(0,Min(3,C.TabPosition))],esPickList,
+        TabSideNames);
     if Has('scrollbars') then
       AddRow('scrollbars','Scroll bars',ScrollNames[Max(0,Min(3,C.ScrollBars))],esPickList,
         ScrollNames);
@@ -667,12 +688,38 @@ begin
       C.Transparency:=I;
     end;
   end
+  else if Key='page' then
+  begin
+    // the name of one of its pages (or its number): the page the script shows first
+    I:=-1;
+    for Col:=0 to C.ChildCount-1 do
+      if SameText(C.Child(Col).Name,Trim(V)) then I:=Col+1;
+    if I<0 then I:=StrToIntDef(Trim(V),-1);
+    if (I<1) or (I>C.ChildCount) then
+    begin
+      Problem:='"'+V+'" is not one of its pages.';
+      Exit;
+    end;
+    C.ActivePage:=I;
+    C.ShownPage:=I;
+  end
+  else if Key='tabposition' then
+  begin
+    I:=StrToIntDef(Copy(Trim(V),1,1),-1);
+    if (I<0) or (I>3) then
+    begin
+      Problem:='Tab position is 0 top, 1 bottom, 2 left or 3 right.';
+      Exit;
+    end;
+    C.TabPosition:=I;
+  end
   else if Key='parent' then
   begin
     P:=FDoc.FindName(Trim(V));
     if (P=nil) or not FDoc.CanMoveTo(C,P) then
     begin
-      Problem:='"'+V+'" is not a form, panel or group box this can go into.';
+      if C.Row.OnTabs then Problem:='"'+V+'" is not a tab control: a page goes only into one.'
+      else Problem:='"'+V+'" is not a form, panel, group box or page this can go into.';
       Exit;
     end;
     FDoc.MoveTo(C,P);

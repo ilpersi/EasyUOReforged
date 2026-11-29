@@ -30,6 +30,30 @@ caption, as the script counts them, so a control at 0, 0 sits under the caption.
 **Text**, in its own font and **Font colour**. **Colour** is the background inside it. Radio buttons in
 different group boxes belong to different groups.
 
+## Tabs
+
+A tab control: [`menu Tabs`](/commands/menu/tabs/), several pages in one place, one shown at a time. It is
+a Reforged addition, and the palette marks it *Reforged only*. A new one comes with one page.
+- **Clicking a tab** on the canvas shows that page and selects it. Which page the canvas shows is the
+  designer's own: it is not saved, and it is not a step that Undo takes back.
+- **The page the script shows first** is its **Page** row in the inspector (the first page unless you
+  pick another).
+- **Tab position** puts the tabs at the top, bottom, left or right.
+- **Font**, **Font size** and **Font style** are the tabs' captions'. **Colour** is the tab row's.
+- Drop controls onto it and they go onto the page shown. The tab control itself holds only pages.
+
+## Page
+
+One page of a tab control: [`menu Page`](/commands/menu/page/), Reforged only. To add one, pick *page* in
+the palette and click a tab control; the page goes at the end and is shown.
+- **It fills its tab control,** so it has no position or size, and it is never dragged.
+- **Its Text** is its tab's caption. **Visible** shows or hides its tab, and **Colour** is the background
+  inside it.
+- **The order of the tabs** is the order of the pages in the *Structure* tree: drag a page onto another
+  to move it there.
+- Radio buttons on different pages belong to different groups. Selecting a control on a page, on the
+  canvas or in the tree, shows its page.
+
 ## Text
 
 A label: [`menu Text`](/commands/menu/text/). It fits itself to its words, and `$` in its text is a line

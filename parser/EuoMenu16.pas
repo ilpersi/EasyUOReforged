@@ -81,6 +81,23 @@ unit EuoMenu16;
   font's height plus 3 down (GetLCLClientBoundsOffset in LCL's win32proc.pp), so a bigger caption
   font moves the children down with it.
 
+  Reforged addition: "menu tabs {name} {x} {y} {w} {h}", a tab control (LCL's TPageControl, MT_TABS),
+  and "menu page {name} {tabs} {text}", one of its pages (a TTabSheet, MT_PAGE), added at the end of
+  the tab control named by the second word; nothing is made when that is not a tab control. The tab
+  control does not become the default parent: LCL raises for any child of a TPageControl but a page.
+  A page does, as a panel does, even when its name is taken. A page fills the tab control's inside, so
+  it has no position or size; its "visible" (its own row of Props) shows or hides its tab, and
+  "parent" moves it to another tab control only. Moving anything else into a tab control, a page into
+  anything but one, or "setdef parent" to a tab control changes nothing: a check of its own at the
+  start of Reparent, since LCL lets any control into a TPageControl (where it would cover the pages)
+  and raises only for a page put elsewhere. "menu get" / "menu set" and "page" read and change the page shown, 1-based (0: no
+  page; a number out of range changes nothing, as LCL's SetPageIndex does); on a page they are its
+  caption. "tabposition" is Delphi's TTabPosition order: 0 top, 1 bottom, 2 left, 3 right; on the
+  sides Windows writes the captions sideways (a TrueType font, such as the default Arial). A click on
+  a tab writes nothing to #MenuButton. With no themes manifest, as the programs have, a tab
+  control's "color" shows (the tab row and frame) and a page's (its inside); the tab captions stay
+  in the system's text colour, so a tab control has no "fontcolor".
+
   Not done here: the repaint bursts TMenuObj holds while a script rebuilds a visible window.
 
   Read-only views for the MENU designer (tools/EUOMenuDesigner, docs/menu-designer.md), which
@@ -117,6 +134,8 @@ const
   MT_DEFAULT = $400;
   MT_MEMO    = $800;   // Reforged addition
   MT_GROUP   = $1000;  // Reforged addition
+  MT_TABS    = $2000;  // Reforged addition
+  MT_PAGE    = $4000;  // Reforged addition
 
   PT_STR  = 1;   // the types 1.6's GetProp returns
   PT_INT  = 2;
@@ -189,6 +208,8 @@ type
     procedure   EditCreate(const Name : String; X,Y,W : Integer; const Str : String);
     procedure   MemoCreate(const Name : String; X,Y,W,H : Integer; const Str : String);
     procedure   GroupCreate(const Name : String; X,Y,W,H : Integer; const Str : String);
+    procedure   TabsCreate(const Name : String; X,Y,W,H : Integer);
+    procedure   PageCreate(const Name, TabsName, Str : String);
     procedure   CheckCreate(const Name : String; X,Y,W,H : Integer; C : Boolean;
                   const Str : String; Radio : Boolean);
     procedure   ComboCreate(const Name : String; X,Y,W : Integer);
@@ -229,6 +250,9 @@ procedure Menu16PropRow(Index : Integer; out Name : String; out PType, Mask : In
 
 implementation
 
+uses
+  ComCtrls;   // TPageControl, TTabSheet: Reforged's tab control
+
 type
   TPropRow = record
     Name  : String;
@@ -243,32 +267,37 @@ const
   PI_LEFT = 10;  PI_PARENT = 11;  PI_CAPTION = 12;  PI_TEXT = 13;  PI_TOOLTIP = 14;  PI_TOP = 15;
   PI_VISIBLE = 16;  PI_CLIENTWIDTH = 17;  PI_WIDTH = 18;
   PI_SCROLLBARS = 19;  PI_WORDWRAP = 20;
+  PI_PAGE = 21;  PI_TABVISIBLE = 22;  PI_TABPOSITION = 23;
 
   // The table at $4cd9d0, plus MT_MEMO wherever edit has the property, plus the memo's own
   // rows (Reforged additions) at the end. MT_GROUP (a Reforged addition) has a panel's
-  // properties, its caption ("text") and the caption's font.
-  Props : array[0..20] of TPropRow = (
+  // properties, its caption ("text") and the caption's font. MT_TABS and MT_PAGE (Reforged
+  // additions) have the rows their bits are in, and their own rows at the end.
+  Props : array[0..23] of TPropRow = (
     (Name:'alignment'; Id:PI_ALIGNMENT;    PType:PT_INT;  Mask:$464),
     (Name:'checked';   Id:PI_CHECKED;      PType:PT_BOOL; Mask:$060),
-    (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO or MT_GROUP),
-    (Name:'enabled';   Id:PI_ENABLED;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP),
+    (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE),
+    (Name:'enabled';   Id:PI_ENABLED;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE),
     (Name:'fontcolor'; Id:PI_FONTCOLOR;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP),
-    (Name:'fontname';  Id:PI_FONTNAME;     PType:PT_STR;  Mask:$5FC or MT_MEMO or MT_GROUP),
-    (Name:'fontsize';  Id:PI_FONTSIZE;     PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP),
-    (Name:'fontstyle'; Id:PI_FONTSTYLE;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP),
+    (Name:'fontname';  Id:PI_FONTNAME;     PType:PT_STR;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
+    (Name:'fontsize';  Id:PI_FONTSIZE;     PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
+    (Name:'fontstyle'; Id:PI_FONTSTYLE;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
     (Name:'height';    Id:PI_CLIENTHEIGHT; PType:PT_INT;  Mask:MT_FORM),
-    (Name:'height';    Id:PI_HEIGHT;       PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP),
-    (Name:'left';      Id:PI_LEFT;         PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP),
-    (Name:'parent';    Id:PI_PARENT;       PType:PT_STR;  Mask:$7FE or MT_MEMO or MT_GROUP),
-    (Name:'text';      Id:PI_CAPTION;      PType:PT_STR;  Mask:$06D or MT_GROUP),
+    (Name:'height';    Id:PI_HEIGHT;       PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP or MT_TABS),
+    (Name:'left';      Id:PI_LEFT;         PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS),
+    (Name:'parent';    Id:PI_PARENT;       PType:PT_STR;  Mask:$7FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE),
+    (Name:'text';      Id:PI_CAPTION;      PType:PT_STR;  Mask:$06D or MT_GROUP or MT_PAGE),
     (Name:'text';      Id:PI_TEXT;         PType:PT_STR;  Mask:MT_EDIT or MT_MEMO),
-    (Name:'tooltip';   Id:PI_TOOLTIP;      PType:PT_STR;  Mask:$3FF or MT_MEMO or MT_GROUP),
-    (Name:'top';       Id:PI_TOP;          PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP),
-    (Name:'visible';   Id:PI_VISIBLE;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP),
+    (Name:'tooltip';   Id:PI_TOOLTIP;      PType:PT_STR;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE),
+    (Name:'top';       Id:PI_TOP;          PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS),
+    (Name:'visible';   Id:PI_VISIBLE;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS),
     (Name:'width';     Id:PI_CLIENTWIDTH;  PType:PT_INT;  Mask:MT_FORM),
-    (Name:'width';     Id:PI_WIDTH;        PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP),
+    (Name:'width';     Id:PI_WIDTH;        PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP or MT_TABS),
     (Name:'scrollbars'; Id:PI_SCROLLBARS;  PType:PT_INT;  Mask:MT_MEMO),
-    (Name:'wordwrap';  Id:PI_WORDWRAP;     PType:PT_BOOL; Mask:MT_MEMO));
+    (Name:'wordwrap';  Id:PI_WORDWRAP;     PType:PT_BOOL; Mask:MT_MEMO),
+    (Name:'page';      Id:PI_PAGE;         PType:PT_INT;  Mask:MT_TABS),
+    (Name:'visible';   Id:PI_TABVISIBLE;   PType:PT_BOOL; Mask:MT_PAGE),
+    (Name:'tabposition'; Id:PI_TABPOSITION; PType:PT_INT; Mask:MT_TABS));
 
   // "scrollbars" 0..3 as set; 3 is what MemoCreate gives a memo.
   MemoBars : array[0..3] of TScrollStyle = (ssNone, ssAutoHorizontal, ssAutoVertical, ssAutoBoth);
@@ -713,6 +742,9 @@ var
 begin
   T:=FindCtrl(Target);
   if not (T is TWinControl) then Exit;
+  // Reforged addition: a tab control takes only pages, and a page goes only into a tab control
+  // (LCL lets other controls into a TPageControl, where they cover its pages)
+  if (T is TPageControl)<>(C is TTabSheet) then Exit;
   Box:=ContainerOf(TWinControl(T));
   Up:=Box;
   while Up<>nil do
@@ -798,6 +830,9 @@ begin
         ssBoth, ssAutoBoth:             IVal:=3;
       end;
     PI_WORDWRAP:     BVal:=TMemo(C).WordWrap;
+    PI_PAGE:         IVal:=TPageControl(C).ActivePageIndex+1;
+    PI_TABVISIBLE:   BVal:=TTabSheet(C).TabVisible;
+    PI_TABPOSITION:  IVal:=Ord(TPageControl(C).TabPosition);
   end;
 end;
 
@@ -856,6 +891,10 @@ begin
     PI_WIDTH:        C.Width:=V;
     PI_SCROLLBARS:   if (V>=0) and (V<=3) then TMemo(C).ScrollBars:=MemoBars[V];
     PI_WORDWRAP:     TMemo(C).WordWrap:=B;
+    PI_PAGE:
+      if (V>=1) and (V<=TPageControl(C).PageCount) then TPageControl(C).ActivePageIndex:=V-1;
+    PI_TABVISIBLE:   TTabSheet(C).TabVisible:=B;
+    PI_TABPOSITION:  if (V>=0) and (V<=3) then TPageControl(C).TabPosition:=TTabPosition(V);
   end;
 
   // VCL refits a label and an edit whenever their font changes
@@ -962,6 +1001,10 @@ begin
 
   // Reforged addition: a group box's caption.
   if (C is TGroupBox) and Find(Name,Item) then MenuRes:=CaptionOf(Item,C);
+
+  // Reforged addition: the page a tab control shows, 1-based (0: none); a page's caption.
+  if C is TPageControl then MenuRes:=IntToStr(TPageControl(C).ActivePageIndex+1);
+  if (C is TTabSheet) and Find(Name,Item) then MenuRes:=CaptionOf(Item,C);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -970,6 +1013,7 @@ procedure TMenu16._Set(const Name, Str : String);
 var
   C    : TControl;
   Item : TMenu16Item;
+  Page : Integer;   // Reforged addition, for a tab control
 begin
   if not Find(Name,Item) then Exit;
   C:=Item.Ctrl;
@@ -987,6 +1031,14 @@ begin
 
   // Reforged addition: a group box's caption, "$" as written.
   if C is TGroupBox then SetCaption(Item,C,Str);
+
+  // Reforged addition: the page a tab control shows (out of range: nothing); a page's caption.
+  if C is TPageControl then
+  begin
+    Page:=StrToIntDef(Str,0);
+    if (Page>=1) and (Page<=TPageControl(C).PageCount) then TPageControl(C).ActivePageIndex:=Page-1;
+  end;
+  if C is TTabSheet then SetCaption(Item,C,Str);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1137,6 +1189,45 @@ begin
   Created.Add(NewGroup);
   SetCaption(AddCtrl(NewGroup,Name,MT_GROUP),NewGroup,Str);
   SetDefParent(NewGroup);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: a tab control. It holds only pages (LCL refuses anything else), so it does
+// not become the default parent.
+procedure TMenu16.TabsCreate(const Name : String; X,Y,W,H : Integer);
+var
+  NewTabs : TPageControl;
+begin
+  NewTabs:=TPageControl.Create(nil);
+  NewTabs.Left:=X;
+  NewTabs.Top:=Y;
+  NewTabs.Width:=W;
+  NewTabs.Height:=H;
+  NewTabs.Font.Assign(Def.Font);
+  NewTabs.Color:=Def.Color;
+  NewTabs.ShowHint:=True;
+  NewTabs.Parent:=DefBox;
+  Created.Add(NewTabs);
+  AddCtrl(NewTabs,Name,MT_TABS);
+end;
+
+// Reforged addition: a page at the end of the tab control named TabsName, nothing when there is
+// none. Its tab uses the tab control's font (ParentFont). It becomes the default parent, even when
+// its name is taken, as a panel does.
+procedure TMenu16.PageCreate(const Name, TabsName, Str : String);
+var
+  T       : TControl;
+  NewPage : TTabSheet;
+begin
+  T:=FindCtrl(TabsName);
+  if not (T is TPageControl) then Exit;
+  NewPage:=TTabSheet.Create(nil);
+  NewPage.Color:=Def.Color;
+  NewPage.ShowHint:=True;
+  NewPage.PageControl:=TPageControl(T);
+  Created.Add(NewPage);
+  SetCaption(AddCtrl(NewPage,Name,MT_PAGE),NewPage,Str);
+  SetDefParent(NewPage);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1775,6 +1866,20 @@ begin
     if not(P[3].IntValid and P[4].IntValid) then Exit;
     if not(P[5].CardValid and P[6].CardValid) then Exit;
     GroupCreate(P[2].Str,P[3].Int,P[4].Int,P[5].Int,P[6].Int,Rest(7));
+  end
+
+  else if Sub='TABS' then
+  begin
+    if P.Count<7 then Exit;
+    if not(P[3].IntValid and P[4].IntValid) then Exit;
+    if not(P[5].CardValid and P[6].CardValid) then Exit;
+    TabsCreate(P[2].Str,P[3].Int,P[4].Int,P[5].Int,P[6].Int);
+  end
+
+  else if Sub='PAGE' then
+  begin
+    if P.Count<4 then Exit;
+    PageCreate(P[2].Str,P[3].Str,Rest(4));
   end;
 end;
 

@@ -16,8 +16,9 @@ credits: ['scriptuo']
 
 ## Description
 
-- `menu SetDef parent {name}` makes new controls go into that window, panel or
-  [group box](/commands/menu/group/). `form0` is the main window.
+- `menu SetDef parent {name}` makes new controls go into that window, panel,
+  [group box](/commands/menu/group/) or [page](/commands/menu/page/). `form0` is the main window. A tab
+  control is not one: name one of its pages.
 - `fontname` takes the rest of the line. The others take one value.
 - Numbers must be written as numbers: a colour name such as `red`, or `right` for the alignment, counts as
   0. The [`menu Font`](/commands/menu/font/name/) sub-commands accept names and set the same defaults.

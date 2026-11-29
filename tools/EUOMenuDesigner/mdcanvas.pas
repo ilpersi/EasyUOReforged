@@ -20,6 +20,12 @@ unit mdcanvas;
   form or a panel the two are the same; a group box's client area starts inside its frame, below
   its caption, so positions inside one (hit-testing, placing, dropping, outlines, guides, the snap
   area) are counted from there, as the script counts them.
+
+  A tab control (Reforged addition) shows one page at a time: the model's ShownPage, which the
+  canvas's build writes as the page shown (never into the script). A click on a tab shows that page
+  and selects it, with no step in the history; hit-testing, drops and marks leave out the pages not
+  shown and what is on them. A page fills its tab control, so it is never dragged or nudged; a
+  control aimed at a tab control goes onto the page it shows, and a page only onto a tab control.
 }
 
 {$mode delphi}{$H+}
@@ -88,6 +94,8 @@ type
     procedure   SetLive(C : TMdComponent; const R : TRect);
     procedure   Commit;
     function    ContainerAt(P : TPoint; Skip : TMdComponent) : TMdComponent;
+    function    OnHiddenPage(C : TMdComponent) : Boolean;
+    function    TabAt(Tabs : TMdComponent; P : TPoint) : Integer;
     procedure   WMGetDlgCode(var Message : TLMGetDlgCode); message LM_GETDLGCODE;
   protected
     procedure   Paint; override;
@@ -112,6 +120,7 @@ type
     function    ComponentAt(P : TPoint) : TMdComponent;
     function    ViewRect(C : TMdComponent) : TRect;
     procedure   Nudge(DX, DY : Integer; Resize : Boolean);
+    procedure   ShowPageOf(C : TMdComponent);
     property    FormComponent : TMdComponent read FForm;
   end;
 
@@ -121,6 +130,9 @@ const
 procedure MakeHitTransparent(W : TWinControl);
 
 implementation
+
+uses
+  ComCtrls;
 
 function Sub(const A, B : TPoint) : TPoint;
 begin
@@ -416,6 +428,7 @@ begin
   for Cnt:=Container.ChildCount-1 downto 0 do
   begin
     C:=Container.Child(Cnt);
+    if C.Row.OnTabs and (Container.Shown<>C) then Continue;   // a page not shown
     R:=ParentRect(C);
     if not PtInRect(R,P) then Continue;
     if C.IsContainer then
@@ -449,6 +462,7 @@ function TMdFormView.ContainerAt(P : TPoint; Skip : TMdComponent) : TMdComponent
     begin
       C:=Container.Child(Cnt);
       if (C=Skip) or not C.IsContainer then Continue;
+      if C.Row.OnTabs and (Container.Shown<>C) then Continue;   // a page not shown
       R:=ParentRect(C);
       if PtInRect(R,Q) then Exit(Find(C,Sub(Q,Add(R.TopLeft,ClientShift(C)))));
     end;
@@ -457,6 +471,55 @@ function TMdFormView.ContainerAt(P : TPoint; Skip : TMdComponent) : TMdComponent
 
 begin
   Result:=Find(FForm,Sub(P,Point(0,TitleH)));
+end;
+
+// On a page its tab control does not show, or inside one.
+function TMdFormView.OnHiddenPage(C : TMdComponent) : Boolean;
+var
+  X : TMdComponent;
+begin
+  X:=C;
+  while (X<>nil) and not X.IsForm do
+  begin
+    if X.Row.OnTabs and (X.Parent<>nil) and (X.Parent.Shown<>X) then Exit(True);
+    X:=X.Parent;
+  end;
+  Result:=False;
+end;
+
+// The page whose tab is at view point P on a tab control, 0-based; -1 for none.
+function TMdFormView.TabAt(Tabs : TMdComponent; P : TPoint) : Integer;
+var
+  Ctrl : TControl;
+begin
+  Result:=-1;
+  Ctrl:=FEngine.Control(Tabs);
+  if not (Ctrl is TPageControl) or not TPageControl(Ctrl).HandleAllocated then Exit;
+  // LCL's client coordinates: the tab row is outside its client area
+  Result:=TPageControl(Ctrl).IndexOfPageAt(Sub(P,ClientOriginIn(Tabs)));
+  if Result>=Tabs.ChildCount then Result:=-1;
+end;
+
+// Shows every page C is on, in the model (ShownPage) and in the canvas's controls.
+procedure TMdFormView.ShowPageOf(C : TMdComponent);
+var
+  X    : TMdComponent;
+  Ctrl : TControl;
+  N    : Integer;
+begin
+  X:=C;
+  while (X<>nil) and not X.IsForm do
+  begin
+    if X.Row.OnTabs and (X.Parent<>nil) then
+    begin
+      N:=X.PageNumber;
+      X.Parent.ShownPage:=N;
+      Ctrl:=FEngine.Control(X.Parent);
+      if (Ctrl is TPageControl) and (N>=1) and (N<=TPageControl(Ctrl).PageCount) then
+        TPageControl(Ctrl).ActivePageIndex:=N-1;
+    end;
+    X:=X.Parent;
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -573,7 +636,8 @@ begin
       for Cnt:=0 to L.Count-1 do
       begin
         C:=TMdComponent(L[Cnt]);
-        if (C.TypeId=mdtPanel) and (C.FormOf=FForm) then Frame(ViewRect(C),True,[],PanelCol);
+        if (C.TypeId=mdtPanel) and (C.FormOf=FForm) and not OnHiddenPage(C) then
+          Frame(ViewRect(C),True,[],PanelCol);
       end;
     finally
       L.Free;
@@ -581,7 +645,7 @@ begin
     for Cnt:=0 to FSel.Count-1 do
     begin
       C:=TMdComponent(FSel[Cnt]);
-      if C.FormOf<>FForm then Continue;
+      if (C.FormOf<>FForm) or OnHiddenPage(C) then Continue;
       R:=ViewRect(C);
       Hand:=nil;
       if FSel.Count=1 then
@@ -670,6 +734,7 @@ var
   Box : TMdComponent;
   New : TMdComponent;
   Pos : TPoint;
+  OnTab : Boolean;
 begin
   inherited MouseDown(Button,Shift,X,Y);
   if CanFocus then SetFocus;
@@ -683,11 +748,29 @@ begin
   begin
     Placing:=False;
     Box:=ContainerAt(P,nil);
+    OnTab:=False;
+    if MdTypeRows[PlaceType].OnTabs then
+    begin
+      // a page: at the end of the tab control clicked, or of the one whose page was clicked
+      if Box.Row.OnTabs then Box:=Box.Parent;
+      if not Box.Row.PagesOnly then Exit;
+    end
+    else if Box.Row.PagesOnly then
+    begin
+      // aimed at a tab control (its tab row): onto the page it shows
+      Box:=Box.Shown;
+      if Box=nil then Exit;
+      OnTab:=True;
+    end;
     Pos:=Sub(P,ClientOriginIn(Box));
+    if OnTab then Pos:=Point(Max(Pos.X,0),Max(Pos.Y,0));
     if Snap.ToGrid and (Snap.Grid>1) then
       Pos:=Point(Round(Pos.X/Snap.Grid)*Snap.Grid,Round(Pos.Y/Snap.Grid)*Snap.Grid);
     if Assigned(OnBeforeChange) then OnBeforeChange(Self);
     New:=FDoc.Add(PlaceType,Box,Pos.X,Pos.Y);
+    // a new tab control comes with one page; a new page is shown
+    if New.Row.PagesOnly then FDoc.Add(mdtPage,New,0,0,'');
+    if New.Row.OnTabs then Box.ShownPage:=New.PageNumber;
     FSel.Clear;
     FSel.Add(New);
     if Assigned(OnAfterChange) then OnAfterChange(FForm);
@@ -713,6 +796,16 @@ begin
   begin
     C:=ComponentAt(P);
     if C=nil then Exit;
+    // a click on a tab shows that page and selects it (the canvas only: no history step)
+    if C.Row.PagesOnly then
+    begin
+      Cnt:=TabAt(C,P);
+      if Cnt>=0 then
+      begin
+        C:=C.Child(Cnt);
+        ShowPageOf(C);
+      end;
+    end;
     if ssShift in Shift then
     begin
       if FSel.IndexOf(C)>=0 then FSel.Remove(C) else FSel.Add(C);
@@ -724,6 +817,7 @@ begin
     end;
     if Assigned(OnSelect) then OnSelect(Self);
     if C.IsForm then Mode:=dmMarquee
+    else if C.Row.OnTabs then Mode:=dmNone   // a page fills its tab control
     else
     begin
       Mode:=dmMove;
@@ -738,7 +832,7 @@ begin
     for Cnt:=0 to FSel.Count-1 do
     begin
       C:=TMdComponent(FSel[Cnt]);
-      if (C.FormOf<>FForm) or (C.IsForm and (Mode=dmMove)) then Continue;
+      if (C.FormOf<>FForm) or (C.IsForm and (Mode=dmMove)) or C.Row.OnTabs then Continue;
       SetLength(Dragged,Length(Dragged)+1);
       Dragged[High(Dragged)]:=C;
       SetLength(Starts,Length(Starts)+1);
@@ -898,7 +992,8 @@ begin
     C:=Dragged[0];
     Drop:=ScreenToClient(Mouse.CursorPos);
     Box:=ContainerAt(Drop,C);
-    if (Box<>C.Parent) and FDoc.CanMoveTo(C,Box) then
+    if Box.Row.PagesOnly then Box:=Box.Shown;   // onto the page a tab control shows
+    if (Box<>nil) and (Box<>C.Parent) and FDoc.CanMoveTo(C,Box) then
     begin
       Org:=Sub(ViewRect(C).TopLeft,ClientOriginIn(Box));
       FDoc.MoveTo(C,Box);
@@ -924,13 +1019,14 @@ var
 begin
   Any:=False;
   for Cnt:=0 to FSel.Count-1 do
-    if not TMdComponent(FSel[Cnt]).IsForm then Any:=True;
+    if not TMdComponent(FSel[Cnt]).IsForm and not TMdComponent(FSel[Cnt]).Row.OnTabs then
+      Any:=True;
   if not Any then Exit;
   if Assigned(OnBeforeChange) then OnBeforeChange(Self);
   for Cnt:=0 to FSel.Count-1 do
   begin
     C:=TMdComponent(FSel[Cnt]);
-    if C.IsForm then Continue;
+    if C.IsForm or C.Row.OnTabs then Continue;   // a page fills its tab control
     if Resize then
     begin
       if (DX<>0) and (C.Row.W<>szFit) then

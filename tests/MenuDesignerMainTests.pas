@@ -54,6 +54,7 @@ type
     procedure TestEveryCommandHasAnIcon;
     procedure TestMemoScrollBarsAndWordWrap;
     procedure TestGroupOnTheCanvas;
+    procedure TestTabsOnTheCanvas;
   end;
 
 implementation
@@ -685,6 +686,94 @@ begin
   R:=V.ViewRect(G);
   AssertTrue('a click on the caption finds the box',
     V.ComponentAt(Point(R.Left+Shift.X+1,R.Top+2))=G);
+end;
+
+// A tab control on the canvas: it comes with one page; the palette's page adds one and shows it;
+// a click on a tab shows that page and selects it without a step in the history (Undo takes back
+// the page added before the click); a control placed on the tab row lands on the page shown; and
+// selecting a control on another page in the tree shows that page.
+procedure TMenuDesignerMainTests.TestTabsOnTheCanvas;
+
+  function FindTabs(W : TWinControl) : TPageControl;
+  var
+    I : Integer;
+  begin
+    for I:=0 to W.ControlCount-1 do
+    begin
+      if W.Controls[I] is TPageControl then Exit(TPageControl(W.Controls[I]));
+      if W.Controls[I] is TWinControl then
+      begin
+        Result:=FindTabs(TWinControl(W.Controls[I]));
+        if Result<>nil then Exit;
+      end;
+    end;
+    Result:=nil;
+  end;
+
+var
+  V    : TMdFormView;
+  T    : TMdComponent;
+  PC   : TPageControl;
+  R    : TRect;
+  P    : TPoint;
+begin
+  Place(0,mdtTabs,20,20);
+  Pick('tabs1');
+  T:=Picked;
+  AssertEquals('a new tab control has one page', 1, T.ChildCount);
+  AssertEquals('page1', T.Child(0).Name);
+  AssertEquals('tabs1', ParentOf('page1'));
+
+  Place(0,mdtPage,T.Left+40,T.Top+60);
+  AssertEquals('the palette page goes at the end', 2, T.ChildCount);
+  AssertEquals('page2', T.Child(1).Name);
+  AssertEquals('and is shown', 2, T.ShownPage);
+  V:=View(0);
+  PC:=FindTabs(V);
+  AssertTrue('the canvas has the tab control', PC<>nil);
+  AssertEquals('the canvas shows it', 1, PC.ActivePageIndex);
+
+  // a click on the first tab
+  R:=PC.TabRect(0);
+  P:=V.ScreenToClient(PC.ClientToScreen(Point((R.Left+R.Right) div 2,(R.Top+R.Bottom) div 2)));
+  TViewCrack(V).MouseDown(mbLeft,[],P.X,P.Y);
+  Settle;
+  TViewCrack(View(0)).MouseUp(mbLeft,[],P.X,P.Y);
+  Settle;
+  AssertEquals('the click shows page 1', 1, T.ShownPage);
+  AssertEquals('page1 is selected', 'page1', Picked.Name);
+  PC:=FindTabs(View(0));
+  AssertEquals('on the canvas too', 0, PC.ActivePageIndex);
+  AssertEquals('the script still starts on page 1', 1, T.ActivePage);
+
+  // a button aimed at the tab row lands on the page shown
+  Place(0,mdtButton,T.Left+T.Width-30,T.Top+8);
+  Pick('button1');
+  AssertEquals('onto the page shown', 'page1', ParentOf('button1'));
+  AssertTrue('inside it', (Picked.Left>=0) and (Picked.Top>=0));
+
+  // Undo takes back the button, then page2: the tab click was no step
+  Command('Undo');
+  Command('Undo');
+  Pick('tabs1');
+  AssertEquals('undone: one page again', 1, Picked.ChildCount);
+
+  // a button on page 2, selected in the tree: page 2 is shown
+  Command('Redo');
+  Pick('tabs1');
+  T:=Picked;
+  AssertEquals(2, T.ChildCount);
+  Pick('page2');
+  AssertEquals('picking page2 shows it', 2, T.ShownPage);
+  Place(0,mdtButton,T.Left+20,T.Top+50);
+  Pick('button1');
+  AssertEquals('onto page2', 'page2', ParentOf('button1'));
+  Pick('page1');
+  AssertEquals(1, T.ShownPage);
+  Pick('button1');
+  AssertEquals('selecting what is on page 2 shows page 2', 2, T.ShownPage);
+  PC:=FindTabs(View(0));
+  AssertEquals(1, PC.ActivePageIndex);
 end;
 
 initialization

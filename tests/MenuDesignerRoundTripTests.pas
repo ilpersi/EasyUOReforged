@@ -254,6 +254,26 @@ begin
   C:=Doc.Add(mdtRadio,P,5,5,'quick');
   Doc.SetChecked(C,True);
   Doc.Add(mdtRadio,P,5,25,'careful');
+  // a tab control (Reforged addition): two pages, the second shown first, tabs on the left
+  P:=Doc.Add(mdtTabs,F,5,140,'book');
+  P.Width:=220;
+  P.Height:=110;
+  P.FontSize:=11;
+  P.Color:=12632256;
+  P.ActivePage:=2;
+  P.TabPosition:=2;
+  C:=Doc.Add(mdtPage,P,0,0,'general');
+  C.Text:='General';
+  Doc.Add(mdtCheck,C,5,5,'sound');
+  C:=Doc.Add(mdtPage,P,0,0,'more');
+  C.Text:='More $ options';
+  C.Color:=65535;
+  C.Tooltip:='Everything else';
+  C:=Doc.Add(mdtRadio,Doc.FindName('more'),5,5,'fast2');
+  Doc.SetChecked(C,True);
+  Doc.Add(mdtRadio,Doc.FindName('more'),5,25,'slow2');
+  C:=Doc.Add(mdtPage,P,0,0,'secret');
+  C.Visible:=False;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -299,6 +319,8 @@ begin
   else if Prop='visible' then V:=B(C.Visible)
   else if Prop='scrollbars' then V:=IntToStr(C.ScrollBars)
   else if Prop='wordwrap' then V:=B(C.WordWrap)
+  else if Prop='page' then V:=IntToStr(C.ActivePage)
+  else if Prop='tabposition' then V:=IntToStr(C.TabPosition)
   else raise Exception.Create('no expectation for '+Prop);
 end;
 
@@ -359,6 +381,8 @@ begin
   begin
     Doc.Clear;
     if T=mdtForm then C:=Doc.AddForm('x')
+    else if MdTypeRows[T].OnTabs then   // a page needs its tab control
+      C:=Doc.Add(T,Doc.Add(mdtTabs,Doc.Form0,5,5,'book'),0,0,'x')
     else C:=Doc.Add(T,Doc.Form0,5,5,'x');
     Restart;
     RunForm(C.FormOf);
