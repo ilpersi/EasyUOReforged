@@ -19,7 +19,8 @@ alphabetical order.
 - **Colours:** a name, such as `Red` or `BtnFace` (the system's button colour), or a number, `$BBGGRR` or
   decimal as in [`menu Font Color`](/commands/menu/font/color/). The **…** button opens a colour picker.
 - **Font style:** any of `bold`, `italic`, `underline`, `strikeout`, or `plain`. The **…** button opens a font
-  dialog that sets the font, its size, style and colour together.
+  dialog that sets the font, its size, style and colour together. For a control with no Font colour (a tab
+  control, a status bar), the dialog offers no colour.
 - **Text with several lines** (a text or a memo) shows each line break as `¶`; the **…** button edits it as
   lines.
 
@@ -37,7 +38,8 @@ created:
 | Checked | the creating line of a check box or a radio button |
 | Tooltip, Enabled, Visible | `menu SetProp` after the creating line |
 | Scroll bars, Word wrap (memo) | `menu SetProp` `scrollbars` / `wordwrap` after the creating line, when not the default (both bars, no wrap) |
-| Parent | which form, panel, group box or page the control is created in ([`menu SetDef parent`](/commands/menu/setdef/)); a page's tab control is on its [`menu Page`](/commands/menu/page/) line |
+| Parent | which form, panel, group box or page the control is created in ([`menu SetDef parent`](/commands/menu/setdef/)); a page's tab control is on its [`menu Page`](/commands/menu/page/) line; a status bar's form is the default parent before its [`menu Status`](/commands/menu/status/) line |
+| Height (inside) of a form with a status bar | the space above the bar: the window is taller by it |
 | Min, Max, Position, Bar colour, Smooth (progress bar) | `menu SetProp` `min` / `max` (in an order that is never refused), `position`, `barcolor` and `smooth` after the creating line, when not as created |
 | Page, Tab position (tab control) | `menu SetProp` `page` after its pages are made, when not the first page; `tabposition` after the creating line, when not at the top |
 | Items, Selected | [`menu Combo`](/commands/menu/combo/) or [`menu List`](/commands/menu/list/) `add` and `select` |

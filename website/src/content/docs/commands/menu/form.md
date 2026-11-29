@@ -34,6 +34,8 @@ credits: ['scriptuo']
 - [`menu Delete`](/commands/menu/delete/) `{name}` removes it with everything in it.
 - With [`menu GetProp`](/commands/menu/getprop/) and `menu SetProp`: `left`, `top`, `width`, `height` (the
   inside), `text` (the title), `visible`, `color`, `enabled`, `tooltip`.
+- A [status bar](/commands/menu/status/) (Reforged only) makes the window taller by its height; `height`
+  stays the inside above it.
 
 ## Example
 

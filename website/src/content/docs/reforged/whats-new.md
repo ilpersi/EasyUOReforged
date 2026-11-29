@@ -131,6 +131,11 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
   `min` and `max` say otherwise. [`menu Set`](/commands/menu/set/) / [`menu Get`](/commands/menu/get/)
   change and read how far it is filled (kept inside its range), `color` and `barcolor` colour it, and
   `smooth` draws one solid bar instead of blocks. It belongs to the 1.6 `menu` only.
+- **[`menu Status`](/commands/menu/status/)**: a status bar with one line of text at the bottom of a menu
+  window, one per window. The window grows by the bar's height, so the controls keep their places and the
+  window's `height` still means the space above it. [`menu Set`](/commands/menu/set/) /
+  [`menu Get`](/commands/menu/get/) change and read its text, and `color` and the font style it. It belongs
+  to the 1.6 `menu` only.
 - **[`#ReforgedVer`](/variables/reforgedver/)**: the build version of EasyUO Reforged.
   [`#EUOVer`](/variables/euover/) still returns `1_50_00`, so existing version checks keep working.
 

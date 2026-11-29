@@ -45,6 +45,7 @@ type
     procedure TestGroupBox;
     procedure TestTabsAndPages;
     procedure TestProgressBar;
+    procedure TestStatusBar;
     procedure TestComboAndList;
     procedure TestSetChangesState;
     procedure TestShapeSqueezed;
@@ -356,6 +357,23 @@ begin
   AssertEquals('as created', 100, C('plain').BarMax);
   AssertEquals(MdDefBarColor, C('plain').BarColor);
   AssertFalse(C('plain').Smooth);
+end;
+
+// A status bar: its text and style read back, its form's height the space above it, and a second
+// bar on the same form not made (1.6's logic refuses it, as any bad line).
+procedure TMenuDesignerImportTests.TestStatusBar;
+begin
+  Load(['menu window size 300 150', 'menu status sb Ready', 'menu set sb Loading', 'menu setprop sb color 65535',
+    'menu setprop sb fontsize 12', 'menu setprop sb tooltip Tip', 'menu status again Second']);
+  AssertEquals('only the second bar reported: it made nothing', 'noeffect@7', Kinds);
+  AssertTrue('a status bar', C('sb').TypeId=mdtStatus);
+  AssertEquals('menu set wins', 'Loading', C('sb').Text);
+  AssertEquals(65535, C('sb').Color);
+  AssertEquals(12, C('sb').FontSize);
+  AssertEquals('Tip', C('sb').Tooltip);
+  AssertEquals('form0', C('sb').Parent.Name);
+  AssertEquals('the form''s height: the space above', 150, Doc.Form0.Height);
+  AssertTrue('the second is not made', Doc.FindName('again')=nil);
 end;
 
 procedure TMenuDesignerImportTests.TestComboAndList;

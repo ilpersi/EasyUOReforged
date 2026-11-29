@@ -26,6 +26,12 @@ unit EuoMenuControlsTests;
   min..max, a min above max or a max below min changes nothing, and a shrinking range clamps the
   position. "color" shows behind it and "barcolor" in its filled part, kept when "smooth" makes its
   window again.
+
+  "menu status": a status bar with one text, at the bottom of the form that holds the default parent,
+  one per form. The form grows by the bar's height, so its "height" (getprop, setprop, menu window
+  size) stays the space above the bar, and the window shrinks back when the bar is hidden, deleted or
+  moved to another form; a bigger font makes the bar taller. "parent" takes only a form without a
+  bar. It has no position, size, font colour or enabled rows. "color" shows behind its text.
 }
 
 {$mode delphi}{$H+}
@@ -112,6 +118,30 @@ type
     procedure TestInContainers;
     procedure TestFreed;
     procedure TestColoursShow;
+  end;
+
+  TEuoMenuStatusTests = class(TTestCase)
+  private
+    M : TMenu16;
+    function  Res(const Line : String) : String;
+    procedure Run(const Line : String);
+    function  Ctrl(const Name : String) : TControl;
+    function  Has(const Name : String) : Boolean;
+    function  Bar(const Name : String) : TStatusBar;
+    function  Form(const Name : String) : TCustomForm;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestCreate;
+    procedure TestBadLinesCreateNothing;
+    procedure TestOnTheFormOfTheDefaultParent;
+    procedure TestTheFormGrows;
+    procedure TestText;
+    procedure TestParent;
+    procedure TestRows;
+    procedure TestFreed;
+    procedure TestColourShows;
   end;
 
 implementation
@@ -1260,8 +1290,316 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// "menu status": a status bar (TStatusBar, one text).
+
+procedure TEuoMenuStatusTests.SetUp;
+begin
+  Application.Initialize;
+  M:=TMenu16.Create;
+  M.ScriptStart;
+end;
+
+procedure TEuoMenuStatusTests.TearDown;
+begin
+  M.Free;
+end;
+
+function TEuoMenuStatusTests.Res(const Line : String) : String;
+begin
+  M.MenuRes:='<unchanged>';
+  RunMenuLine(M,Line);
+  Result:=M.MenuRes;
+end;
+
+procedure TEuoMenuStatusTests.Run(const Line : String);
+begin
+  RunMenuLine(M,Line);
+end;
+
+function TEuoMenuStatusTests.Ctrl(const Name : String) : TControl;
+var
+  Cnt : Integer;
+begin
+  Result:=nil;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(M.RegistryCtrl(Cnt));
+  Fail(Name+' is not registered');
+end;
+
+function TEuoMenuStatusTests.Has(const Name : String) : Boolean;
+var
+  Cnt : Integer;
+begin
+  Result:=False;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(True);
+end;
+
+function TEuoMenuStatusTests.Bar(const Name : String) : TStatusBar;
+begin
+  AssertTrue(Name+' is a status bar', Ctrl(Name) is TStatusBar);
+  Result:=TStatusBar(Ctrl(Name));
+end;
+
+function TEuoMenuStatusTests.Form(const Name : String) : TCustomForm;
+begin
+  AssertTrue(Name+' is a form', Ctrl(Name) is TCustomForm);
+  Result:=TCustomForm(Ctrl(Name));
+end;
+
+procedure TEuoMenuStatusTests.TestCreate;
+var
+  Cnt : Integer;
+  S   : TStatusBar;
+begin
+  Run('menu window size 300 150');
+  Run('menu status sb Ready to go');
+  S:=Bar('sb');
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)='sb' then AssertEquals('its kind', MT_STATUS, M.RegistryKind(Cnt));
+  AssertEquals('its text', 'Ready to go', Res('menu getprop sb text'));
+  AssertEquals('one text', True, S.SimplePanel);
+  AssertEquals('shown as the simple text', 'Ready to go', S.SimpleText);
+  AssertFalse('no size grip on a window that is not resized', S.SizeGrip);
+  AssertEquals('on form0', 'form0', Res('menu getprop sb parent'));
+  AssertEquals('at its bottom', Ord(alBottom), Ord(S.Align));
+  AssertEquals('the default font', 'Arial', Res('menu getprop sb fontname'));
+  AssertEquals('10', Res('menu getprop sb fontsize'));
+  AssertEquals('visible', '-1', Res('menu getprop sb visible'));
+  AssertTrue('at least as tall as Windows makes one', S.Height>=20);
+  AssertEquals('the form grows by it', 150+S.Height, Form('form0').ClientHeight);
+  AssertEquals('its height stays the space above', '150', Res('menu getprop form0 height'));
+
+  Run('menu form f2 0 0 200 100 Two');
+  Run('menu status plain');
+  AssertEquals('no text: an empty one', '', Res('menu getprop plain text'));
+  AssertEquals('on the new form', 'f2', Res('menu getprop plain parent'));
+end;
+
+procedure TEuoMenuStatusTests.TestBadLinesCreateNothing;
+var
+  H : Integer;
+begin
+  Run('menu window size 300 150');
+  Run('menu status');
+  AssertEquals('no name: nothing', 1, M.RegistryCount);
+  Run('menu status sb One');
+  H:=Form('form0').ClientHeight;
+  Run('menu status sb2 Two');
+  AssertFalse('one per form: a second makes nothing', Has('sb2'));
+  AssertEquals('and the form stays as it is', H, Form('form0').ClientHeight);
+  Run('menu panel p 0 0 100 50');
+  Run('menu status sb3 Three');
+  AssertFalse('not from a panel of a form that has one either', Has('sb3'));
+end;
+
+procedure TEuoMenuStatusTests.TestOnTheFormOfTheDefaultParent;
+begin
+  Run('menu panel p 10 10 100 50');
+  Run('menu status s0 In form0');
+  AssertEquals('from a panel: on its form', 'form0', Res('menu getprop s0 parent'));
+  Run('menu button b 0 0 40 20 B');
+  AssertEquals('not a default parent: the panel still is', 'p', Res('menu getprop b parent'));
+
+  Run('menu form f2 0 0 200 100 Two');
+  Run('menu group g 5 5 150 60 G');
+  Run('menu status s2 Two');
+  AssertEquals('from a group box', 'f2', Res('menu getprop s2 parent'));
+
+  Run('menu form f3 0 0 200 100 Three');
+  Run('menu tabs t 5 5 150 60');
+  Run('menu page pg t One');
+  Run('menu status s3 Three');
+  AssertEquals('from a page', 'f3', Res('menu getprop s3 parent'));
+  Run('menu button c 0 0 40 20 C');
+  AssertEquals('the page is still the default parent', 'pg', Res('menu getprop c parent'));
+end;
+
+procedure TEuoMenuStatusTests.TestTheFormGrows;
+var
+  F   : TCustomForm;
+  S   : TStatusBar;
+  H   : Integer;
+  Btn : TControl;
+begin
+  Run('menu window size 300 150');
+  Run('menu button b 10 120 60 25 Low');
+  Run('menu status sb Hello');
+  F:=Form('form0');
+  S:=Bar('sb');
+  H:=S.Height;
+  AssertEquals(150+H, F.ClientHeight);
+  Btn:=Ctrl('b');
+  AssertEquals('a control keeps its place', 120, Btn.Top);
+
+  Run('menu window size 320 180');
+  AssertEquals('menu window size: the space above', '180', Res('menu getprop form0 height'));
+  AssertEquals(180+H, F.ClientHeight);
+  Run('menu setprop form0 height 200');
+  AssertEquals('setprop height: the space above', '200', Res('menu getprop form0 height'));
+  AssertEquals(200+H, F.ClientHeight);
+
+  Run('menu setprop sb visible #false');
+  AssertEquals('hidden: the form shrinks back', 200, F.ClientHeight);
+  AssertEquals('200', Res('menu getprop form0 height'));
+  Run('menu setprop sb visible #true');
+  AssertEquals('shown again: it grows', 200+H, F.ClientHeight);
+
+  Run('menu setprop sb fontsize 20');
+  Run('menu setprop sb fontstyle 1');
+  AssertTrue('a bigger font: a taller bar', S.Height>H);
+  AssertEquals('and the form grows with it', 200+S.Height, F.ClientHeight);
+  AssertEquals('200', Res('menu getprop form0 height'));
+  Run('menu setprop sb fontsize 10');
+  Run('menu setprop sb fontstyle 0');
+  AssertEquals('back to the default font: the height it had', H, S.Height);
+
+  Run('menu delete sb');
+  AssertEquals('deleted: the form shrinks back', 200, F.ClientHeight);
+  AssertEquals('200', Res('menu getprop form0 height'));
+end;
+
+procedure TEuoMenuStatusTests.TestText;
+begin
+  Run('menu status sb First');
+  Run('menu set sb A$B');
+  AssertEquals('menu set, "$" as written', 'A$B', Res('menu getprop sb text'));
+  AssertEquals('menu get', 'A$B', Res('menu get sb'));
+  AssertEquals('what it shows', 'A$B', Bar('sb').SimpleText);
+  Run('menu setprop sb text Second line');
+  AssertEquals('setprop text', 'Second line', Res('menu get sb'));
+  AssertEquals('Second line', Bar('sb').SimpleText);
+end;
+
+procedure TEuoMenuStatusTests.TestParent;
+var
+  F0, F2 : TCustomForm;
+  H0, H2 : Integer;
+  S      : TStatusBar;
+begin
+  Run('menu window size 300 150');
+  Run('menu status sb Moving');
+  F0:=Form('form0');
+  S:=Bar('sb');
+  H0:=150;
+  Run('menu form f2 0 0 200 100 Two');
+  F2:=Form('f2');
+  H2:=F2.ClientHeight;
+  Run('menu panel p 0 0 100 50');
+
+  Run('menu setprop sb parent f2');
+  AssertEquals('onto another form', 'f2', Res('menu getprop sb parent'));
+  AssertEquals('the old form shrinks back', H0, F0.ClientHeight);
+  AssertEquals('the new one grows', H2+S.Height, F2.ClientHeight);
+  AssertEquals('its height stays the space above', IntToStr(H2), Res('menu getprop f2 height'));
+
+  Run('menu setprop sb parent p');
+  AssertEquals('not onto a panel', 'f2', Res('menu getprop sb parent'));
+  Run('menu setdef parent form0');
+  Run('menu status s0 Zero');
+  Run('menu setprop s0 parent f2');
+  AssertEquals('not onto a form that has one', 'form0', Res('menu getprop s0 parent'));
+  Run('menu setprop sb parent s0');
+  AssertEquals('not into another status bar', 'f2', Res('menu getprop sb parent'));
+  Run('menu setprop sb parent f2');
+  AssertEquals('onto its own form: nothing changes', H2+S.Height, F2.ClientHeight);
+end;
+
+procedure TEuoMenuStatusTests.TestRows;
+const
+  Kept : array[0..7] of String = ('text', 'color', 'fontname', 'fontsize', 'fontstyle', 'tooltip',
+    'visible', 'parent');
+  Left : array[0..6] of String = ('left', 'top', 'width', 'height', 'fontcolor', 'enabled',
+    'alignment');
+var
+  Cnt : Integer;
+begin
+  Run('menu status sb Rows');
+  for Cnt:=Low(Kept) to High(Kept) do
+    AssertTrue(Kept[Cnt]+' is a row', Res('menu getprop sb '+Kept[Cnt])<>'<unchanged>');
+  for Cnt:=Low(Left) to High(Left) do
+    AssertEquals(Left[Cnt]+' is not a row', '<unchanged>', Res('menu getprop sb '+Left[Cnt]));
+  Run('menu setprop sb tooltip Tip');
+  AssertEquals('Tip', Res('menu getprop sb tooltip'));
+  Run('menu setprop sb color 255');
+  AssertEquals('255', Res('menu getprop sb color'));
+end;
+
+procedure TEuoMenuStatusTests.TestFreed;
+var
+  H : HWND;
+begin
+  Run('menu window size 300 150');
+  Run('menu status b Freed');
+  H:=TWinControl(Ctrl('b')).Handle;
+  Run('menu delete b');
+  AssertFalse('deleted', Has('b') or IsWindow(H));
+  Run('menu status b Freed');
+  H:=TWinControl(Ctrl('b')).Handle;
+  Run('menu clear');
+  AssertFalse('menu clear', Has('b') or IsWindow(H));
+  AssertEquals('form0 keeps its size, without the bar', 150, Form('form0').ClientHeight);
+  AssertEquals('150', Res('menu getprop form0 height'));
+  Run('menu form f2 0 0 200 100 Two');
+  Run('menu status b Freed');
+  H:=TWinControl(Ctrl('b')).Handle;
+  Run('menu delete f2');
+  AssertFalse('deleted with its form', Has('b') or IsWindow(H));
+  Run('menu setdef parent form0');
+  Run('menu status b Freed');
+  H:=TWinControl(Ctrl('b')).Handle;
+  M.ScriptStart;
+  AssertFalse('the next start', Has('b') or IsWindow(H));
+end;
+
+// What the window shows: the bar at the bottom of the form's client area, below the space its
+// height gives, in "color" behind its text.
+procedure TEuoMenuStatusTests.TestColourShows;
+var
+  F   : TCustomForm;
+  S   : TStatusBar;
+  Bmp : TBitmap;
+  Cnt : Integer;
+  C   : TColor;
+begin
+  Run('menu window title EuoMenuStatusTests colour');
+  Run('menu window size 300 120');
+  Run('menu status sb Hi');
+  Run('menu setprop sb color 255');   // red
+  Run('menu show 300 300');
+  S:=Bar('sb');
+  F:=GetParentForm(S);
+  for Cnt:=1 to 20 do
+  begin
+    Application.ProcessMessages;
+    Sleep(10);
+  end;
+  if (F=nil) or not F.Showing then
+  begin
+    Ignore('MENU form could not be shown in this session');
+    Exit;
+  end;
+  AssertEquals('below the space the height gives', 120, S.Top);
+  AssertEquals('at the bottom', F.ClientHeight, S.Top+S.Height);
+  Bmp:=F.GetFormImage;
+  try
+    C:=ColorToRGB(Bmp.Canvas.Pixels[S.Left+S.Width-20,S.Top+S.Height div 2]);
+  finally
+    Bmp.Free;
+  end;
+  if C=0 then
+  begin
+    Ignore('the window could not be captured in this session');
+    Exit;
+  end;
+  AssertEquals('its colour behind the text', $0000FF, C);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
 initialization
   RegisterTest(TEuoMenuGroupTests);
   RegisterTest(TEuoMenuTabsTests);
   RegisterTest(TEuoMenuProgressTests);
+  RegisterTest(TEuoMenuStatusTests);
 end.

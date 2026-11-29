@@ -450,6 +450,10 @@ begin
   AssertEquals('1.6',Res.MenuLogic);
   AssertEquals('a progress bar, with 1.5 forced','menu-logic@2',
     Warn(['menu reforge mode 1.5','menu progress bar 10 10 150 20','halt']));
+  AssertEquals('a status bar selects 1.6','',Warn(['menu status sb Ready','halt']));
+  AssertEquals('1.6',Res.MenuLogic);
+  AssertEquals('a status bar, with 1.5 forced','menu-logic@2',
+    Warn(['menu reforge mode 1.5','menu status sb Ready','halt']));
 
   AssertEquals('1.5 only, under 1.6','menu-logic@2',
     Warn(['menu form f 0 0 100 100 Title','menu hideeuo','halt']));

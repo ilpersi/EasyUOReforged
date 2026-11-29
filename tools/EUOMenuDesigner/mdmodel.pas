@@ -93,6 +93,7 @@ type
     function    IsForm0 : Boolean;
     function    IsContainer : Boolean;
     function    FormOf : TMdComponent;
+    function    StatusBar : TMdComponent;
     function    ChildCount : Integer;
     function    Child(Index : Integer) : TMdComponent;
     procedure   AddOp(const Op : TMdDrawOp);
@@ -203,6 +204,16 @@ begin
   Result:=Self;
   while Result.Parent<>nil do
     Result:=Result.Parent;
+end;
+
+// A form's status bar (a docked child), or nil.
+function TMdComponent.StatusBar : TMdComponent;
+var
+  Cnt : Integer;
+begin
+  for Cnt:=0 to ChildCount-1 do
+    if Child(Cnt).Row.Docked then Exit(Child(Cnt));
+  Result:=nil;
 end;
 
 function TMdComponent.ChildCount : Integer;
@@ -440,9 +451,9 @@ begin
   else Result.Name:=UniqueName(MdTypeRows[AType].Name);
   Result.Left:=X;
   Result.Top:=Y;
-  if MdTypeRows[AType].OnTabs then
+  if MdFixed(MdTypeRows[AType]) then
   begin
-    Result.Left:=0;   // a page fills its tab control
+    Result.Left:=0;   // a page fills its tab control; a status bar sits at its form's bottom
     Result.Top:=0;
   end;
   if MdTypeRows[AType].HasText and (AType<>mdtEdit) and (AType<>mdtMemo) then
@@ -514,7 +525,8 @@ begin
 end;
 
 // A component can go into a container, but not into itself or one of its own children; a page
-// only into a tab control, and into a tab control only a page.
+// only into a tab control, and into a tab control only a page; a status bar only onto a form
+// that has no other.
 function TMdDocument.CanMoveTo(C, NewParent : TMdComponent) : Boolean;
 var
   Up : TMdComponent;
@@ -522,6 +534,11 @@ begin
   Result:=False;
   if C.IsForm or (NewParent=nil) or not NewParent.IsContainer then Exit;
   if C.Row.OnTabs<>NewParent.Row.PagesOnly then Exit;
+  if C.Row.Docked then
+  begin
+    if not NewParent.IsForm then Exit;
+    if (NewParent.StatusBar<>nil) and (NewParent.StatusBar<>C) then Exit;
+  end;
   Up:=NewParent;
   while Up<>nil do
   begin

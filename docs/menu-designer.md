@@ -166,6 +166,7 @@ is mostly a new row plus its tests.
 | tabs | `MT_TABS` | `menu tabs n x y w h` | w h | Reforged only; holds only pages (`PagesOnly`) and is never the default parent; `page`/`tabposition` written after it; the canvas shows `ShownPage`, never saved |
 | progress | `MT_PROGRESS` | `menu progress n x y w h` | w h | Reforged only; min/max written in an order 1.6's "a bad range is ignored" never refuses, then position, barcolor, smooth |
 | page | `MT_PAGE` | `menu page n tabs text` | none: it fills its tab control | Reforged only (`OnTabs`): no position, never dragged; the default parent becomes it; tab order = order in the tree |
+| status | `MT_STATUS` | `menu status n text` | none: at its form's bottom, as tall as its font | Reforged only (`Docked`, `MdFixed`): only on a form, one per form; the form's height is the space above it (`Menu16StatusRoom`, in `Measure` and the canvas's form outline, handles and `Commit`) |
 
 ## 4. The saved file
 

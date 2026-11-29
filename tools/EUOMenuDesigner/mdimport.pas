@@ -458,7 +458,7 @@ begin
   // Creating lines.
   if (Sub='FORM') or (Sub='PANEL') or (Sub='TEXT') or (Sub='BUTTON') or (Sub='EDIT') or
      (Sub='MEMO') or (Sub='CHECK') or (Sub='RADIO') or (Sub='SHAPE') or (Sub='GROUP') or
-     (Sub='TABS') or (Sub='PAGE') or (Sub='PROGRESS') then
+     (Sub='TABS') or (Sub='PAGE') or (Sub='PROGRESS') or (Sub='STATUS') then
   begin
     ReadCreate(R,R.Word(2));
     Exit;

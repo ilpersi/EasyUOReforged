@@ -83,6 +83,7 @@ type
     procedure   MenuHandler(Tag : Integer);
     procedure   PaletteClick(Sender : TObject);
     procedure   ViewPlaced(Sender : TObject);
+    procedure   ViewRefused(Sender : TObject; const Text : String);
     procedure   ViewSelect(Sender : TObject);
     procedure   PageChange(Sender : TObject);
     procedure   TreeChange(Sender : TObject; Node : TTreeNode);
@@ -787,6 +788,7 @@ begin
       V.OnAfterChange:=AfterChange;
       V.OnSelect:=ViewSelect;
       V.OnPlaced:=ViewPlaced;
+      V.OnRefused:=ViewRefused;
       Views.Add(V);
       V.Host;
     end;
@@ -958,6 +960,8 @@ begin
     C:=TMdComponent(Sel[0]);
     if C.Row.OnTabs and (C.Parent<>nil) then
       StatusBar.Panels[0].Text:=Format('%s  page %d of %s',[C.Name,C.PageNumber,C.Parent.Name])
+    else if C.Row.Docked and (C.Parent<>nil) then
+      StatusBar.Panels[0].Text:=Format('%s  status bar of %s',[C.Name,C.Parent.Name])
     else
       StatusBar.Panels[0].Text:=Format('%s  %d, %d  %d x %d',[C.Name,C.Left,C.Top,C.Width,C.Height]);
     if Sel.Count>1 then
@@ -998,6 +1002,13 @@ begin
   for Cnt:=0 to Palette.ControlCount-1 do
     if Palette.Controls[Cnt] is TSpeedButton then TSpeedButton(Palette.Controls[Cnt]).Down:=False;
   StatusBar.Panels[3].Text:='';
+end;
+
+// A palette click that placed nothing: the palette button comes up, and the reason shows.
+procedure TMdMainForm.ViewRefused(Sender : TObject; const Text : String);
+begin
+  ViewPlaced(Sender);
+  ShowMessageText(Text);
 end;
 
 procedure TMdMainForm.ViewSelect(Sender : TObject);
@@ -1434,13 +1445,14 @@ var
   P     : TMdComponent;
   Par   : TRect;
 begin
-  // a page fills its tab control: nothing to align
-  if (Sel.Count=0) or TMdComponent(Sel[0]).IsForm or TMdComponent(Sel[0]).Row.OnTabs then Exit;
+  // a page fills its tab control and a status bar sits at its form's bottom: nothing to align
+  if (Sel.Count=0) or TMdComponent(Sel[0]).IsForm or MdFixed(TMdComponent(Sel[0]).Row) then Exit;
   P:=TMdComponent(Sel[0]).Parent;
   List:=TList.Create;
   try
     for Cnt:=0 to Sel.Count-1 do
-      if TMdComponent(Sel[Cnt]).Parent=P then List.Add(Sel[Cnt]);
+      if (TMdComponent(Sel[Cnt]).Parent=P) and not MdFixed(TMdComponent(Sel[Cnt]).Row) then
+        List.Add(Sel[Cnt]);
     if (List.Count<2) and not (Op in [aoParentH,aoParentV]) then
     begin
       ShowMessageText('Select two or more components in the same form, panel or group box.');
@@ -1495,8 +1507,9 @@ var
 begin
   F:=nil;
   for Cnt:=0 to Sel.Count-1 do
-    // a page's place is its place in the tab order: moved in the Structure tree
-    if not TMdComponent(Sel[Cnt]).IsForm and not TMdComponent(Sel[Cnt]).Row.OnTabs then
+    // a page's place is its place in the tab order: moved in the Structure tree; a status bar is
+    // at its form's bottom whatever its place
+    if not TMdComponent(Sel[Cnt]).IsForm and not MdFixed(TMdComponent(Sel[Cnt]).Row) then
     begin
       if F=nil then BeforeChange(Self);
       C:=TMdComponent(Sel[Cnt]);

@@ -26,6 +26,12 @@ unit mdcanvas;
   and selects it, with no step in the history; hit-testing, drops and marks leave out the pages not
   shown and what is on them. A page fills its tab control, so it is never dragged or nudged; a
   control aimed at a tab control goes onto the page it shows, and a page only onto a tab control.
+
+  A status bar (Reforged addition) sits at the bottom of its form, below the space the form's
+  height gives (the form grows by it, as the script's does): the form's outline and handles take
+  it in (Room), and resizing the form changes the space above it. A palette click anywhere on a
+  form puts the bar there, unless the form has one (OnRefused says why); it is never dragged,
+  nudged or resized (MdFixed).
 }
 
 {$mode delphi}{$H+}
@@ -56,6 +62,7 @@ type
 
   TMdHandle = (mhTL, mhT, mhTR, mhR, mhBR, mhB, mhBL, mhL);
   TMdDragMode = (dmNone, dmMove, dmResize, dmMarquee);
+  TMdTextEvent = procedure(Sender : TObject; const Text : String) of object;
 
   TMdFormView = class(TCustomControl)
   private
@@ -81,6 +88,7 @@ type
     function    Frame(const Box : TRect; HasBox : Boolean; const Handles : array of TRect;
                   Color : TColor) : TMdFrame;
     function    ParentRect(C : TMdComponent) : TRect;
+    function    Room : Integer;
     function    ClientShift(C : TMdComponent) : TPoint;
     function    ClientOriginIn(C : TMdComponent) : TPoint;
     function    ClientArea(C : TMdComponent) : TRect;
@@ -112,6 +120,7 @@ type
     OnAfterChange  : TMdChangeEvent;
     OnSelect       : TNotifyEvent;
     OnPlaced       : TNotifyEvent;
+    OnRefused      : TMdTextEvent;   // a palette click that places nothing, and why
     constructor Create(AOwner : TComponent; ADoc : TMdDocument; AEngine : TMdEngine;
                   AForm : TMdComponent; ASel : TList); reintroduce;
     destructor  Destroy; override;
@@ -132,7 +141,7 @@ procedure MakeHitTransparent(W : TWinControl);
 implementation
 
 uses
-  ComCtrls;
+  ComCtrls, EuoMenu16;
 
 function Sub(const A, B : TPoint) : TPoint;
 begin
@@ -405,10 +414,20 @@ function TMdFormView.ParentRect(C : TMdComponent) : TRect;
 var
   Ctrl : TControl;
 begin
-  if C.IsForm then Exit(Rect(0,0,C.Width,C.Height));
+  if C.IsForm then Exit(Rect(0,0,C.Width,C.Height+Room));   // with its status bar below
   Ctrl:=FEngine.Control(C);
   if Ctrl<>nil then Result:=Ctrl.BoundsRect
   else Result:=Bounds(C.Left,C.Top,C.Width,C.Height);
+end;
+
+// How much taller the form is for its status bar than its height says (0 with none).
+function TMdFormView.Room : Integer;
+var
+  F : TEuoMenuForm;
+begin
+  F:=FEngine.FormWindow(FForm);
+  if F=nil then Result:=0
+  else Result:=Menu16StatusRoom(F);
 end;
 
 function TMdFormView.ViewRect(C : TMdComponent) : TRect;
@@ -749,7 +768,17 @@ begin
     Placing:=False;
     Box:=ContainerAt(P,nil);
     OnTab:=False;
-    if MdTypeRows[PlaceType].OnTabs then
+    if MdTypeRows[PlaceType].Docked then
+    begin
+      // a status bar: at the bottom of this form, wherever it was clicked; one per form
+      Box:=FForm;
+      if Box.StatusBar<>nil then
+      begin
+        if Assigned(OnRefused) then OnRefused(Self,FForm.Name+' has a status bar already');
+        Exit;
+      end;
+    end
+    else if MdTypeRows[PlaceType].OnTabs then
     begin
       // a page: at the end of the tab control clicked, or of the one whose page was clicked
       if Box.Row.OnTabs then Box:=Box.Parent;
@@ -817,7 +846,8 @@ begin
     end;
     if Assigned(OnSelect) then OnSelect(Self);
     if C.IsForm then Mode:=dmMarquee
-    else if C.Row.OnTabs then Mode:=dmNone   // a page fills its tab control
+    else if MdFixed(C.Row) then Mode:=dmNone   // a page fills its tab control, a status bar
+                                               // sits at its form's bottom
     else
     begin
       Mode:=dmMove;
@@ -832,7 +862,7 @@ begin
     for Cnt:=0 to FSel.Count-1 do
     begin
       C:=TMdComponent(FSel[Cnt]);
-      if (C.FormOf<>FForm) or (C.IsForm and (Mode=dmMove)) or C.Row.OnTabs then Continue;
+      if (C.FormOf<>FForm) or (C.IsForm and (Mode=dmMove)) or MdFixed(C.Row) then Continue;
       SetLength(Dragged,Length(Dragged)+1);
       Dragged[High(Dragged)]:=C;
       SetLength(Starts,Length(Starts)+1);
@@ -961,7 +991,7 @@ begin
     if C.IsForm then
     begin
       C.Width:=FSurface.Width;
-      C.Height:=FSurface.Height;
+      C.Height:=FSurface.Height-Room;   // the space above its status bar
       Continue;
     end;
     R:=ParentRect(C);
@@ -1019,14 +1049,15 @@ var
 begin
   Any:=False;
   for Cnt:=0 to FSel.Count-1 do
-    if not TMdComponent(FSel[Cnt]).IsForm and not TMdComponent(FSel[Cnt]).Row.OnTabs then
+    if not TMdComponent(FSel[Cnt]).IsForm and not MdFixed(TMdComponent(FSel[Cnt]).Row) then
       Any:=True;
   if not Any then Exit;
   if Assigned(OnBeforeChange) then OnBeforeChange(Self);
   for Cnt:=0 to FSel.Count-1 do
   begin
     C:=TMdComponent(FSel[Cnt]);
-    if C.IsForm or C.Row.OnTabs then Continue;   // a page fills its tab control
+    if C.IsForm or MdFixed(C.Row) then Continue;   // a page fills its tab control, a status
+                                                   // bar sits at its form's bottom
     if Resize then
     begin
       if (DX<>0) and (C.Row.W<>szFit) then

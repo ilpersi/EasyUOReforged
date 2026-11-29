@@ -18,8 +18,8 @@ interface
 
 uses
   Windows, Classes, SysUtils, Forms, Controls, StdCtrls, ComCtrls, ExtCtrls, Menus, Grids, SynEdit,
-  Buttons, fpcunit, testregistry, mdtypes, mdmodel, mdinspector, mdcanvas, mdgeometry, mdicons,
-  mdmain;
+  Buttons, Graphics, fpcunit, testregistry, mdtypes, mdmodel, mdinspector, mdcanvas, mdgeometry,
+  mdicons, mdfontdlg, mdmain;
 
 type
   TMenuDesignerMainTests = class(TTestCase)
@@ -56,6 +56,8 @@ type
     procedure TestMemoScrollBarsAndWordWrap;
     procedure TestGroupOnTheCanvas;
     procedure TestTabsOnTheCanvas;
+    procedure TestStatusOnTheCanvas;
+    procedure TestFontDialogColour;
   end;
 
 implementation
@@ -108,6 +110,56 @@ destructor TAnswer.Destroy;
 begin
   Timer.Free;
   inherited Destroy;
+end;
+
+type
+  // Looks at Windows' font dialog while it is open: are its colour list and label shown? Then
+  // cancels it. A timer, which the dialog's modal loop goes on dispatching.
+  TFontLook = class
+  private
+    Timer : TTimer;
+    procedure Tick(Sender : TObject);
+  public
+    Seen, ListShown, LabelShown, HasLabel : Boolean;
+    constructor Create;
+    destructor  Destroy; override;
+  end;
+
+constructor TFontLook.Create;
+begin
+  inherited Create;
+  Timer:=TTimer.Create(nil);
+  Timer.Interval:=20;
+  Timer.OnTimer:=Tick;
+end;
+
+destructor TFontLook.Destroy;
+begin
+  Timer.Free;
+  inherited Destroy;
+end;
+
+procedure TFontLook.Tick(Sender : TObject);
+var
+  H   : HWND;
+  Pid : DWORD;
+begin
+  H:=FindWindowEx(0,0,'#32770',nil);
+  while H<>0 do
+  begin
+    GetWindowThreadProcessId(H,Pid);
+    if (Pid=GetCurrentProcessId) and IsWindowVisible(H) and (GetDlgItem(H,FontDlgColourList)<>0) then
+    begin
+      Seen:=True;
+      ListShown:=IsWindowVisible(GetDlgItem(H,FontDlgColourList));
+      HasLabel:=GetDlgItem(H,FontDlgColourLabel)<>0;
+      LabelShown:=IsWindowVisible(GetDlgItem(H,FontDlgColourLabel));
+      Timer.Enabled:=False;
+      PostMessage(H,WM_COMMAND,IDCANCEL,0);
+      Exit;
+    end;
+    H:=FindWindowEx(0,H,'#32770',nil);
+  end;
 end;
 
 procedure TAnswer.Tick(Sender : TObject);
@@ -815,6 +867,135 @@ begin
   AssertEquals('selecting what is on page 2 shows page 2', 2, T.ShownPage);
   PC:=FindTabs(View(0));
   AssertEquals(1, PC.ActivePageIndex);
+end;
+
+// A status bar on the canvas: a palette click anywhere on a form (a panel too) puts it at the
+// form's bottom, below the space the form's height gives, and a second is refused; a click finds
+// it, but it is never dragged, nudged or aligned; resizing the form changes the space above it.
+procedure TMenuDesignerMainTests.TestStatusOnTheCanvas;
+
+  function InTree(const Name : String) : Boolean;
+  var
+    N : TTreeNode;
+  begin
+    N:=Tree.Items.GetFirstNode;
+    while (N<>nil) and (TMdComponent(N.Data).Name<>Name) do
+      N:=N.GetNext;
+    Result:=N<>nil;
+  end;
+
+var
+  V    : TMdFormView;
+  S    : TMdComponent;
+  H    : Integer;
+  R    : TRect;
+  FR   : TRect;
+  X, Y : Integer;
+begin
+  Pick('form0');
+  H:=Picked.Height;
+  Place(0,mdtPanel,20,20);
+  Place(0,mdtButton,90,100);
+  Pick('panel1');
+  Place(0,mdtStatus,Picked.Left+10,Picked.Top+10);   // aimed at the panel
+  AssertEquals('on the form, not the panel', 'form0', ParentOf('status1'));
+  Pick('form0');
+  AssertEquals('the form''s height: still the space above', H, Picked.Height);
+  Pick('status1');
+  S:=Picked;
+  V:=View(0);
+  R:=V.ViewRect(S);
+  AssertEquals('drawn below the space above', TitleH+H, R.Top);
+  FR:=V.ViewRect(S.Parent);
+  AssertEquals('the form''s outline takes it in', FR.Bottom, R.Bottom);
+  AssertTrue('a click on it finds it', V.ComponentAt(Point(R.Left+30,(R.Top+R.Bottom) div 2))=S);
+
+  Place(0,mdtStatus,50,50);
+  AssertFalse('a second one is refused', InTree('status2'));
+
+  // a drag does nothing to it
+  Pick('status1');
+  V:=View(0);
+  R:=V.ViewRect(Picked);
+  TViewCrack(V).MouseDown(mbLeft,[],R.Left+30,R.Top+5);
+  TViewCrack(V).MouseMove([ssAlt],R.Left+70,R.Top-60);
+  TViewCrack(V).MouseUp(mbLeft,[ssAlt],R.Left+70,R.Top-60);
+  Settle;
+  AssertEquals('not dragged', 'form0', ParentOf('status1'));
+  Pick('status1');
+  AssertEquals(0, Picked.Left);
+  AssertEquals(0, Picked.Top);
+  View(0).Nudge(5,5,False);
+  Settle;
+  Pick('status1');
+  AssertEquals('not nudged', 0, Picked.Left);
+
+  // Select all, then align: the others move, the bar does not
+  Pick('form0');
+  Command('Select all'#9'Ctrl+A');
+  Command('Align left edges');
+  Pick('panel1');
+  X:=Picked.Left;
+  Pick('button1');
+  AssertEquals('the others are aligned', X, Picked.Left);
+  Pick('status1');
+  AssertEquals('the bar is left alone', 0, Picked.Left);
+
+  // the form's bottom handle is under the bar; dragging it changes the space above
+  Pick('form0');
+  V:=View(0);
+  FR:=V.ViewRect(Picked);
+  X:=FR.Right;
+  Y:=FR.Bottom;
+  TViewCrack(V).MouseDown(mbLeft,[],X,Y);
+  TViewCrack(V).MouseMove([ssAlt],X,Y+30);
+  TViewCrack(V).MouseUp(mbLeft,[ssAlt],X,Y+30);
+  Settle;
+  Pick('form0');
+  AssertEquals('the space above grew', H+30, Picked.Height);
+  Pick('status1');
+  V:=View(0);
+  AssertEquals('the bar is still below it', TitleH+H+30, V.ViewRect(Picked).Top);
+end;
+
+// The font dialog (the Font style row's '...') offers a colour only to a control that has a font
+// colour: a status bar or a tab control keeps the system's text colour, so its dialog hides the
+// colour list and label (Windows has no option for that alone). Cancel changes nothing.
+procedure TMenuDesignerMainTests.TestFontDialogColour;
+var
+  Look : TFontLook;
+  Fnt  : TFont;
+begin
+  Fnt:=TFont.Create;
+  try
+    Fnt.Name:='Arial';
+    Fnt.Color:=clRed;
+    Look:=TFontLook.Create;
+    try
+      AssertFalse('cancelled', PickFont(Fnt,True));
+      AssertTrue('the font dialog opened', Look.Seen);
+      AssertTrue('with its colour list', Look.ListShown);
+      AssertTrue('and its label', Look.HasLabel and Look.LabelShown);
+    finally
+      Look.Free;
+    end;
+    Look:=TFontLook.Create;
+    try
+      AssertFalse('cancelled', PickFont(Fnt,False));
+      AssertTrue('the font dialog opened', Look.Seen);
+      AssertFalse('no colour list', Look.ListShown);
+      AssertTrue('the label is there', Look.HasLabel);
+      AssertFalse('and hidden', Look.LabelShown);
+    finally
+      Look.Free;
+    end;
+    AssertEquals('Cancel changes nothing', clRed, Fnt.Color);
+  finally
+    Fnt.Free;
+  end;
+  AssertFalse('a status bar has no font colour', MdTypeHasProp(mdtStatus,'fontcolor'));
+  AssertFalse('nor a tab control', MdTypeHasProp(mdtTabs,'fontcolor'));
+  AssertTrue('a button has one', MdTypeHasProp(mdtButton,'fontcolor'));
 end;
 
 initialization

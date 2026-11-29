@@ -9,7 +9,7 @@ unit EuoMenuSelect;
   1. "menu reforge mode 1.5" or "menu reforge mode 1.6" in the main script decides.
   2. Otherwise a line "menu <sub>" with one of the sub-commands only 1.6 has selects 1.6: the nine
      of EasyUO 1.6, and the controls Reforged adds to the 1.6 logic only ("menu group", "menu tabs",
-     "menu page", "menu progress").
+     "menu page", "menu progress", "menu status").
      Only the main script is read, unless it contains "menu reforge includecall #true"; then the
      files it CALLs by a literal name are read too, and the files they call, each once.
   3. Otherwise 1.5.
@@ -55,9 +55,9 @@ uses
   EuoScriptWords;
 
 const
-  Menu16Only : array[0..12] of String =
+  Menu16Only : array[0..13] of String =
     ('FORM', 'PANEL', 'RADIO', 'GETPROP', 'SETPROP', 'GETDEF', 'SETDEF', 'PUSHDEF', 'POPDEF',
-     'GROUP', 'TABS', 'PAGE', 'PROGRESS');   // Reforged's own 1.6-only controls
+     'GROUP', 'TABS', 'PAGE', 'PROGRESS', 'STATUS');   // Reforged's own 1.6-only controls
 
 ////////////////////////////////////////////////////////////////////////////////
 // TEuoInterpreter.Parameterize's rules (EuoScriptWords.ScanLineWords), so the scan sees the

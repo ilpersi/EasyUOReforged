@@ -33,20 +33,20 @@ does not exist, `#MenuRes` is left as it was.
 | `barcolor` | The filled part's colour (the system's highlight as created). Reforged only | number | progress |
 | `checked` | Checked or not | yes/no | check, radio |
 | `color` | Background colour | number | all but image |
-| `enabled` | Can be used | yes/no | all |
-| `fontcolor` | Text colour | number | all but form, panel, image, tabs, page, progress |
+| `enabled` | Can be used | yes/no | all but status |
+| `fontcolor` | Text colour | number | all but form, panel, image, tabs, page, progress, status |
 | `fontname` | Font | text | all but form, panel, image, page, progress |
 | `fontsize` | Font size in points | number | all but form, panel, image, page, progress |
 | `fontstyle` | Sum of 1 bold, 2 italic, 4 underline, 8 strike-out | number | all but form, panel, image, page, progress |
-| `height`, `width` | Size; for a form, of its inside | number | all but page |
-| `left`, `top` | Position, inside the parent (on the screen for a form) | number | all but page |
+| `height`, `width` | Size; for a form, of its inside (above its status bar) | number | all but page, status |
+| `left`, `top` | Position, inside the parent (on the screen for a form) | number | all but page, status |
 | `min`, `max` | The two ends of its range (0 and 100 as created); a min above max, or a max below min, is ignored. Reforged only | number | progress |
 | `parent` | Name of the window, panel, group box, page or tab control it is in | text | all but form |
 | `position` | How far it is filled, kept between `min` and `max`. Reforged only | number | progress |
 | `page` | The page shown: 1 for the first, 0 with no page. Reforged only | number | tabs |
 | `smooth` | One solid bar instead of blocks (off as created). Reforged only | yes/no | progress |
 | `scrollbars` | Its scroll bars: 0 none, 1 horizontal, 2 vertical, 3 both (as created). Reforged only | number | memo |
-| `text` | The label, caption or title; an edit's or a memo's contents (a memo's line breaks as `$`) | text | form, text, button, edit, memo, check, radio, group, page |
+| `text` | The label, caption or title; an edit's or a memo's contents (a memo's line breaks as `$`) | text | form, text, button, edit, memo, check, radio, group, page, status |
 | `tabposition` | Where the tabs are: 0 top (as created), 1 bottom, 2 left, 3 right. Reforged only | number | tabs |
 | `tooltip` | The hint shown when the mouse rests on it | text | all |
 | `visible` | Shown or hidden; for a page, its tab | yes/no | all |
@@ -64,6 +64,10 @@ Reforged) fills its tab control, so it has no position or size; its `text` is it
 
 A progress bar ([`menu Progress`](/commands/menu/progress/), Reforged) has `min`, `max`, `position`,
 `barcolor` and `smooth` of its own, and no text or font.
+
+A status bar ([`menu Status`](/commands/menu/status/), Reforged) has no position or size: it sits at the
+bottom of its window, whose `height` stays the space above it. Its `text` is what it says; it has no
+`fontcolor` and no `enabled`, since Windows draws its text in the system's colour either way.
 
 Colours are numbers in Windows' order, `$BBGGRR`. System colours come back as negative numbers:
 the standard button colour, `btnface`, is `-16777201`.

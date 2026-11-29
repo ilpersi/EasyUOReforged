@@ -46,6 +46,7 @@ type
     procedure TestGroup;
     procedure TestTabsAndPages;
     procedure TestProgressBar;
+    procedure TestStatusBar;
     procedure TestCheckAlignmentInverted;
     procedure TestRadio;
     procedure TestCombo;
@@ -436,6 +437,34 @@ begin
   AssertTrue('max before min when min is above 100',
     IndexOf('menu setprop bar max 300')<IndexOf('menu setprop bar min 200'));
   AssertHasNot('menu setprop bar position 200');
+end;
+
+// A status bar: its creating line with its text, after a setdef parent to its form (it docks on the
+// form of the default parent); the form's size line stays the space above it.
+procedure TMenuDesignerGenerateTests.TestStatusBar;
+var
+  P : TMdComponent;
+  S : TMdComponent;
+  I : Integer;
+begin
+  Doc.Form0.Width:=300;
+  Doc.Form0.Height:=150;
+  P:=Doc.Add(mdtPanel,Doc.Form0,10,10,'p');
+  Doc.Add(mdtButton,P,0,0,'b');
+  S:=Doc.Add(mdtStatus,Doc.Form0,0,0,'sb');
+  S.Text:='Ready to go';
+  Lines(Doc.Form0);
+  AssertHas('menu window size 300 150');
+  I:=IndexOf('menu status sb Ready to go');
+  AssertTrue('its creating line', I>0);
+  AssertEquals('the form is the default parent again first', 'menu setdef parent form0', Got[I-1]);
+  AssertTrue('no position or size for it', (Pos('sb left',Got.Text)=0) and (Pos('sb width',Got.Text)=0) and
+    (Pos('sb height',Got.Text)=0));
+  S.Tooltip:='Tip';
+  S.Visible:=False;
+  Lines(Doc.Form0);
+  AssertHas('menu setprop sb tooltip Tip');
+  AssertHas('menu setprop sb visible #false');
 end;
 
 procedure TMenuDesignerGenerateTests.TestCheckAlignmentInverted;

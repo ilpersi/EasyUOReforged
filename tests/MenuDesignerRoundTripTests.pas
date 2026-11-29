@@ -284,6 +284,15 @@ begin
   C.Color:=65535;
   C.Smooth:=True;
   C.Tooltip:='How far';
+  // status bars (Reforged addition): one on form0, one in a bigger bold font and a colour
+  C:=Doc.Add(mdtStatus,Doc.Form0,0,0,'state');
+  C.Text:='Ready to go';
+  C:=Doc.Add(mdtStatus,F,0,0,'popstate');
+  C.Text:='Popped up';
+  C.FontSize:=14;
+  C.FontStyle:=1;
+  C.Color:=65535;
+  C.Tooltip:='Where it is';
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

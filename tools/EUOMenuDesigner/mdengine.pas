@@ -228,11 +228,12 @@ begin
         C.Width:=Ctrl.Parent.ClientWidth;
         C.Height:=Ctrl.Parent.ClientHeight;
       end;
-      // a form's client area as Windows allows it (its minimum size)
+      // a form's client area as Windows allows it (its minimum size); its height is the space
+      // above its status bar, as getprop reads it
       if C.IsForm then
       begin
         C.Width:=TCustomForm(Ctrl).ClientWidth;
-        C.Height:=TCustomForm(Ctrl).ClientHeight;
+        C.Height:=TCustomForm(Ctrl).ClientHeight-Menu16StatusRoom(TCustomForm(Ctrl));
       end;
     end;
   finally

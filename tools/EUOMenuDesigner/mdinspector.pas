@@ -84,7 +84,7 @@ function ColourField(C : TMdComponent; const Key : String) : PInteger;
 implementation
 
 uses
-  EuoConversion, EuoMenuCommon, EuoMenuSelect, mdgenerate, mdimport, eulinesdialog;
+  EuoConversion, EuoMenuCommon, EuoMenuSelect, mdgenerate, mdimport, mdfontdlg, eulinesdialog;
 
 const
   ShapeNames : array[0..6] of String = ('0 rectangle', '1 circle', '2 ellipse', '3 rectangle',
@@ -234,6 +234,8 @@ begin
       C:=TMdComponent(L[Cnt]);
       if not C.IsContainer or (C=FComp) then Continue;
       if C.Row.PagesOnly<>FComp.Row.OnTabs then Continue;   // pages and tab controls only together
+      // a status bar: forms only, and only those without another
+      if FComp.Row.Docked and not FDoc.CanMoveTo(FComp,C) and (C<>FComp.Parent) then Continue;
       In_:=False;
       Up:=C;
       while Up<>nil do
@@ -753,6 +755,8 @@ begin
     if (P=nil) or not FDoc.CanMoveTo(C,P) then
     begin
       if C.Row.OnTabs then Problem:='"'+V+'" is not a tab control: a page goes only into one.'
+      else if C.Row.Docked then
+        Problem:='"'+V+'" is not a form without a status bar: a status bar goes only onto one.'
       else Problem:='"'+V+'" is not a form, panel, group box or page this can go into.';
       Exit;
     end;
@@ -768,7 +772,7 @@ var
   C     : TMdComponent;
   L     : TStringList;
   CD    : TColorDialog;
-  FD    : TFontDialog;
+  Fnt   : TFont;
   Cnt   : Integer;
   W     : TStringList;
   Op    : TMdDrawOp;
@@ -794,29 +798,30 @@ begin
   end
   else if Key='fontstyle' then
   begin
-    FD:=TFontDialog.Create(nil);
+    // the font dialog: a control with no font colour (tabs, status bar) is offered none
+    Fnt:=TFont.Create;
     try
-      FD.Font.Name:=C.FontName;
-      FD.Font.Size:=C.FontSize;
-      FD.Font.Color:=ColorFromVcl(C.FontColor);
-      FD.Font.Style:=[];
-      if C.FontStyle and 1<>0 then FD.Font.Style:=FD.Font.Style+[fsBold];
-      if C.FontStyle and 2<>0 then FD.Font.Style:=FD.Font.Style+[fsItalic];
-      if C.FontStyle and 4<>0 then FD.Font.Style:=FD.Font.Style+[fsUnderline];
-      if C.FontStyle and 8<>0 then FD.Font.Style:=FD.Font.Style+[fsStrikeOut];
-      if not FD.Execute then Exit;
+      Fnt.Name:=C.FontName;
+      Fnt.Size:=C.FontSize;
+      Fnt.Color:=ColorFromVcl(C.FontColor);
+      Fnt.Style:=[];
+      if C.FontStyle and 1<>0 then Fnt.Style:=Fnt.Style+[fsBold];
+      if C.FontStyle and 2<>0 then Fnt.Style:=Fnt.Style+[fsItalic];
+      if C.FontStyle and 4<>0 then Fnt.Style:=Fnt.Style+[fsUnderline];
+      if C.FontStyle and 8<>0 then Fnt.Style:=Fnt.Style+[fsStrikeOut];
+      if not PickFont(Fnt,MdTypeHasProp(C.TypeId,'fontcolor')) then Exit;
       if Assigned(OnBeforeChange) then OnBeforeChange(Self);
-      C.FontName:=FD.Font.Name;
-      C.FontSize:=FD.Font.Size;
-      C.FontColor:=ColorToVcl(FD.Font.Color);
+      C.FontName:=Fnt.Name;
+      C.FontSize:=Fnt.Size;
+      if MdTypeHasProp(C.TypeId,'fontcolor') then C.FontColor:=ColorToVcl(Fnt.Color);
       C.FontStyle:=0;
-      if fsBold in FD.Font.Style then C.FontStyle:=C.FontStyle or 1;
-      if fsItalic in FD.Font.Style then C.FontStyle:=C.FontStyle or 2;
-      if fsUnderline in FD.Font.Style then C.FontStyle:=C.FontStyle or 4;
-      if fsStrikeOut in FD.Font.Style then C.FontStyle:=C.FontStyle or 8;
+      if fsBold in Fnt.Style then C.FontStyle:=C.FontStyle or 1;
+      if fsItalic in Fnt.Style then C.FontStyle:=C.FontStyle or 2;
+      if fsUnderline in Fnt.Style then C.FontStyle:=C.FontStyle or 4;
+      if fsStrikeOut in Fnt.Style then C.FontStyle:=C.FontStyle or 8;
       ChangedLater(C,False);
     finally
-      FD.Free;
+      Fnt.Free;
     end;
   end
   else if Key='text' then

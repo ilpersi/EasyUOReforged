@@ -108,6 +108,22 @@ unit EuoMenu16;
   window is made again (as "smooth", one solid bar instead of blocks, does). A click on it writes
   nothing to #MenuButton.
 
+  Reforged addition: "menu status {name} {text}", a status bar with one text (LCL's TStatusBar,
+  MT_STATUS), docked at the bottom of the form that holds the default parent; it is never a default
+  parent itself. A form has at most one: a second "menu status" there makes nothing, and "parent" to
+  anything but a form, or to a form that has one, changes nothing (a check of its own at the start of
+  Reparent). The form grows by the bar's height, so the controls keep their places, and a form's
+  "height" (setprop, getprop, "menu window size") stays the space above the bar: SetFormClientHeight
+  adds the bar's room, and a statement of its own after GetProp's case takes it off. TMenu16Status
+  keeps that room right by itself: hidden, moved to another form or freed, it gives it back. Its
+  height is the one Windows gives a status bar in its font (the text height, the internal leading or
+  2, two borders and 2), never less than Windows' own (the same for the system's status font), so a
+  large font is not cut off. Its text is its caption ("text", "menu get" / "menu set"), written as it
+  is (no "$" line break). With no themes manifest, "color" shows and the font's name, size and style
+  do; the text stays in the system's colour and a disabled bar looks the same (measured), so it has
+  no "fontcolor" and no "enabled". It has no size grip, and a click on it writes nothing to
+  #MenuButton.
+
   Not done here: the repaint bursts TMenuObj holds while a script rebuilds a visible window.
 
   Read-only views for the MENU designer (tools/EUOMenuDesigner, docs/menu-designer.md), which
@@ -147,6 +163,7 @@ const
   MT_TABS    = $2000;  // Reforged addition
   MT_PAGE    = $4000;  // Reforged addition
   MT_PROGRESS = $8000; // Reforged addition
+  MT_STATUS  = $10000; // Reforged addition
 
   PT_STR  = 1;   // the types 1.6's GetProp returns
   PT_INT  = 2;
@@ -222,6 +239,7 @@ type
     procedure   TabsCreate(const Name : String; X,Y,W,H : Integer);
     procedure   PageCreate(const Name, TabsName, Str : String);
     procedure   ProgressCreate(const Name : String; X,Y,W,H : Integer);
+    procedure   StatusCreate(const Name, Str : String);
     procedure   CheckCreate(const Name : String; X,Y,W,H : Integer; C : Boolean;
                   const Str : String; Radio : Boolean);
     procedure   ComboCreate(const Name : String; X,Y,W : Integer);
@@ -259,6 +277,8 @@ type
 
 function  Menu16PropCount : Integer;
 procedure Menu16PropRow(Index : Integer; out Name : String; out PType, Mask : Integer);
+// Reforged addition, for the MENU designer: how much taller F is for its status bar (0 with none).
+function  Menu16StatusRoom(F : TCustomForm) : Integer;
 
 implementation
 
@@ -278,6 +298,25 @@ type
   public
     constructor Create(AOwner : TComponent); override;
     property    BarColor : TColor read FBarColor write SetBarColor;
+  end;
+
+  // Reforged addition: a status bar with one text (its caption), as tall as its font needs, that
+  // makes the form whose Surface holds it taller by its height while it is shown (see Refit).
+  TMenu16Status = class(TStatusBar)
+  private
+    FForm       : TEuoMenuForm;   // the form it made taller, or nil
+    FRoom       : Integer;        // by how much
+    procedure   Refit;
+    procedure   FitHeight;
+  protected
+    procedure   TextChanged; override;
+    procedure   FontChanged(Sender : TObject); override;
+    procedure   SetParent(NewParent : TWinControl); override;
+    procedure   VisibleChanged; override;
+    procedure   BoundsChanged; override;
+    procedure   Notification(AComponent : TComponent; Operation : TOperation); override;
+  public
+    constructor Create(AOwner : TComponent); override;
   end;
 
   TPropRow = record
@@ -302,25 +341,26 @@ const
   // rows (Reforged additions) at the end. MT_GROUP (a Reforged addition) has a panel's
   // properties, its caption ("text") and the caption's font. MT_TABS and MT_PAGE (Reforged
   // additions) have the rows their bits are in, and their own rows at the end, and so does
-  // MT_PROGRESS (Reforged addition).
+  // MT_PROGRESS (Reforged addition). MT_STATUS (Reforged addition) has only rows of others:
+  // what shows of colour and font, its text, and no position or size.
   Props : array[0..28] of TPropRow = (
     (Name:'alignment'; Id:PI_ALIGNMENT;    PType:PT_INT;  Mask:$464),
     (Name:'checked';   Id:PI_CHECKED;      PType:PT_BOOL; Mask:$060),
-    (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS),
+    (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS or MT_STATUS),
     (Name:'enabled';   Id:PI_ENABLED;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS),
     (Name:'fontcolor'; Id:PI_FONTCOLOR;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP),
-    (Name:'fontname';  Id:PI_FONTNAME;     PType:PT_STR;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
-    (Name:'fontsize';  Id:PI_FONTSIZE;     PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
-    (Name:'fontstyle'; Id:PI_FONTSTYLE;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
+    (Name:'fontname';  Id:PI_FONTNAME;     PType:PT_STR;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS or MT_STATUS),
+    (Name:'fontsize';  Id:PI_FONTSIZE;     PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS or MT_STATUS),
+    (Name:'fontstyle'; Id:PI_FONTSTYLE;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS or MT_STATUS),
     (Name:'height';    Id:PI_CLIENTHEIGHT; PType:PT_INT;  Mask:MT_FORM),
     (Name:'height';    Id:PI_HEIGHT;       PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
     (Name:'left';      Id:PI_LEFT;         PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
-    (Name:'parent';    Id:PI_PARENT;       PType:PT_STR;  Mask:$7FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS),
-    (Name:'text';      Id:PI_CAPTION;      PType:PT_STR;  Mask:$06D or MT_GROUP or MT_PAGE),
+    (Name:'parent';    Id:PI_PARENT;       PType:PT_STR;  Mask:$7FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS or MT_STATUS),
+    (Name:'text';      Id:PI_CAPTION;      PType:PT_STR;  Mask:$06D or MT_GROUP or MT_PAGE or MT_STATUS),
     (Name:'text';      Id:PI_TEXT;         PType:PT_STR;  Mask:MT_EDIT or MT_MEMO),
-    (Name:'tooltip';   Id:PI_TOOLTIP;      PType:PT_STR;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS),
+    (Name:'tooltip';   Id:PI_TOOLTIP;      PType:PT_STR;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS or MT_STATUS),
     (Name:'top';       Id:PI_TOP;          PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
-    (Name:'visible';   Id:PI_VISIBLE;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
+    (Name:'visible';   Id:PI_VISIBLE;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS or MT_STATUS),
     (Name:'width';     Id:PI_CLIENTWIDTH;  PType:PT_INT;  Mask:MT_FORM),
     (Name:'width';     Id:PI_WIDTH;        PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
     (Name:'scrollbars'; Id:PI_SCROLLBARS;  PType:PT_INT;  Mask:MT_MEMO),
@@ -369,6 +409,187 @@ procedure TMenu16Bar.CreateWnd;
 begin
   inherited CreateWnd;
   SendBarColor;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: the status bar.
+
+// The form whose Surface Box is, or nil.
+function SurfaceForm(Box : TWinControl) : TEuoMenuForm;
+begin
+  Result:=nil;
+  if (Box<>nil) and (Box.Owner is TEuoMenuForm) and (TEuoMenuForm(Box.Owner).Surface=Box) then
+    Result:=TEuoMenuForm(Box.Owner);
+end;
+
+// The form that holds Box, however deep: walked up to a Surface (a hosted Surface, as the MENU
+// designer's canvas has, is no longer on its form).
+function FormOfBox(Box : TWinControl) : TEuoMenuForm;
+begin
+  Result:=nil;
+  while (Box<>nil) and (Result=nil) do
+  begin
+    if Box is TEuoMenuForm then Result:=TEuoMenuForm(Box)
+    else Result:=SurfaceForm(Box);
+    Box:=Box.Parent;
+  end;
+end;
+
+// The status bar on F, or nil.
+function StatusOf(F : TEuoMenuForm) : TMenu16Status;
+var
+  Cnt : Integer;
+begin
+  Result:=nil;
+  if F=nil then Exit;
+  for Cnt:=0 to F.Surface.ControlCount-1 do
+    if F.Surface.Controls[Cnt] is TMenu16Status then Exit(TMenu16Status(F.Surface.Controls[Cnt]));
+end;
+
+function Menu16StatusRoom(F : TCustomForm) : Integer;
+var
+  S : TMenu16Status;
+begin
+  Result:=0;
+  if not (F is TEuoMenuForm) then Exit;
+  S:=StatusOf(TEuoMenuForm(F));
+  if (S<>nil) and (S.FForm=F) then Result:=S.FRoom;
+end;
+
+// The height Windows' status bar takes for a font (comctl32: the text height, the internal leading
+// or 2 if none, two borders and 2).
+function StatusHeightFor(Fnt : HFONT) : Integer;
+var
+  DC  : HDC;
+  Old : HGDIOBJ;
+  TM  : Windows.TTextMetric;
+  Lead : Integer;
+begin
+  DC:=GetDC(0);
+  Old:=SelectObject(DC,Fnt);
+  GetTextMetrics(DC,TM);
+  SelectObject(DC,Old);
+  ReleaseDC(0,DC);
+  Lead:=TM.tmInternalLeading;
+  if Lead=0 then Lead:=2;
+  Result:=TM.tmHeight+Lead+2*GetSystemMetrics(SM_CYBORDER)+2;
+end;
+
+var
+  WindowsStatusH : Integer = 0;   // Windows' own status bar height, measured once
+
+// Windows' own status bar height: the same for the system's status font.
+function WindowsStatusHeight : Integer;
+var
+  NCM : TNONCLIENTMETRICS;
+  Fnt : HFONT;
+begin
+  if WindowsStatusH=0 then
+  begin
+    FillChar(NCM,SizeOf(NCM),0);
+    NCM.cbSize:=SizeOf(NCM);
+    if SystemParametersInfo(SPI_GETNONCLIENTMETRICS,SizeOf(NCM),@NCM,0) then
+    begin
+      Fnt:=CreateFontIndirect(NCM.lfStatusFont);
+      WindowsStatusH:=StatusHeightFor(Fnt);
+      DeleteObject(Fnt);
+    end
+    else WindowsStatusH:=22;   // what it is with the default Windows 10/11 settings
+  end;
+  Result:=WindowsStatusH;
+end;
+
+constructor TMenu16Status.Create(AOwner : TComponent);
+begin
+  inherited Create(AOwner);
+  SimplePanel:=True;
+  SizeGrip:=False;   // a MENU window can't be resized
+  AutoSize:=False;   // LCL's would keep Windows' own height whatever the font
+  FitHeight;
+end;
+
+procedure TMenu16Status.FitHeight;
+var
+  H : Integer;
+begin
+  H:=StatusHeightFor(Font.Reference.Handle);
+  if H<WindowsStatusHeight then H:=WindowsStatusHeight;
+  Height:=H;
+end;
+
+// Makes the form it is on taller by its height while it is shown, and gives the room back to a
+// form it leaves. The state is updated first: changing a form's height moves the bar, and the
+// BoundsChanged that follows must find nothing left to do.
+procedure TMenu16Status.Refit;
+var
+  NewForm : TEuoMenuForm;
+  NewRoom : Integer;
+  OldForm : TEuoMenuForm;
+  OldRoom : Integer;
+begin
+  NewForm:=SurfaceForm(Parent);
+  if (NewForm<>nil) and (csDestroying in NewForm.ComponentState) then NewForm:=nil;
+  if (NewForm<>nil) and Visible then NewRoom:=Height else NewRoom:=0;
+  if (NewForm=FForm) and (NewRoom=FRoom) then Exit;
+
+  OldForm:=FForm;
+  OldRoom:=FRoom;
+  if OldForm<>NewForm then
+  begin
+    if OldForm<>nil then OldForm.RemoveFreeNotification(Self);
+    if NewForm<>nil then NewForm.FreeNotification(Self);
+  end;
+  FForm:=NewForm;
+  FRoom:=NewRoom;
+
+  if OldForm=NewForm then
+    NewForm.ClientHeight:=NewForm.ClientHeight+NewRoom-OldRoom
+  else
+  begin
+    if (OldForm<>nil) and not (csDestroying in OldForm.ComponentState) then
+      OldForm.ClientHeight:=OldForm.ClientHeight-OldRoom;
+    if NewForm<>nil then NewForm.ClientHeight:=NewForm.ClientHeight+NewRoom;
+  end;
+end;
+
+procedure TMenu16Status.TextChanged;
+begin
+  inherited TextChanged;
+  SimpleText:=Caption;
+end;
+
+procedure TMenu16Status.FontChanged(Sender : TObject);
+begin
+  inherited FontChanged(Sender);
+  FitHeight;
+end;
+
+procedure TMenu16Status.SetParent(NewParent : TWinControl);
+begin
+  inherited SetParent(NewParent);
+  Refit;
+end;
+
+procedure TMenu16Status.VisibleChanged;
+begin
+  inherited VisibleChanged;
+  Refit;
+end;
+
+procedure TMenu16Status.BoundsChanged;
+begin
+  inherited BoundsChanged;
+  Refit;
+end;
+
+procedure TMenu16Status.Notification(AComponent : TComponent; Operation : TOperation);
+begin
+  inherited Notification(AComponent,Operation);
+  if (Operation=opRemove) and (AComponent=FForm) then
+  begin
+    FForm:=nil;
+    FRoom:=0;
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -437,7 +658,7 @@ end;
 procedure SetFormClientHeight(F : TCustomForm; H : Integer);
 begin
   if H<MinClient(False) then H:=MinClient(False);
-  F.ClientHeight:=H;
+  F.ClientHeight:=H+Menu16StatusRoom(F);   // Reforged addition: a status bar's room below
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -811,6 +1032,12 @@ var
 begin
   T:=FindCtrl(Target);
   if not (T is TWinControl) then Exit;
+  // Reforged addition: a status bar goes only onto a form, one that has no other
+  if C is TMenu16Status then
+  begin
+    if not (T is TEuoMenuForm) then Exit;
+    if (StatusOf(TEuoMenuForm(T))<>nil) and (StatusOf(TEuoMenuForm(T))<>C) then Exit;
+  end;
   // Reforged addition: a tab control takes only pages, and a page goes only into a tab control
   // (LCL lets other controls into a TPageControl, where they cover its pages)
   if (T is TPageControl)<>(C is TTabSheet) then Exit;
@@ -908,6 +1135,9 @@ begin
     PI_BARCOLOR:     IVal:=ColorToVcl(TMenu16Bar(C).BarColor);
     PI_SMOOTH:       BVal:=TProgressBar(C).Smooth;
   end;
+
+  // Reforged addition: a form's height is the space above its status bar.
+  if Props[Row].Id=PI_CLIENTHEIGHT then Dec(IVal,Menu16StatusRoom(TCustomForm(C)));
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1097,6 +1327,9 @@ begin
 
   // Reforged addition: a progress bar's position.
   if C is TProgressBar then MenuRes:=IntToStr(TProgressBar(C).Position);
+
+  // Reforged addition: a status bar's text.
+  if (C is TMenu16Status) and Find(Name,Item) then MenuRes:=CaptionOf(Item,C);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1135,6 +1368,9 @@ begin
 
   // Reforged addition: a progress bar's position, from a whole number only, kept in its range.
   if (C is TProgressBar) and TryStrToInt(Trim(Str),Num) then SetBarPosition(TProgressBar(C),Num);
+
+  // Reforged addition: a status bar's text, "$" as written.
+  if C is TMenu16Status then SetCaption(Item,C,Str);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1342,6 +1578,26 @@ begin
   NewBar.Parent:=DefBox;
   Created.Add(NewBar);
   AddCtrl(NewBar,Name,MT_PROGRESS);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: a status bar at the bottom of the form that holds the default parent, in the
+// default font and colour; nothing when that form has one already. With no default parent it is
+// made with no parent, as other controls are. It never becomes the default parent.
+procedure TMenu16.StatusCreate(const Name, Str : String);
+var
+  F      : TEuoMenuForm;
+  NewBar : TMenu16Status;
+begin
+  F:=FormOfBox(DefBox);
+  if StatusOf(F)<>nil then Exit;
+  NewBar:=TMenu16Status.Create(nil);
+  NewBar.Font.Assign(Def.Font);
+  NewBar.Color:=Def.Color;
+  NewBar.ShowHint:=True;
+  if F<>nil then NewBar.Parent:=F.Surface;
+  Created.Add(NewBar);
+  SetCaption(AddCtrl(NewBar,Name,MT_STATUS),NewBar,Str);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2002,6 +2258,12 @@ begin
     if not(P[3].IntValid and P[4].IntValid) then Exit;
     if not(P[5].CardValid and P[6].CardValid) then Exit;
     ProgressCreate(P[2].Str,P[3].Int,P[4].Int,P[5].Int,P[6].Int);
+  end
+
+  else if Sub='STATUS' then
+  begin
+    if P.Count<3 then Exit;
+    StatusCreate(P[2].Str,Rest(3));
   end;
 end;
 

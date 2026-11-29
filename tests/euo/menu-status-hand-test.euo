@@ -1,0 +1,112 @@
+; menu-status-hand-test.euo -- hand test of MENU STATUS, the status bar (EasyUO Reforged, 1.6
+; logic). No client needed. Run it in the editor (Play) and follow the lines in the Output panel:
+; each step says what to look at, then waits up to three minutes for Yes or No in the menu window.
+; Every check logs PASS or FAIL; the last line gives the totals.
+;
+; The main window is 320 x 150 inside, with a button "Low" placed right at the bottom of that space
+; (top 120, 30 high) and a status bar below it. Later a second window takes the bar.
+
+menu reforge mode 1.6
+
+set %pass 0
+set %fail 0
+
+menu Clear
+menu Window Title menu status hand test
+menu Window Size 320 150
+menu Text t1 10 10 The status bar is below the Low button.
+menu Button yes 10 40 80 25 Yes
+menu Button no 100 40 80 25 No
+menu Button low 10 120 140 30 Low - stays whole
+menu Status state Ready
+menu Show
+
+; what the script reads back, before anyone clicks
+menu GetProp form0 height
+gosub check height_is_the_space_above #MenuRes 150
+menu Get state
+gosub check get_reads_the_text #MenuRes Ready
+menu Status again A second bar
+menu Get again
+gosub check a_second_bar_is_not_made #MenuRes N/A
+menu GetProp state parent
+gosub check on_form0 #MenuRes form0
+
+log STEP 1 - Look at the window. A status bar at its bottom reads "Ready". The Low button
+log sits right above the bar and is not covered by it. Click Yes if all that is so - No if not.
+gosub ask the_bar_is_below_the_controls
+
+menu Set state Step 2 - the text changed
+log STEP 2 - The bar now reads "Step 2 - the text changed". Click Yes if so - No if not.
+gosub ask the_text_changes
+
+menu SetProp state color 12648447          ; $C0FFFF: light yellow
+menu SetProp state fontname Courier New
+menu SetProp state fontsize 16
+menu SetProp state fontstyle 1
+menu Set state Step 3 - big and bold
+menu GetProp form0 height
+gosub check height_with_a_big_font #MenuRes 150
+log STEP 3 - The bar is light yellow with big bold Courier text - not cut off at the top or bottom.
+log The bar and the window got taller and the Low button is still whole above it. Click Yes if so - No if not.
+gosub ask colour_and_font_show
+
+menu SetProp state visible #false
+menu GetProp form0 height
+gosub check height_with_the_bar_hidden #MenuRes 150
+log STEP 4 - The bar is hidden and the window is shorter: it ends just below the Low button.
+log Click Yes if so - No if not.
+gosub ask hidden_shrinks_the_window
+
+menu SetProp state visible #true
+log STEP 5 - The bar is back and the window is taller again. Click Yes if so - No if not.
+gosub ask shown_grows_the_window
+
+menu Form f2 400 260 240 60 Second window
+menu Text t2 10 10 The bar comes here.
+menu SetProp f2 visible #true
+menu SetProp state parent f2
+menu Set state Step 6 - on the second window
+menu GetProp state parent
+gosub check moved_to_f2 #MenuRes f2
+log STEP 6 - The bar moved to the "Second window": that window got taller and shows it at its
+log bottom. The main window is shorter again with no bar. Click Yes if so - No if not.
+gosub ask moved_to_another_window
+
+menu Delete state
+log STEP 7 - The bar is gone and the "Second window" is shorter again. Click Yes if so - No if not.
+gosub ask deleted_shrinks_the_window
+
+menu Delete f2
+menu Hide
+log menu status hand test: %pass passed and %fail failed
+halt
+
+sub check
+  if %2 = %3
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 expected %3 got %2
+  }
+return
+
+; Waits for Yes or No in the menu window; anything else counts as No.
+sub ask
+  set #MenuButton N/A
+  waitfor #MenuButton <> N/A 180s
+  if #MenuButton = yes
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 answer #MenuButton
+  }
+return

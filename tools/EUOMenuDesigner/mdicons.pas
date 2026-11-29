@@ -436,7 +436,14 @@ const
     'GXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAAIVJREFUSIlj/P//PwMtARNNTR+1' +
     'YGRYwMLAwMDgPfH3Ix3JP1Q1+MpzFoat+axyLAwMDAzGsn/+5dt/k6emBRMPcj1kYGCF+AAG7CYJ' +
     'wdmH8t4R5BMDhn4kj1pAEKCkIvSUQYhPtAWXnrH8m3mM+x7JuvGAS8+YGRkYGBgYRyucUQsGvwUA' +
-    'wA4pmqaz82UAAAAASUVORK5CYII=');
+    'wA4pmqaz82UAAAAASUVORK5CYII=',
+    // status (tstatusbar)
+    'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAACXBIWXMAAA7DAAAOwwHHb6hkAAAA' +
+    'GXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAAMpJREFUSIntlSEOwkAQRV8L7fYY' +
+    '6AoqehEs4QZoPDfAg8KhOAIWX1NRxw1IVnUhHQwpNZsmdFeU8NVkxLzkfTGBiOAzodfrPwGYAiwP' +
+    'zd71YfNEn9fhJhARtNZt01VVkec5WutBgN0lvm0Xajb+DsYFiOPYL0ApRVmW/gDGGIqicAvoahER' +
+    '0jR1C+hqUUoRRZFbQFeLM0U2Lc4U2bQ4U2TT4kxRXdetCts8CACQZVnvDO9/sDomp89qDtcHkHzL' +
+    'BqCRyR0g+D/9vrwAPkFiujUD5NQAAAAASUVORK5CYII=');
 
 ////////////////////////////////////////////////////////////////////////////////
 procedure LoadMdIcons(AList : TImageList);

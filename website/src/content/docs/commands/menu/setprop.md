@@ -31,7 +31,8 @@ credits: ['scriptuo']
   [page](/commands/menu/page/) by its name, keeping its `left` and `top`. A page goes only into another
   [tab control](/commands/menu/tabs/), and nothing else goes into a tab control.
   A label or an image cannot hold controls; neither can the control itself.
-- **`width` and `height` of a form** set the size of its inside, exactly.
+- **`width` and `height` of a form** set the size of its inside, exactly. With a
+  [status bar](/commands/menu/status/), `height` is the space above it, and the window is taller by the bar.
 - **A memo** ([`menu Memo`](/commands/menu/memo/), Reforged only) also has `wordwrap` and `scrollbars`:
   `menu SetProp notes wordwrap #true` breaks its long lines at the right edge.
 - **A group box** ([`menu Group`](/commands/menu/group/), Reforged only): `text` is its caption, and the font
@@ -40,6 +41,8 @@ credits: ['scriptuo']
   `tabposition` moves the tabs. On **a page**, `visible` hides or shows its tab.
 - **A progress bar** ([`menu Progress`](/commands/menu/progress/), Reforged only): `position` (kept between
   `min` and `max`), `min` and `max` (a range that cannot be is ignored), `barcolor` and `smooth`.
+- **A status bar** ([`menu Status`](/commands/menu/status/), Reforged only): `text` is what it says, and
+  `parent` moves it only to another window that has no status bar.
 
 ## Example
 

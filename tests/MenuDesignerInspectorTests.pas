@@ -46,6 +46,7 @@ type
     procedure TestGroupRows;
     procedure TestTabsAndPageRows;
     procedure TestProgressRows;
+    procedure TestStatusRows;
     procedure TestEveryColourRowHasItsColour;
   end;
 
@@ -384,6 +385,62 @@ begin
   PressEnter;
   AssertEquals(30, B.BarMax);
   AssertEquals('a shrinking range clamps the position', 30, B.BarPos);
+end;
+
+// A status bar: its text and what shows of its font and colour, no position or size; its Parent row
+// offers only forms without a bar, and refuses anything else.
+procedure TMenuDesignerInspectorTests.TestStatusRows;
+var
+  S     : TMdComponent;
+  Picks : TStrings;
+
+  // the Parent row's list takes typed text too: what Enter applies
+  procedure TypeParent(const V : String);
+  begin
+    Insp.Col:=1;
+    Insp.Row:=RowOf('Parent');
+    Insp.EditorMode:=True;
+    AssertTrue('the Parent row has a list', Insp.Editor is TCustomComboBox);
+    TCustomComboBox(Insp.Editor).Text:=V;
+    PressEnter;
+  end;
+
+begin
+  Doc.Add(mdtPanel,Doc.Form0,10,10,'p');
+  S:=Doc.Add(mdtStatus,Doc.Form0,0,0,'sb');
+  Doc.AddForm('two');
+  Doc.Add(mdtStatus,Doc.AddForm('three'),0,0,'sb3');
+  Current:=S;
+  Insp.ShowComponent(Doc,S);
+  Settle;
+  RowOf('Text');
+  RowOf('Font');
+  RowOf('Font size');
+  RowOf('Font style');
+  RowOf('Colour');
+  RowOf('Tooltip');
+  RowOf('Visible');
+  RowOf('Parent');
+  AssertTrue('no Left', Insp.Strings.IndexOfName('Left')<0);
+  AssertTrue('no Width', Insp.Strings.IndexOfName('Width')<0);
+  AssertTrue('no Height', Insp.Strings.IndexOfName('Height')<0);
+  AssertTrue('no Font colour: the text keeps the system''s', Insp.Strings.IndexOfName('Font colour')<0);
+  AssertTrue('no Enabled: a disabled bar looks the same', Insp.Strings.IndexOfName('Enabled')<0);
+  Picks:=Insp.ItemProps['Parent'].PickList;
+  AssertTrue('a form without a bar', Picks.IndexOf('two')>=0);
+  AssertTrue('not a form that has one', Picks.IndexOf('three')<0);
+  AssertTrue('not a panel', Picks.IndexOf('p')<0);
+  TypeParent('p');
+  AssertEquals('a panel is refused', 'form0', S.Parent.Name);
+  AssertEquals(1, Problems.Count);
+  TypeParent('three');
+  AssertEquals('a form that has one is refused', 'form0', S.Parent.Name);
+  AssertEquals(2, Problems.Count);
+  TypeParent('two');
+  AssertEquals('onto the other form', 'two', S.Parent.Name);
+  TypeInto(RowOf('Text'),'Ready');
+  PressEnter;
+  AssertEquals('Ready', S.Text);
 end;
 
 // Every colour row (the 1.6 properties and the drawing's line and fill) reaches its own colour,

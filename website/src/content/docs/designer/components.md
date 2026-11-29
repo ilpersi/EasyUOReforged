@@ -64,6 +64,20 @@ is placed and sized like a button.
 - **Colour** is its background, and **Bar colour** its filled part.
 - **Smooth** fills it as one solid bar instead of blocks.
 
+## Status
+
+A status bar: [`menu Status`](/commands/menu/status/), Reforged only. Pick *status* in the palette and click
+anywhere on a form, a panel on it too: the bar goes at the bottom of that form. A form has one at most, so
+a second click on the same form places nothing, and the status line says why.
+- **It sits below the form's space:** the form's Height (inside) is the space above the bar, and the form
+  on the canvas, like the window in the script, is taller by the bar. Resizing the form changes that space;
+  the bar stays at the bottom.
+- **It has no position or size,** so it is never dragged, nudged or aligned. A bigger font makes it taller.
+- **Its Text** is what it says. **Colour**, **Font**, **Font size** and **Font style** show; Windows draws
+  its text in the system's colour, so it has no Font colour, and no Enabled.
+- **Parent** moves it to another form, one without a status bar; in the *Structure* tree, drag it onto
+  that form.
+
 ## Text
 
 A label: [`menu Text`](/commands/menu/text/). It fits itself to its words, and `$` in its text is a line

@@ -21,6 +21,10 @@ A control placed or dropped on a [tab control](/designer/components/#tabs) goes 
 [page](/designer/components/#page) goes only onto a tab control, at the end. Click a tab to show its page:
 that changes only what the canvas shows, not the design.
 
+A [status bar](/designer/components/#status) goes at the bottom of the form you click, below the form's
+space, and the form grows by it. It is never dragged, nudged, aligned or resized; the form's bottom handle
+is under it, and dragging that changes the space above the bar.
+
 A new form comes from *Form → New form*. See [Several forms](/designer/forms/).
 
 ## Selecting

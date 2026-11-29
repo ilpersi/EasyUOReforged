@@ -35,6 +35,7 @@ type
     procedure TestTabsHoldOnlyPages;
     procedure TestStartPageFollowsItsPage;
     procedure TestProgressBar;
+    procedure TestStatusBar;
     procedure TestCloneIsDeepAndEqual;
     procedure TestPropertiesFromEuoMenu16;
     procedure TestEveryKindHasARow;
@@ -327,6 +328,36 @@ begin
   end;
 end;
 
+// A status bar: its text, no position or size, only onto a form, one per form.
+procedure TMenuDesignerModelTests.TestStatusBar;
+var
+  S, P, F2 : TMdComponent;
+begin
+  S:=Doc.Add(mdtStatus,Doc.Form0,40,50,'');
+  AssertEquals('status1', S.Name);
+  AssertEquals('its text, as created', 'status1', S.Text);
+  AssertEquals('no position', 0, S.Left);
+  AssertEquals(0, S.Top);
+  AssertFalse('not a container', S.IsContainer);
+  AssertTrue('fixed: never dragged', MdFixed(S.Row));
+  AssertTrue(Doc.Form0.StatusBar=S);
+  AssertFalse('no position row', MdTypeHasProp(mdtStatus,'left'));
+  AssertFalse('no size row', MdTypeHasProp(mdtStatus,'height'));
+  AssertFalse('no font colour', MdTypeHasProp(mdtStatus,'fontcolor'));
+  AssertFalse('no enabled', MdTypeHasProp(mdtStatus,'enabled'));
+  AssertTrue(MdTypeHasProp(mdtStatus,'text'));
+  AssertTrue(MdTypeHasProp(mdtStatus,'fontname'));
+  AssertTrue(MdTypeHasProp(mdtStatus,'color'));
+
+  P:=Doc.Add(mdtPanel,Doc.Form0,0,0,'p');
+  F2:=Doc.AddForm('f2');
+  AssertFalse('not into a panel', Doc.CanMoveTo(S,P));
+  AssertTrue('onto a form without one', Doc.CanMoveTo(S,F2));
+  AssertTrue('its own form is fine', Doc.CanMoveTo(S,Doc.Form0));
+  Doc.Add(mdtStatus,F2,0,0,'s2');
+  AssertFalse('not onto a form that has one', Doc.CanMoveTo(S,F2));
+end;
+
 procedure TMenuDesignerModelTests.TestCloneIsDeepAndEqual;
 var
   Dup  : TMdDocument;
@@ -403,7 +434,8 @@ begin
   for T:=Low(TMdType) to High(TMdType) do
     Kinds:=Kinds or MdTypeRows[T].Kind;
   AssertEquals('every control kind', MT_FORM or MT_PANEL or MT_TEXT or MT_BUTTON or MT_EDIT or
-    MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS, Kinds);
+    MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS or
+    MT_STATUS, Kinds);
 end;
 
 procedure TMenuDesignerModelTests.TestTypeByName;

@@ -20,7 +20,8 @@ uses
 
 type
   TMdType = (mdtForm, mdtPanel, mdtText, mdtButton, mdtEdit, mdtMemo, mdtCheck, mdtRadio,
-             mdtCombo, mdtList, mdtImage, mdtShape, mdtGroup, mdtTabs, mdtPage, mdtProgress);
+             mdtCombo, mdtList, mdtImage, mdtShape, mdtGroup, mdtTabs, mdtPage, mdtProgress,
+             mdtStatus);
 
   // How one of a type's sizes reaches the script.
   TMdSize = (szLine,    // on the creating line
@@ -47,6 +48,8 @@ type
     Reforged    : Boolean;  // a Reforged addition: real EasyUO 1.6 ignores the line
     PagesOnly   : Boolean;  // tabs: holds pages only, and does not become the default parent
     OnTabs      : Boolean;  // page: only in a tab control, which it fills (no position or size)
+    Docked      : Boolean;  // status bar: only on a form, one per form, at its bottom (no
+                            // position or size); the form's height is the space above it
   end;
 
 const
@@ -58,53 +61,56 @@ const
   MdTypeRows : array[TMdType] of TMdTypeRow = (
     (Name:'form';   Kind:MT_FORM;   Create:'menu form {name} {x} {y} {w} {h} {text}';
      W:szLine; H:szLine; DefW:200; DefH:100; Container:True; Items:False; Drawing:False;
-     DollarBreak:False; HasText:True; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:True; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'panel';  Kind:MT_PANEL;  Create:'menu panel {name} {x} {y} {w} {h}';
      W:szLine; H:szLine; DefW:120; DefH:60; Container:True; Items:False; Drawing:False;
-     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'text';   Kind:MT_TEXT;   Create:'menu text {name} {x} {y} {text}';
      W:szAuto; H:szAuto; DefW:40; DefH:16; Container:False; Items:False; Drawing:False;
-     DollarBreak:True; HasText:True; Align:maText; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:True; HasText:True; Align:maText; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'button'; Kind:MT_BUTTON; Create:'menu button {name} {x} {y} {w} {h} {text}';
      W:szLine; H:szLine; DefW:80; DefH:25; Container:False; Items:False; Drawing:False;
-     DollarBreak:False; HasText:True; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:True; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'edit';   Kind:MT_EDIT;   Create:'menu edit {name} {x} {y} {w} {text}';
      W:szLine; H:szAuto; DefW:100; DefH:24; Container:False; Items:False; Drawing:False;
-     DollarBreak:False; HasText:True; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:True; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'memo';   Kind:MT_MEMO;   Create:'menu memo {name} {x} {y} {w} {h} {text}';
      W:szLine; H:szLine; DefW:150; DefH:60; Container:False; Items:False; Drawing:False;
-     DollarBreak:True; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:False),
+     DollarBreak:True; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'check';  Kind:MT_CHECK;  Create:'menu check {name} {x} {y} {w} {h} {checked} {text}';
      W:szLine; H:szLine; DefW:100; DefH:20; Container:False; Items:False; Drawing:False;
-     DollarBreak:False; HasText:True; Align:maCheck; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:True; Align:maCheck; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'radio';  Kind:MT_RADIO;  Create:'menu radio {name} {x} {y} {w} {h} {checked} {text}';
      W:szLine; H:szLine; DefW:100; DefH:20; Container:False; Items:False; Drawing:False;
-     DollarBreak:False; HasText:True; Align:maCheck; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:True; Align:maCheck; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'combo';  Kind:MT_COMBO;  Create:'menu combo create {name} {x} {y} {w}';
      W:szLine; H:szAuto; DefW:100; DefH:24; Container:False; Items:True; Drawing:False;
-     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'list';   Kind:MT_LIST;   Create:'menu list create {name} {x} {y} {w} {h}';
      W:szLine; H:szLine; DefW:100; DefH:80; Container:False; Items:True; Drawing:False;
-     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'image';  Kind:MT_IMAGE;  Create:'menu image create {name} {x} {y} {bw} {bh}';
      W:szLine; H:szLine; DefW:64; DefH:64; Container:False; Items:False; Drawing:True;
-     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'shape';  Kind:MT_IMAGE;
      Create:'menu shape {name} {x} {y} {bw} {bh} {style} {linetype} {linewidth} {linecolor} {filltype} {fillcolor}';
      W:szLine; H:szLine; DefW:50; DefH:50; Container:False; Items:False; Drawing:False;
-     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:False; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'group';  Kind:MT_GROUP;  Create:'menu group {name} {x} {y} {w} {h} {text}';
      W:szLine; H:szLine; DefW:150; DefH:80; Container:True; Items:False; Drawing:False;
-     DollarBreak:False; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:False),
+     DollarBreak:False; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:False; Docked:False),
     (Name:'tabs';   Kind:MT_TABS;   Create:'menu tabs {name} {x} {y} {w} {h}';
      W:szLine; H:szLine; DefW:200; DefH:120; Container:True; Items:False; Drawing:False;
-     DollarBreak:False; HasText:False; Align:maNone; Reforged:True; PagesOnly:True; OnTabs:False),
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:True; PagesOnly:True; OnTabs:False; Docked:False),
     (Name:'page';   Kind:MT_PAGE;   Create:'menu page {name} {tabs} {text}';
      W:szFit; H:szFit; DefW:192; DefH:92; Container:True; Items:False; Drawing:False;
-     DollarBreak:False; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:True),
+     DollarBreak:False; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:True; Docked:False),
     (Name:'progress'; Kind:MT_PROGRESS; Create:'menu progress {name} {x} {y} {w} {h}';
      W:szLine; H:szLine; DefW:150; DefH:20; Container:False; Items:False; Drawing:False;
-     DollarBreak:False; HasText:False; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:False));
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:False; Docked:False),
+    (Name:'status'; Kind:MT_STATUS; Create:'menu status {name} {text}';
+     W:szFit; H:szFit; DefW:200; DefH:22; Container:False; Items:False; Drawing:False;
+     DollarBreak:False; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:False; Docked:True));
 
 type
   TMdEditor = (edText, edInt, edBool, edColor, edFontName, edFontStyle, edAlign, edParent,
@@ -149,10 +155,10 @@ const
 
   // Every sub-command TMenu16.Run dispatches is in one of these three lists.
   // Written by the generator (and read by the importer):
-  MdSubsWritten : array[0..21] of String = (
+  MdSubsWritten : array[0..22] of String = (
     'FORM', 'PANEL', 'TEXT', 'BUTTON', 'EDIT', 'MEMO', 'CHECK', 'RADIO', 'COMBO', 'LIST',
     'SHAPE', 'IMAGE', 'WINDOW', 'FONT', 'SETDEF', 'SETPROP', 'SHOW', 'DELETE', 'GROUP', 'TABS',
-    'PAGE', 'PROGRESS');
+    'PAGE', 'PROGRESS', 'STATUS');
   // Read by the importer, never written:
   MdSubsRead : array[0..4] of String = (
     'HIDE', 'CLEAR', 'PUSHDEF', 'POPDEF', 'SET');
@@ -185,6 +191,8 @@ function MdTypeByName(const Name : String; out T : TMdType) : Boolean;
 function MdPropIndex(const Name : String) : Integer;
 function MdTypeHasProp(T : TMdType; const PropName : String) : Boolean;
 function InList(const S : String; const List : array of String) : Boolean;
+// A page or a status bar: placed by its container, never moved, nudged, aligned or resized by hand.
+function MdFixed(const Row : TMdTypeRow) : Boolean;
 
 implementation
 
@@ -239,6 +247,12 @@ begin
   for Cnt:=Low(List) to High(List) do
     if SameText(List[Cnt],S) then Exit(True);
   Result:=False;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+function MdFixed(const Row : TMdTypeRow) : Boolean;
+begin
+  Result:=Row.OnTabs or Row.Docked;
 end;
 
 end.

@@ -212,7 +212,8 @@ PALETTE = [('form', None), ('panel', 'tpanel'), ('text', 'tlabel'), ('button', '
            ('edit', 'tedit'), ('memo', 'tmemo'), ('check', 'tcheckbox'),
            ('radio', 'tradiobutton'), ('combo', 'tcombobox'), ('list', 'tlistbox'),
            ('image', 'timage'), ('shape', 'tshape'), ('group', 'tgroupbox'),
-           ('tabs', 'tpagecontrol'), ('page', 'ttabcontrol'), ('progress', 'tprogressbar')]
+           ('tabs', 'tpagecontrol'), ('page', 'ttabcontrol'), ('progress', 'tprogressbar'),
+           ('status', 'tstatusbar')]
 
 
 # ---------------------------------------------------------------------------------------------

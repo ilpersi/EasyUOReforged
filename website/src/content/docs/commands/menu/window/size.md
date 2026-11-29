@@ -10,7 +10,8 @@ source: wiki
 ---
 
 `menu Window Size` sets the size of the menu window's inside, in pixels: the area controls are placed in,
-without the title bar and borders.
+without the title bar and borders. Under the 1.6 logic, a window with a
+[status bar](/commands/menu/status/) (Reforged only) is taller by the bar, below that area.
 
 ## Example
 
