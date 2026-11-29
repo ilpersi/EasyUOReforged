@@ -45,6 +45,8 @@ type
     procedure TestRowsAreInAlphabeticalOrder;
     procedure TestGroupRows;
     procedure TestTabsAndPageRows;
+    procedure TestProgressRows;
+    procedure TestEveryColourRowHasItsColour;
   end;
 
 implementation
@@ -344,6 +346,64 @@ begin
   Picks:=Insp.ItemProps['Parent'].PickList;
   AssertTrue('a button onto a page', Picks.IndexOf('one')>=0);
   AssertTrue('not into a tab control', Picks.IndexOf('book')<0);
+end;
+
+// A progress bar: its range, position, colours and look; a range or position that cannot be is
+// refused and shown as it was.
+procedure TMenuDesignerInspectorTests.TestProgressRows;
+var
+  B : TMdComponent;
+begin
+  B:=Doc.Add(mdtProgress,Doc.Form0,10,10,'bar');
+  Current:=B;
+  Insp.ShowComponent(Doc,B);
+  Settle;
+  RowOf('Min');
+  RowOf('Max');
+  RowOf('Position');
+  RowOf('Bar colour');
+  RowOf('Smooth');
+  RowOf('Colour');
+  AssertTrue('no Text', Insp.Strings.IndexOfName('Text')<0);
+  AssertTrue('no Font', Insp.Strings.IndexOfName('Font')<0);
+  TypeInto(RowOf('Max'),'50');
+  PressEnter;
+  AssertEquals(50, B.BarMax);
+  TypeInto(RowOf('Min'),'60');
+  PressEnter;
+  AssertEquals('a min above max is refused', 0, B.BarMin);
+  AssertEquals(1, Problems.Count);
+  TypeInto(RowOf('Position'),'70');
+  PressEnter;
+  AssertEquals('a position past max is refused', 0, B.BarPos);
+  AssertEquals(2, Problems.Count);
+  TypeInto(RowOf('Position'),'40');
+  PressEnter;
+  AssertEquals(40, B.BarPos);
+  TypeInto(RowOf('Max'),'30');
+  PressEnter;
+  AssertEquals(30, B.BarMax);
+  AssertEquals('a shrinking range clamps the position', 30, B.BarPos);
+end;
+
+// Every colour row (the 1.6 properties and the drawing's line and fill) reaches its own colour,
+// which the '...' button's colour dialog changes. (Bar colour's button did nothing: the dialog
+// had its own list of colour rows, which missed it.)
+procedure TMenuDesignerInspectorTests.TestEveryColourRowHasItsColour;
+var
+  B   : TMdComponent;
+  Cnt : Integer;
+begin
+  B:=Doc.Add(mdtProgress,Doc.Form0,10,10,'bar');
+  for Cnt:=Low(MdProps) to High(MdProps) do
+    if MdProps[Cnt].Editor=edColor then
+      AssertTrue(MdProps[Cnt].Name+' has a colour', ColourField(B,MdProps[Cnt].Name)<>nil);
+  AssertTrue('bar colour', ColourField(B,'barcolor')=@B.BarColor);
+  AssertTrue('colour', ColourField(B,'color')=@B.Color);
+  AssertTrue('font colour', ColourField(B,'fontcolor')=@B.FontColor);
+  AssertTrue('line colour', ColourField(B,'linecolor')=@B.LineColor);
+  AssertTrue('fill colour', ColourField(B,'fillcolor')=@B.FillColor);
+  AssertTrue('the text is not a colour', ColourField(B,'text')=nil);
 end;
 
 initialization

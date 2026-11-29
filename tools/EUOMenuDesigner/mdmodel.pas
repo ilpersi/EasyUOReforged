@@ -81,6 +81,11 @@ type
     ActivePage   : Integer;        // tabs: the page the script shows first, 1-based
     TabPosition  : Integer;        // tabs: 0 top, 1 bottom, 2 left, 3 right, as setprop takes it
     ShownPage    : Integer;        // tabs: the page the canvas shows, 1-based (designer only)
+    BarMin       : Integer;        // progress bar: its range and position, as setprop takes them
+    BarMax       : Integer;
+    BarPos       : Integer;
+    BarColor     : Integer;        // progress bar: its filled part, a Delphi 7 number
+    Smooth       : Boolean;        // progress bar: one solid bar instead of blocks
     constructor Create(AType : TMdType);
     destructor  Destroy; override;
     function    Row : TMdTypeRow;
@@ -158,6 +163,8 @@ begin
   ScrollBars:=MdDefScrollBars;
   ActivePage:=1;
   ShownPage:=1;
+  BarMax:=MdDefBarMax;
+  BarColor:=MdDefBarColor;
 end;
 
 destructor TMdComponent.Destroy;
@@ -253,6 +260,11 @@ begin
   ActivePage:=Src.ActivePage;
   TabPosition:=Src.TabPosition;
   ShownPage:=Src.ShownPage;
+  BarMin:=Src.BarMin;
+  BarMax:=Src.BarMax;
+  BarPos:=Src.BarPos;
+  BarColor:=Src.BarColor;
+  Smooth:=Src.Smooth;
 end;
 
 // A tab control's page the canvas shows (ShownPage, kept in range); nil with no pages or for
@@ -617,6 +629,9 @@ begin
   if MdTypeHasProp(C.TypeId,'wordwrap') then Result:=Result+' wordwrap='+BoolStr(C.WordWrap);
   if MdTypeHasProp(C.TypeId,'page') then Result:=Result+' page='+IntToStr(C.ActivePage);
   if MdTypeHasProp(C.TypeId,'tabposition') then Result:=Result+' tabposition='+IntToStr(C.TabPosition);
+  if MdTypeHasProp(C.TypeId,'position') then
+    Result:=Result+Format(' bar=%d..%d at %d barcolor=%d smooth=%s',[C.BarMin,C.BarMax,C.BarPos,
+      C.BarColor,BoolStr(C.Smooth)]);
   if R.Items then
   begin
     Result:=Result+' items=';

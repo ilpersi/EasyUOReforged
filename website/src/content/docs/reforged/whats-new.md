@@ -127,6 +127,10 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
   [`menu Set`](/commands/menu/set/) on the tab control read and change the page shown, and its
   `tabposition` puts the tabs at the top, bottom, left or right. Like `menu Group`, they belong to the 1.6
   `menu` only.
+- **[`menu Progress`](/commands/menu/progress/)**: a progress bar for menu windows, from 0 to 100 unless
+  `min` and `max` say otherwise. [`menu Set`](/commands/menu/set/) / [`menu Get`](/commands/menu/get/)
+  change and read how far it is filled (kept inside its range), `color` and `barcolor` colour it, and
+  `smooth` draws one solid bar instead of blocks. It belongs to the 1.6 `menu` only.
 - **[`#ReforgedVer`](/variables/reforgedver/)**: the build version of EasyUO Reforged.
   [`#EUOVer`](/variables/euover/) still returns `1_50_00`, so existing version checks keep working.
 

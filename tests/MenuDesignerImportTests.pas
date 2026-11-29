@@ -44,6 +44,7 @@ type
     procedure TestRadioGroups;
     procedure TestGroupBox;
     procedure TestTabsAndPages;
+    procedure TestProgressBar;
     procedure TestComboAndList;
     procedure TestSetChangesState;
     procedure TestShapeSqueezed;
@@ -335,6 +336,26 @@ begin
   AssertEquals('two', C('fast').Parent.Name);
   AssertEquals('form0', C('d').Parent.Name);
   AssertEquals('a page has no position', 0, C('two').Left);
+end;
+
+procedure TMenuDesignerImportTests.TestProgressBar;
+begin
+  Load(['menu progress bar 10 20 150 18', 'menu setprop bar min 10', 'menu setprop bar max 50',
+    'menu setprop bar position 99', 'menu setprop bar barcolor 255', 'menu setprop bar smooth #true',
+    'menu setprop bar color 65535', 'menu set bar 30', 'menu progress plain 10 50 150 18']);
+  AssertEquals('nothing reported', '', Kinds);
+  AssertTrue('a progress bar', C('bar').TypeId=mdtProgress);
+  AssertEquals(10, C('bar').BarMin);
+  AssertEquals(50, C('bar').BarMax);
+  AssertEquals('menu set wins, after the clamp to 50', 30, C('bar').BarPos);
+  AssertEquals(255, C('bar').BarColor);
+  AssertTrue(C('bar').Smooth);
+  AssertEquals(65535, C('bar').Color);
+  AssertEquals(150, C('bar').Width);
+  AssertEquals(18, C('bar').Height);
+  AssertEquals('as created', 100, C('plain').BarMax);
+  AssertEquals(MdDefBarColor, C('plain').BarColor);
+  AssertFalse(C('plain').Smooth);
 end;
 
 procedure TMenuDesignerImportTests.TestComboAndList;

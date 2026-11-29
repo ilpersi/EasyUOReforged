@@ -34,6 +34,7 @@ type
     procedure TestGroupIsAContainer;
     procedure TestTabsHoldOnlyPages;
     procedure TestStartPageFollowsItsPage;
+    procedure TestProgressBar;
     procedure TestCloneIsDeepAndEqual;
     procedure TestPropertiesFromEuoMenu16;
     procedure TestEveryKindHasARow;
@@ -295,6 +296,37 @@ begin
   AssertTrue(U.Shown=P2);
 end;
 
+// A progress bar: 0 to 100 at 0, the system's bar colour, blocks; its values cloned (undo).
+procedure TMenuDesignerModelTests.TestProgressBar;
+var
+  B : TMdComponent;
+  D : TMdDocument;
+begin
+  B:=Doc.Add(mdtProgress,Doc.Form0,10,10,'');
+  AssertEquals('progress1', B.Name);
+  AssertEquals(0, B.BarMin);
+  AssertEquals(100, B.BarMax);
+  AssertEquals(0, B.BarPos);
+  AssertEquals(MdDefBarColor, B.BarColor);
+  AssertFalse(B.Smooth);
+  AssertFalse('not a container', B.IsContainer);
+  AssertTrue(MdTypeHasProp(mdtProgress,'position'));
+  AssertTrue(MdTypeHasProp(mdtProgress,'color'));
+  AssertFalse('no text', MdTypeHasProp(mdtProgress,'text'));
+  AssertFalse('no font', MdTypeHasProp(mdtProgress,'fontname'));
+  B.BarMin:=10;
+  B.BarMax:=50;
+  B.BarPos:=20;
+  B.BarColor:=255;
+  B.Smooth:=True;
+  D:=Doc.Clone;
+  try
+    AssertEquals('cloned', DumpComponent(B), DumpComponent(D.FindName('progress1')));
+  finally
+    D.Free;
+  end;
+end;
+
 procedure TMenuDesignerModelTests.TestCloneIsDeepAndEqual;
 var
   Dup  : TMdDocument;
@@ -371,7 +403,7 @@ begin
   for T:=Low(TMdType) to High(TMdType) do
     Kinds:=Kinds or MdTypeRows[T].Kind;
   AssertEquals('every control kind', MT_FORM or MT_PANEL or MT_TEXT or MT_BUTTON or MT_EDIT or
-    MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE, Kinds);
+    MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS, Kinds);
 end;
 
 procedure TMenuDesignerModelTests.TestTypeByName;

@@ -1,0 +1,117 @@
+; menu-progress-hand-test.euo -- hand test of MENU PROGRESS, the progress bar (EasyUO Reforged, 1.6
+; logic). No client needed. Run it in the editor (Play) and follow the lines in the Output panel:
+; each step says what to look at, then waits up to three minutes for Yes or No in the menu window.
+; Every check logs PASS or FAIL; the last line gives the totals.
+;
+; The window shows three bars: one as created (blocks, the system's colours), one smooth and
+; green on light yellow, and one that fills up when the script says so.
+
+menu reforge mode 1.6
+
+set %pass 0
+set %fail 0
+
+menu Clear
+menu Window Title menu progress hand test
+menu Window Size 320 200
+
+menu Text t1 10 10 As created, at 60:
+menu Progress plain 10 30 300 22
+menu Set plain 60
+menu Text t2 10 62 Smooth, green on light yellow, at 40:
+menu Progress colour 10 82 300 22
+menu SetProp colour smooth #true
+menu SetProp colour barcolor 32768       ; $008000: green
+menu SetProp colour color 12648447       ; $C0FFFF: light yellow
+menu Set colour 40
+menu Text t3 10 114 Fills up when the script says so:
+menu Progress fill 10 134 300 22
+menu SetProp fill smooth #true
+
+menu Button yes 70 165 80 25 Yes
+menu Button no 170 165 80 25 No
+menu Show
+
+; what the script reads back, before anyone clicks
+menu Get plain
+gosub check get_reads_the_position #MenuRes 60
+menu GetProp fill max
+gosub check max_as_created #MenuRes 100
+menu GetProp fill min
+gosub check min_as_created #MenuRes 0
+menu GetProp colour barcolor
+gosub check bar_colour_read_back #MenuRes 32768
+menu GetProp colour smooth
+gosub check smooth_read_back #MenuRes -1
+menu SetProp fill min 150
+menu GetProp fill min
+gosub check a_min_above_max_is_ignored #MenuRes 0
+
+log STEP 1 - Look at the window. The first bar is filled to 60 percent with blocks in the system's colour.
+log The second bar is one solid green bar on light yellow - filled to 40 percent.
+log The third bar is empty. Click Yes if all that is so - No if not.
+gosub ask the_bars_look_right
+
+log STEP 2 - Watch the third bar: it fills from empty to full in about five seconds.
+for %i 0 100
+{
+  menu Set fill %i
+  wait 1
+}
+menu Get fill
+gosub check filled_up #MenuRes 100
+log Did it fill smoothly from left to right? Click Yes if so - No if not.
+gosub ask the_bar_fills
+
+menu Set plain 150
+menu Get plain
+gosub check a_value_above_max_is_clamped #MenuRes 100
+log STEP 3 - The first bar is now full (150 was asked for: it stops at 100). Click Yes if so - No if not.
+gosub ask clamped_to_full
+
+menu SetProp plain max 200
+menu GetProp plain max
+gosub check max_raised #MenuRes 200
+log STEP 4 - The first bar's range is now 0 to 200 at 100: it is half full. Click Yes if so - No if not.
+gosub ask a_wider_range
+
+menu SetProp colour smooth #false
+log STEP 5 - The second bar now shows blocks - still green on light yellow. Click Yes if so - No if not.
+gosub ask blocks_keep_the_colour
+
+menu SetProp colour smooth #true
+log STEP 6 - The second bar is one solid green bar again. Click Yes if so - No if not.
+gosub ask smooth_again
+
+menu Hide
+log menu progress hand test: %pass passed and %fail failed
+halt
+
+sub check
+  if %2 = %3
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 expected %3 got %2
+  }
+return
+
+; Waits for Yes or No in the menu window; anything else counts as No.
+sub ask
+  set #MenuButton N/A
+  waitfor #MenuButton <> N/A 180s
+  if #MenuButton = yes
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 answer #MenuButton
+  }
+return

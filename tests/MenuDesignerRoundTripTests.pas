@@ -274,6 +274,16 @@ begin
   Doc.Add(mdtRadio,Doc.FindName('more'),5,25,'slow2');
   C:=Doc.Add(mdtPage,P,0,0,'secret');
   C.Visible:=False;
+  // a progress bar (Reforged addition) with a range, a colour and the smooth look
+  C:=Doc.Add(mdtProgress,F,5,260,'loading');
+  C.Width:=200;
+  C.BarMin:=-50;
+  C.BarMax:=250;
+  C.BarPos:=75;
+  C.BarColor:=255;
+  C.Color:=65535;
+  C.Smooth:=True;
+  C.Tooltip:='How far';
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -321,6 +331,11 @@ begin
   else if Prop='wordwrap' then V:=B(C.WordWrap)
   else if Prop='page' then V:=IntToStr(C.ActivePage)
   else if Prop='tabposition' then V:=IntToStr(C.TabPosition)
+  else if Prop='min' then V:=IntToStr(C.BarMin)
+  else if Prop='max' then V:=IntToStr(C.BarMax)
+  else if Prop='position' then V:=IntToStr(C.BarPos)
+  else if Prop='barcolor' then V:=IntToStr(C.BarColor)
+  else if Prop='smooth' then V:=B(C.Smooth)
   else raise Exception.Create('no expectation for '+Prop);
 end;
 

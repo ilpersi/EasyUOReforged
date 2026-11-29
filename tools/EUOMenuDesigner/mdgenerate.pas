@@ -415,6 +415,25 @@ begin
     Emit('menu setprop '+C.Name+' wordwrap #true');
   if MdTypeHasProp(C.TypeId,'tabposition') and (C.TabPosition<>0) then
     Emit('menu setprop '+C.Name+' tabposition '+IntToStr(C.TabPosition));
+  if MdTypeHasProp(C.TypeId,'position') then
+  begin
+    // 1.6's rule: a min above the max, or a max below the min, is ignored; so the range is written
+    // in the order that is never refused from 0..100
+    if C.BarMin<=MdDefBarMax then
+    begin
+      if C.BarMin<>0 then Emit('menu setprop '+C.Name+' min '+IntToStr(C.BarMin));
+      if C.BarMax<>MdDefBarMax then Emit('menu setprop '+C.Name+' max '+IntToStr(C.BarMax));
+    end
+    else
+    begin
+      Emit('menu setprop '+C.Name+' max '+IntToStr(C.BarMax));
+      Emit('menu setprop '+C.Name+' min '+IntToStr(C.BarMin));
+    end;
+    if C.BarPos<>C.BarMin then Emit('menu setprop '+C.Name+' position '+IntToStr(C.BarPos));
+    if C.BarColor<>MdDefBarColor then
+      Emit('menu setprop '+C.Name+' barcolor '+IntToStr(C.BarColor));
+    if C.Smooth then Emit('menu setprop '+C.Name+' smooth #true');
+  end;
 
   if C.Tooltip<>'' then
     Emit('menu setprop '+C.Name+' tooltip '+Written(C,'tooltip',C.Tooltip,False));

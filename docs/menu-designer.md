@@ -164,6 +164,7 @@ is mostly a new row plus its tests.
 | shape | `MT_IMAGE` | `menu shape n x y w h st lt lw lc ft fc` | w h | An image at runtime; types 1, 5, 6 are kept square |
 | group | `MT_GROUP` | `menu group n x y w h text` | w h | Reforged only (added 2026-11-28, `docs/menu-controls-prompt.md`); a container whose children are placed from inside its frame, below its caption (the canvas's `ClientShift`) |
 | tabs | `MT_TABS` | `menu tabs n x y w h` | w h | Reforged only; holds only pages (`PagesOnly`) and is never the default parent; `page`/`tabposition` written after it; the canvas shows `ShownPage`, never saved |
+| progress | `MT_PROGRESS` | `menu progress n x y w h` | w h | Reforged only; min/max written in an order 1.6's "a bad range is ignored" never refuses, then position, barcolor, smooth |
 | page | `MT_PAGE` | `menu page n tabs text` | none: it fills its tab control | Reforged only (`OnTabs`): no position, never dragged; the default parent becomes it; tab order = order in the tree |
 
 ## 4. The saved file
@@ -455,8 +456,10 @@ The docs page says so (§11), with a whole example that ends with `halt`.
     general_purpose outline set, the designer's z-order icons, and drawn in that set's style where it has
     none (Select all, the Arrange commands). `make_icons.py` writes them into `mdicons.pas`; the View
     toggles have none, so their check shows.
-- **Left:** the palette (one button per type row, table-driven, in alphabetical order, each with the
-  Lazarus component icon of its control) above the structure tree.
+- **Left:** the palette (one button per type row, table-driven, each with the Lazarus component icon of
+  its control, in two columns: the 1.6 types, then the `Reforged` ones under their own heading, each part
+  in alphabetical order) above the structure tree. The palette is a scroll box that `FitPalette` makes
+  shorter rather than leave the tree less than `MdTreeMin` (in one column, 15 types filled the side).
   - The tree shows forms → panels → controls, with name and type; hidden ones are dimmed.
   - Dragging in the tree reparents or reorders.
 - **Centre:** one tab per form, form0 first, with a `+` tab for a new form. Each tab is a scrollable,

@@ -23,8 +23,9 @@ no game client.
 
 ## The window
 
-- **Palette** (top left): one button per kind of control, in alphabetical order. Click one, then click the
-  form where it goes.
+- **Palette** (top left): one button per kind of control, in two columns: those of EasyUO 1.6, then
+  those Reforged adds under *Reforged only*, each part in alphabetical order. Click one, then click the
+  form where it goes. In a short window the palette scrolls, so the structure below keeps its room.
 - **Structure** (left): every form, panel and control as a tree. Click one to select it; drag one onto a
   form, a panel or a group box to move it there.
 - **Canvas** (centre): one tab per form. The form is built by the same MENU code that runs your scripts,

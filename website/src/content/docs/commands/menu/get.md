@@ -23,6 +23,7 @@ source: wiki
 | [Group](/commands/menu/group/) (1.6 only, Reforged) | Its caption. |
 | [Tabs](/commands/menu/tabs/) (1.6 only, Reforged) | The number of the page shown, counting from 1; `0` when it has no page. |
 | [Page](/commands/menu/page/) (1.6 only, Reforged) | The caption on its tab. |
+| [Progress](/commands/menu/progress/) (1.6 only, Reforged) | Its position. |
 | [Text](/commands/menu/text/), [Button](/commands/menu/button/), anything else | `N/A`. |
 
 A name that does not exist also gives `N/A`. If several controls share a name, the first one is read.

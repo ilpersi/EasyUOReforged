@@ -79,6 +79,7 @@ type
 function ColorText(C : Integer) : String;
 function ReadColor(const S : String; out C : Integer) : Boolean;
 function StyleText(S : Integer) : String;
+function ColourField(C : TMdComponent; const Key : String) : PInteger;
 
 implementation
 
@@ -129,6 +130,18 @@ begin
   if S and 8<>0 then Result:=Result+'strikeout ';
   Result:=Trim(Result);
   if Result='' then Result:='plain';
+end;
+
+// The colour a colour row stands for (its key), or nil: typing a value and the '...' button's
+// colour dialog both go through it, so a new colour row works in both.
+function ColourField(C : TMdComponent; const Key : String) : PInteger;
+begin
+  if Key='color' then Result:=@C.Color
+  else if Key='fontcolor' then Result:=@C.FontColor
+  else if Key='barcolor' then Result:=@C.BarColor
+  else if Key='linecolor' then Result:=@C.LineColor
+  else if Key='fillcolor' then Result:=@C.FillColor
+  else Result:=nil;
 end;
 
 function ReadStyle(const S : String) : Integer;
@@ -349,6 +362,15 @@ begin
     if Has('tabposition') then
       AddRow('tabposition','Tab position',TabSideNames[Max(0,Min(3,C.TabPosition))],esPickList,
         TabSideNames);
+    // a progress bar: its range, its position and its filled part
+    if Has('position') then
+    begin
+      AddRow('min','Min',IntToStr(C.BarMin),esSimple,[]);
+      AddRow('max','Max',IntToStr(C.BarMax),esSimple,[]);
+      AddRow('position','Position',IntToStr(C.BarPos),esSimple,[]);
+      AddRow('barcolor','Bar colour',ColorText(C.BarColor),esEllipsis,[]);
+      AddRow('smooth','Smooth',YN(C.Smooth),esPickList,YesNo);
+    end;
     if Has('scrollbars') then
       AddRow('scrollbars','Scroll bars',ScrollNames[Max(0,Min(3,C.ScrollBars))],esPickList,
         ScrollNames);
@@ -605,17 +627,29 @@ begin
     else C.Text:=V;
   end
   else if Key='tooltip' then C.Tooltip:=V
-  else if (Key='color') or (Key='fontcolor') or (Key='linecolor') or (Key='fillcolor') then
+  else if (Key='min') or (Key='max') or (Key='position') then
+  begin
+    if not Int(I) then Exit;
+    if (Key='min') and (I>C.BarMax) then Problem:='Min is at most Max ('+IntToStr(C.BarMax)+').'
+    else if (Key='max') and (I<C.BarMin) then Problem:='Max is at least Min ('+IntToStr(C.BarMin)+').'
+    else if (Key='position') and ((I<C.BarMin) or (I>C.BarMax)) then
+      Problem:='Position is from Min to Max ('+IntToStr(C.BarMin)+' to '+IntToStr(C.BarMax)+').';
+    if Problem<>'' then Exit;
+    if Key='min' then C.BarMin:=I
+    else if Key='max' then C.BarMax:=I
+    else C.BarPos:=I;
+    if C.BarPos<C.BarMin then C.BarPos:=C.BarMin;   // as 1.6 clamps it when the range shrinks
+    if C.BarPos>C.BarMax then C.BarPos:=C.BarMax;
+  end
+  else if Key='smooth' then C.Smooth:=Yes
+  else if ColourField(C,Key)<>nil then
   begin
     if not ReadColor(V,Col) then
     begin
       Problem:='"'+V+'" is not a colour: a number, or a name such as red or BtnFace.';
       Exit;
     end;
-    if Key='color' then C.Color:=Col
-    else if Key='fontcolor' then C.FontColor:=Col
-    else if Key='linecolor' then C.LineColor:=Col
-    else C.FillColor:=Col;
+    ColourField(C,Key)^:=Col;
   end
   else if Key='fontname' then
   begin
@@ -740,28 +774,19 @@ var
   Op    : TMdDrawOp;
   Known : Boolean;
   Bad   : String;
-  Col   : Integer;
   Ops   : array of TMdDrawOp;
 begin
   Key:=KeyOfRow(ARow);
   C:=FComp;
   if C=nil then Exit;
-  if (Key='color') or (Key='fontcolor') or (Key='linecolor') or (Key='fillcolor') then
+  if ColourField(C,Key)<>nil then
   begin
     CD:=TColorDialog.Create(nil);
     try
-      if Key='color' then Col:=C.Color
-      else if Key='fontcolor' then Col:=C.FontColor
-      else if Key='linecolor' then Col:=C.LineColor
-      else Col:=C.FillColor;
-      CD.Color:=ColorToRGB(ColorFromVcl(Col));
+      CD.Color:=ColorToRGB(ColorFromVcl(ColourField(C,Key)^));
       if not CD.Execute then Exit;
       if Assigned(OnBeforeChange) then OnBeforeChange(Self);
-      Col:=ColorToRGB(CD.Color);
-      if Key='color' then C.Color:=Col
-      else if Key='fontcolor' then C.FontColor:=Col
-      else if Key='linecolor' then C.LineColor:=Col
-      else C.FillColor:=Col;
+      ColourField(C,Key)^:=ColorToRGB(CD.Color);
       ChangedLater(C,False);
     finally
       CD.Free;

@@ -54,6 +54,16 @@ the palette and click a tab control; the page goes at the end and is shown.
 - Radio buttons on different pages belong to different groups. Selecting a control on a page, on the
   canvas or in the tree, shows its page.
 
+## Progress
+
+A progress bar: [`menu Progress`](/commands/menu/progress/), Reforged only (the palette marks it so). It
+is placed and sized like a button.
+- **Min** and **Max** are the ends of its range, 0 and 100 as created. The inspector refuses a Min above
+  Max, or a Max below Min.
+- **Position** is how far it is filled, between Min and Max. A range that shrinks past it moves it along.
+- **Colour** is its background, and **Bar colour** its filled part.
+- **Smooth** fills it as one solid bar instead of blocks.
+
 ## Text
 
 A label: [`menu Text`](/commands/menu/text/). It fits itself to its words, and `$` in its text is a line

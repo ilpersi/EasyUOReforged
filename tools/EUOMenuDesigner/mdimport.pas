@@ -458,7 +458,7 @@ begin
   // Creating lines.
   if (Sub='FORM') or (Sub='PANEL') or (Sub='TEXT') or (Sub='BUTTON') or (Sub='EDIT') or
      (Sub='MEMO') or (Sub='CHECK') or (Sub='RADIO') or (Sub='SHAPE') or (Sub='GROUP') or
-     (Sub='TABS') or (Sub='PAGE') then
+     (Sub='TABS') or (Sub='PAGE') or (Sub='PROGRESS') then
   begin
     ReadCreate(R,R.Word(2));
     Exit;
@@ -626,6 +626,14 @@ begin
     Result.ShownPage:=Result.ActivePage;
   end;
   if MdTypeHasProp(Ty,'tabposition') then Result.TabPosition:=Prop('tabposition',0);
+  if MdTypeHasProp(Ty,'position') then
+  begin
+    Result.BarMin:=Prop('min',0);
+    Result.BarMax:=Prop('max',MdDefBarMax);
+    Result.BarPos:=Prop('position',0);
+    Result.BarColor:=Prop('barcolor',MdDefBarColor);
+    Result.Smooth:=Prop('smooth',0)<>0;
+  end;
   if MdTypeHasProp(Ty,'scrollbars') then Result.ScrollBars:=Prop('scrollbars',MdDefScrollBars);
   if MdTypeHasProp(Ty,'wordwrap') then Result.WordWrap:=Prop('wordwrap',0)<>0;
   case MdTypeRows[Ty].Align of

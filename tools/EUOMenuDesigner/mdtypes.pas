@@ -20,7 +20,7 @@ uses
 
 type
   TMdType = (mdtForm, mdtPanel, mdtText, mdtButton, mdtEdit, mdtMemo, mdtCheck, mdtRadio,
-             mdtCombo, mdtList, mdtImage, mdtShape, mdtGroup, mdtTabs, mdtPage);
+             mdtCombo, mdtList, mdtImage, mdtShape, mdtGroup, mdtTabs, mdtPage, mdtProgress);
 
   // How one of a type's sizes reaches the script.
   TMdSize = (szLine,    // on the creating line
@@ -101,7 +101,10 @@ const
      DollarBreak:False; HasText:False; Align:maNone; Reforged:True; PagesOnly:True; OnTabs:False),
     (Name:'page';   Kind:MT_PAGE;   Create:'menu page {name} {tabs} {text}';
      W:szFit; H:szFit; DefW:192; DefH:92; Container:True; Items:False; Drawing:False;
-     DollarBreak:False; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:True));
+     DollarBreak:False; HasText:True; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:True),
+    (Name:'progress'; Kind:MT_PROGRESS; Create:'menu progress {name} {x} {y} {w} {h}';
+     W:szLine; H:szLine; DefW:150; DefH:20; Container:False; Items:False; Drawing:False;
+     DollarBreak:False; HasText:False; Align:maNone; Reforged:True; PagesOnly:False; OnTabs:False));
 
 type
   TMdEditor = (edText, edInt, edBool, edColor, edFontName, edFontStyle, edAlign, edParent,
@@ -115,9 +118,9 @@ type
 
 const
   // One row per property name in EuoMenu16's table; which types have it comes from that
-  // table's masks (Menu16PropRow). The last four are Reforged additions: the memo's own two, and
-  // the tab control's.
-  MdProps : array[0..19] of TMdPropRow = (
+  // table's masks (Menu16PropRow). The last nine are Reforged additions: the memo's own two, the
+  // tab control's two, and the progress bar's five.
+  MdProps : array[0..24] of TMdPropRow = (
     (Name:'alignment'; Caption:'Alignment';   Editor:edAlign),
     (Name:'checked';   Caption:'Checked';     Editor:edBool),
     (Name:'color';     Caption:'Colour';      Editor:edColor),
@@ -137,14 +140,19 @@ const
     (Name:'scrollbars'; Caption:'Scroll bars'; Editor:edScrollBars),
     (Name:'wordwrap';  Caption:'Word wrap';   Editor:edBool),
     (Name:'page';      Caption:'Page';        Editor:edPage),
-    (Name:'tabposition'; Caption:'Tab position'; Editor:edTabPosition));
+    (Name:'tabposition'; Caption:'Tab position'; Editor:edTabPosition),
+    (Name:'min';       Caption:'Min';         Editor:edInt),
+    (Name:'max';       Caption:'Max';         Editor:edInt),
+    (Name:'position';  Caption:'Position';    Editor:edInt),
+    (Name:'barcolor';  Caption:'Bar colour';  Editor:edColor),
+    (Name:'smooth';    Caption:'Smooth';      Editor:edBool));
 
   // Every sub-command TMenu16.Run dispatches is in one of these three lists.
   // Written by the generator (and read by the importer):
-  MdSubsWritten : array[0..20] of String = (
+  MdSubsWritten : array[0..21] of String = (
     'FORM', 'PANEL', 'TEXT', 'BUTTON', 'EDIT', 'MEMO', 'CHECK', 'RADIO', 'COMBO', 'LIST',
     'SHAPE', 'IMAGE', 'WINDOW', 'FONT', 'SETDEF', 'SETPROP', 'SHOW', 'DELETE', 'GROUP', 'TABS',
-    'PAGE');
+    'PAGE', 'PROGRESS');
   // Read by the importer, never written:
   MdSubsRead : array[0..4] of String = (
     'HIDE', 'CLEAR', 'PUSHDEF', 'POPDEF', 'SET');
@@ -168,6 +176,8 @@ const
   MdDefFontColor = 0;
   MdDefColor     = -16777201;   // clBtnFace as a Delphi 7 number
   MdDefScrollBars = 3;          // a memo as "menu memo" makes it: both bars
+  MdDefBarColor  = -16777203;   // a progress bar's filled part as created: clHighlight
+  MdDefBarMax    = 100;         // a progress bar's range as created: 0 to 100
   MdForm0Name    = 'form0';
   MdForm0Title   = 'EUO Menu';
 

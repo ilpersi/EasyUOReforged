@@ -35,7 +35,8 @@ When a stopped script starts, Reforged reads its text once:
      [`SetDef`](/commands/menu/setdef/), [`PushDef`](/commands/menu/pushdef/) and
      [`PopDef`](/commands/menu/popdef/);
    - the controls Reforged adds to the 1.6 logic only: [`Group`](/commands/menu/group/),
-     [`Tabs`](/commands/menu/tabs/) and [`Page`](/commands/menu/page/).
+     [`Tabs`](/commands/menu/tabs/), [`Page`](/commands/menu/page/) and
+     [`Progress`](/commands/menu/progress/).
 3. Otherwise, the 1.5 logic.
 
 ```euo
@@ -125,6 +126,7 @@ change logic, stop the script and start it again; the windows of the old logic a
 | [menu Page](/commands/menu/page/) (Reforged) | | ✓ | |
 | [menu Panel](/commands/menu/panel/) | | ✓ | |
 | [menu PopDef](/commands/menu/popdef/), [menu PushDef](/commands/menu/pushdef/) | | ✓ | |
+| [menu Progress](/commands/menu/progress/) (Reforged) | | ✓ | |
 | [menu Radio](/commands/menu/radio/) | | ✓ | |
 | [menu Reforge Mode](/commands/menu/reforge/mode/), [IncludeCall](/commands/menu/reforge/includecall/) (Reforged) | ✓ | ✓ | |
 | [menu Set](/commands/menu/set/) | ✓ | ✓ | [Differs](/commands/menu/set/#15-and-16) |
@@ -226,7 +228,7 @@ background, in the colour set by [`menu Font BgColor`](/commands/menu/font/bgcol
 
 The 1.6-only sub-commands do nothing in 1.5, and neither do the controls Reforged adds to 1.6 only
 ([`menu Group`](/commands/menu/group/), [`menu Tabs`](/commands/menu/tabs/),
-[`menu Page`](/commands/menu/page/)). Build a single window with
+[`menu Page`](/commands/menu/page/), [`menu Progress`](/commands/menu/progress/)). Build a single window with
 [`menu Window`](/commands/menu/window/size/) and [`menu Show`](/commands/menu/show/) instead of forms, place
 controls directly instead of in panels, use check boxes instead of radio buttons, and read values with
 [`menu Get`](/commands/menu/get/) instead of `menu GetProp`.

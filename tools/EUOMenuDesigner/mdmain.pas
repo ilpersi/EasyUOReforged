@@ -4,7 +4,9 @@ unit mdmain;
   Port addition: the MENU Designer's main window (docs/menu-designer.md, section 9), built
   entirely in code like easyuo\main.pas -- there is no .lfm.
 
-  Left: the palette (one button per row of MdTypeRows) and the structure tree. Centre: one tab
+  Left: the palette (one button per row of MdTypeRows, in two columns, those Reforged adds under
+  their own heading) and the structure tree. The palette scrolls rather than leave the tree less
+  than MdTreeMin: in one column, 15 kinds of control filled the whole side. Centre: one tab
   per form, each a TMdFormView hosting the form as TMdEngine builds it. Right: the inspector.
   Bottom: the script (TSynEdit with the editor's own highlighter, TSynEUOSyn) and the
   messages. Every change to the model goes through BeforeChange (an undo snapshot) and
@@ -21,6 +23,11 @@ uses
   mainicons, mdicons, mdtypes, mdmodel, mdgenerate, mdimport, mdfile, mdengine, mdcanvas, mdgeometry,
   mdinspector;
 
+const
+  MdTreeMin  = 100;   // the structure tree's least height, when the palette has to scroll for it
+  MdPalCols  = 2;     // the palette's columns
+  MdPalRow   = 30;    // and the height of each of its rows
+
 type
   TMdMainForm = class(TForm)
   private
@@ -30,7 +37,9 @@ type
     ToolBar     : TToolBar;
     StatusBar   : TStatusBar;
     LeftPanel   : TPanel;
-    Palette     : TPanel;
+    Palette     : TScrollBox;
+    PaletteH    : Integer;       // the palette's full height
+    TreeLabel   : TLabel;
     Tree        : TTreeView;
     Pages       : TPageControl;
     Inspector   : TMdInspector;
@@ -68,6 +77,7 @@ type
     procedure   AddTool(ATag : Integer; const ACaption, AHint : String);
     procedure   BuildComponents;
     procedure   BuildPalette;
+    procedure   FitPalette(Sender : TObject);
     procedure   MenuHandlerProc(Sender : TObject);
     procedure   MenuQueued(Data : PtrInt);
     procedure   MenuHandler(Tag : Integer);
@@ -278,7 +288,6 @@ var
   Op       : TMdAlignOp;
   Split    : TSplitter;
   RightPan : TPanel;
-  L        : TLabel;
   Head     : TPanel;
   Apply    : TButton;
 begin
@@ -427,23 +436,26 @@ begin
   LeftPanel:=TPanel.Create(Self);
   LeftPanel.Parent:=Self;
   LeftPanel.Align:=alLeft;
-  LeftPanel.Width:=180;
+  LeftPanel.Width:=200;
   LeftPanel.BevelOuter:=bvNone;
   Split:=TSplitter.Create(Self);
   Split.Parent:=Self;
   Split.Align:=alLeft;
-  Palette:=TPanel.Create(Self);
+  Palette:=TScrollBox.Create(Self);
   Palette.Parent:=LeftPanel;
   Palette.Align:=alTop;
-  Palette.BevelOuter:=bvNone;
-  Palette.AutoSize:=True;
+  Palette.BorderStyle:=bsNone;
+  Palette.HorzScrollBar.Visible:=False;
+  Palette.VertScrollBar.Increment:=MdPalRow;
   BuildPalette;
-  L:=TLabel.Create(Self);
-  L.Parent:=LeftPanel;
-  L.Align:=alTop;
-  L.Top:=Palette.Height+1;
-  L.Caption:='Structure';
-  L.BorderSpacing.Around:=4;
+  Palette.Height:=PaletteH;
+  TreeLabel:=TLabel.Create(Self);
+  TreeLabel.Parent:=LeftPanel;
+  TreeLabel.Align:=alTop;
+  TreeLabel.Top:=Palette.Height+1;
+  TreeLabel.Caption:='Structure';
+  TreeLabel.BorderSpacing.Around:=4;
+  LeftPanel.OnResize:=FitPalette;
   Tree:=TTreeView.Create(Self);
   Tree.Parent:=LeftPanel;
   Tree.Align:=alClient;
@@ -483,60 +495,93 @@ begin
 end;
 
 // One button per control type the table has; a form is added from the Form menu.
-// One button per type, in alphabetical order, each with its Lazarus component icon.
+// One button per type, each with its Lazarus component icon, in two columns read across: those of
+// EasyUO 1.6, then those Reforged adds under a heading of their own, each part in alphabetical
+// order. The columns leave room for the scroll bar a short window gives the palette (FitPalette).
 procedure TMdMainForm.BuildPalette;
 var
-  T     : TMdType;
-  Types : TStringList;
-  B     : TSpeedButton;
-  G     : TBitmap;
-  Cnt   : Integer;
-  Y     : Integer;
-  L     : TLabel;
+  T       : TMdType;
+  Types   : TStringList;
+  B       : TSpeedButton;
+  G       : TBitmap;
+  Cnt     : Integer;
+  Y       : Integer;
+  L       : TLabel;
+  Added   : Boolean;
+  ColW    : Integer;
+  Img     : Integer;
 begin
+  ColW:=(LeftPanel.Width-GetSystemMetrics(SM_CXVSCROLL)-4) div MdPalCols;
   L:=TLabel.Create(Self);
   L.Parent:=Palette;
-  L.SetBounds(4,2,170,16);
+  L.SetBounds(4,2,ColW*MdPalCols-4,16);
   L.Caption:='Palette: click, then click the form';
   PaletteImgs:=TImageList.Create(Self);
   PaletteImgs.Width:=24;
   PaletteImgs.Height:=24;
+  Y:=20;
+  Img:=0;
   Types:=TStringList.Create;
   try
-    for T:=Low(TMdType) to High(TMdType) do
-      if T<>mdtForm then Types.AddObject(MdTypeRows[T].Name,TObject(PtrInt(Ord(T))));
-    Types.Sort;
-    Y:=20;
-    for Cnt:=0 to Types.Count-1 do
+    for Added:=False to True do
     begin
-      T:=TMdType(PtrInt(Types.Objects[Cnt]));
-      G:=PaletteGlyph(T);
-      try
-        PaletteImgs.Add(G,nil);
-      finally
-        G.Free;
+      Types.Clear;
+      for T:=Low(TMdType) to High(TMdType) do
+        if (T<>mdtForm) and (MdTypeRows[T].Reforged=Added) then
+          Types.AddObject(MdTypeRows[T].Name,TObject(PtrInt(Ord(T))));
+      Types.Sort;
+      if Added and (Types.Count>0) then
+      begin
+        L:=TLabel.Create(Self);
+        L.Parent:=Palette;
+        L.SetBounds(4,Y+4,ColW*MdPalCols-4,16);
+        L.Caption:='Reforged only';
+        Inc(Y,22);
       end;
-      B:=TSpeedButton.Create(Self);
-      B.Parent:=Palette;
-      B.SetBounds(4,Y,170,28);
-      B.Caption:=MdTypeRows[T].Name;
-      if MdTypeRows[T].Reforged then B.Caption:=B.Caption+' (Reforged only)';
-      B.Images:=PaletteImgs;
-      B.ImageIndex:=Cnt;
-      B.Layout:=blGlyphLeft;
-      B.Alignment:=taLeftJustify;
-      B.Margin:=4;
-      B.Spacing:=6;
-      B.GroupIndex:=1;
-      B.AllowAllUp:=True;
-      B.Tag:=Ord(T);
-      B.OnClick:=PaletteClick;
-      B.Flat:=True;
-      Inc(Y,30);
+      for Cnt:=0 to Types.Count-1 do
+      begin
+        T:=TMdType(PtrInt(Types.Objects[Cnt]));
+        G:=PaletteGlyph(T);
+        try
+          PaletteImgs.Add(G,nil);
+        finally
+          G.Free;
+        end;
+        B:=TSpeedButton.Create(Self);
+        B.Parent:=Palette;
+        B.SetBounds(2+(Cnt mod MdPalCols)*ColW,Y+(Cnt div MdPalCols)*MdPalRow,ColW-2,MdPalRow-2);
+        B.Caption:=MdTypeRows[T].Name;
+        B.Images:=PaletteImgs;
+        B.ImageIndex:=Img;
+        Inc(Img);
+        B.Layout:=blGlyphLeft;
+        B.Alignment:=taLeftJustify;
+        B.Margin:=4;
+        B.Spacing:=6;
+        B.GroupIndex:=1;
+        B.AllowAllUp:=True;
+        B.Tag:=Ord(T);
+        B.OnClick:=PaletteClick;
+        B.Flat:=True;
+      end;
+      Inc(Y,((Types.Count+MdPalCols-1) div MdPalCols)*MdPalRow);
     end;
   finally
     Types.Free;
   end;
+  PaletteH:=Y+2;
+end;
+
+// The palette at its full height, unless that leaves the structure tree less than MdTreeMin:
+// then it is shorter and scrolls.
+procedure TMdMainForm.FitPalette(Sender : TObject);
+var
+  H : Integer;
+begin
+  if (Palette=nil) or (TreeLabel=nil) then Exit;
+  H:=LeftPanel.ClientHeight-TreeLabel.Height-2*TreeLabel.BorderSpacing.Around-MdTreeMin;
+  H:=Max(2*MdPalRow,Min(PaletteH,H));
+  if Palette.Height<>H then Palette.Height:=H;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

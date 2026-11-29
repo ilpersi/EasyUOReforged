@@ -38,6 +38,8 @@ credits: ['scriptuo']
   properties are the caption's.
 - **A tab control** ([`menu Tabs`](/commands/menu/tabs/), Reforged only): `page` shows another page and
   `tabposition` moves the tabs. On **a page**, `visible` hides or shows its tab.
+- **A progress bar** ([`menu Progress`](/commands/menu/progress/), Reforged only): `position` (kept between
+  `min` and `max`), `min` and `max` (a range that cannot be is ignored), `barcolor` and `smooth`.
 
 ## Example
 

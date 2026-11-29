@@ -98,6 +98,16 @@ unit EuoMenu16;
   control's "color" shows (the tab row and frame) and a page's (its inside); the tab captions stay
   in the system's text colour, so a tab control has no "fontcolor".
 
+  Reforged addition: "menu progress {name} {x} {y} {w} {h}", a progress bar (LCL's TProgressBar,
+  MT_PROGRESS, created from 0 to 100 at 0), with the checks of "menu tabs". "position", and "menu set"
+  / "menu get", are its position, kept inside min..max (a number outside is clamped; "menu set" of
+  anything but a whole number changes nothing); a "min" above the current max, or a "max" below the
+  current min, changes nothing, and a range that shrinks clamps the position. With no themes
+  manifest, "color" (LCL) paints its background, and "barcolor" its filled part through Windows'
+  PBM_SETBARCOLOR (PBM_SETBKCOLOR does nothing there), which TMenu16Bar sends again whenever the
+  window is made again (as "smooth", one solid bar instead of blocks, does). A click on it writes
+  nothing to #MenuButton.
+
   Not done here: the repaint bursts TMenuObj holds while a script rebuilds a visible window.
 
   Read-only views for the MENU designer (tools/EUOMenuDesigner, docs/menu-designer.md), which
@@ -136,6 +146,7 @@ const
   MT_GROUP   = $1000;  // Reforged addition
   MT_TABS    = $2000;  // Reforged addition
   MT_PAGE    = $4000;  // Reforged addition
+  MT_PROGRESS = $8000; // Reforged addition
 
   PT_STR  = 1;   // the types 1.6's GetProp returns
   PT_INT  = 2;
@@ -210,6 +221,7 @@ type
     procedure   GroupCreate(const Name : String; X,Y,W,H : Integer; const Str : String);
     procedure   TabsCreate(const Name : String; X,Y,W,H : Integer);
     procedure   PageCreate(const Name, TabsName, Str : String);
+    procedure   ProgressCreate(const Name : String; X,Y,W,H : Integer);
     procedure   CheckCreate(const Name : String; X,Y,W,H : Integer; C : Boolean;
                   const Str : String; Radio : Boolean);
     procedure   ComboCreate(const Name : String; X,Y,W : Integer);
@@ -251,9 +263,23 @@ procedure Menu16PropRow(Index : Integer; out Name : String; out PType, Mask : In
 implementation
 
 uses
-  ComCtrls;   // TPageControl, TTabSheet: Reforged's tab control
+  ComCtrls;   // TPageControl, TTabSheet, TProgressBar: Reforged's tab control and progress bar
 
 type
+  // Reforged addition: a progress bar whose filled part keeps its colour (PBM_SETBARCOLOR) when
+  // LCL makes its window again (as Smooth does).
+  TMenu16Bar = class(TProgressBar)
+  private
+    FBarColor   : TColor;
+    procedure   SetBarColor(Value : TColor);
+    procedure   SendBarColor;
+  protected
+    procedure   CreateWnd; override;
+  public
+    constructor Create(AOwner : TComponent); override;
+    property    BarColor : TColor read FBarColor write SetBarColor;
+  end;
+
   TPropRow = record
     Name  : String;
     Id    : Integer;
@@ -268,39 +294,82 @@ const
   PI_VISIBLE = 16;  PI_CLIENTWIDTH = 17;  PI_WIDTH = 18;
   PI_SCROLLBARS = 19;  PI_WORDWRAP = 20;
   PI_PAGE = 21;  PI_TABVISIBLE = 22;  PI_TABPOSITION = 23;
+  PI_MIN = 24;  PI_MAX = 25;  PI_POSITION = 26;  PI_BARCOLOR = 27;  PI_SMOOTH = 28;
+
+  PBM_SETBARCOLOR_ = WM_USER+9;   // the filled part's colour (CommCtrl's PBM_SETBARCOLOR)
 
   // The table at $4cd9d0, plus MT_MEMO wherever edit has the property, plus the memo's own
   // rows (Reforged additions) at the end. MT_GROUP (a Reforged addition) has a panel's
   // properties, its caption ("text") and the caption's font. MT_TABS and MT_PAGE (Reforged
-  // additions) have the rows their bits are in, and their own rows at the end.
-  Props : array[0..23] of TPropRow = (
+  // additions) have the rows their bits are in, and their own rows at the end, and so does
+  // MT_PROGRESS (Reforged addition).
+  Props : array[0..28] of TPropRow = (
     (Name:'alignment'; Id:PI_ALIGNMENT;    PType:PT_INT;  Mask:$464),
     (Name:'checked';   Id:PI_CHECKED;      PType:PT_BOOL; Mask:$060),
-    (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE),
-    (Name:'enabled';   Id:PI_ENABLED;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE),
+    (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS),
+    (Name:'enabled';   Id:PI_ENABLED;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS),
     (Name:'fontcolor'; Id:PI_FONTCOLOR;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP),
     (Name:'fontname';  Id:PI_FONTNAME;     PType:PT_STR;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
     (Name:'fontsize';  Id:PI_FONTSIZE;     PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
     (Name:'fontstyle'; Id:PI_FONTSTYLE;    PType:PT_INT;  Mask:$5FC or MT_MEMO or MT_GROUP or MT_TABS),
     (Name:'height';    Id:PI_CLIENTHEIGHT; PType:PT_INT;  Mask:MT_FORM),
-    (Name:'height';    Id:PI_HEIGHT;       PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP or MT_TABS),
-    (Name:'left';      Id:PI_LEFT;         PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS),
-    (Name:'parent';    Id:PI_PARENT;       PType:PT_STR;  Mask:$7FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE),
+    (Name:'height';    Id:PI_HEIGHT;       PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
+    (Name:'left';      Id:PI_LEFT;         PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
+    (Name:'parent';    Id:PI_PARENT;       PType:PT_STR;  Mask:$7FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS),
     (Name:'text';      Id:PI_CAPTION;      PType:PT_STR;  Mask:$06D or MT_GROUP or MT_PAGE),
     (Name:'text';      Id:PI_TEXT;         PType:PT_STR;  Mask:MT_EDIT or MT_MEMO),
-    (Name:'tooltip';   Id:PI_TOOLTIP;      PType:PT_STR;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE),
-    (Name:'top';       Id:PI_TOP;          PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS),
-    (Name:'visible';   Id:PI_VISIBLE;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS),
+    (Name:'tooltip';   Id:PI_TOOLTIP;      PType:PT_STR;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS),
+    (Name:'top';       Id:PI_TOP;          PType:PT_INT;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
+    (Name:'visible';   Id:PI_VISIBLE;      PType:PT_BOOL; Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
     (Name:'width';     Id:PI_CLIENTWIDTH;  PType:PT_INT;  Mask:MT_FORM),
-    (Name:'width';     Id:PI_WIDTH;        PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP or MT_TABS),
+    (Name:'width';     Id:PI_WIDTH;        PType:PT_INT;  Mask:$3FE or MT_MEMO or MT_GROUP or MT_TABS or MT_PROGRESS),
     (Name:'scrollbars'; Id:PI_SCROLLBARS;  PType:PT_INT;  Mask:MT_MEMO),
     (Name:'wordwrap';  Id:PI_WORDWRAP;     PType:PT_BOOL; Mask:MT_MEMO),
     (Name:'page';      Id:PI_PAGE;         PType:PT_INT;  Mask:MT_TABS),
     (Name:'visible';   Id:PI_TABVISIBLE;   PType:PT_BOOL; Mask:MT_PAGE),
-    (Name:'tabposition'; Id:PI_TABPOSITION; PType:PT_INT; Mask:MT_TABS));
+    (Name:'tabposition'; Id:PI_TABPOSITION; PType:PT_INT; Mask:MT_TABS),
+    (Name:'min';       Id:PI_MIN;          PType:PT_INT;  Mask:MT_PROGRESS),
+    (Name:'max';       Id:PI_MAX;          PType:PT_INT;  Mask:MT_PROGRESS),
+    (Name:'position';  Id:PI_POSITION;     PType:PT_INT;  Mask:MT_PROGRESS),
+    (Name:'barcolor';  Id:PI_BARCOLOR;     PType:PT_INT;  Mask:MT_PROGRESS),
+    (Name:'smooth';    Id:PI_SMOOTH;       PType:PT_BOOL; Mask:MT_PROGRESS));
 
   // "scrollbars" 0..3 as set; 3 is what MemoCreate gives a memo.
   MemoBars : array[0..3] of TScrollStyle = (ssNone, ssAutoHorizontal, ssAutoVertical, ssAutoBoth);
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: a progress bar's position, kept inside its range.
+procedure SetBarPosition(B : TProgressBar; V : Integer);
+begin
+  if V<B.Min then V:=B.Min;
+  if V>B.Max then V:=B.Max;
+  B.Position:=V;
+end;
+
+constructor TMenu16Bar.Create(AOwner : TComponent);
+begin
+  inherited Create(AOwner);
+  FBarColor:=clHighlight;   // the classic bar's own colour
+end;
+
+procedure TMenu16Bar.SendBarColor;
+begin
+  if HandleAllocated then
+    SendMessage(Handle,PBM_SETBARCOLOR_,0,LPARAM(ColorToRGB(FBarColor)));
+end;
+
+procedure TMenu16Bar.SetBarColor(Value : TColor);
+begin
+  FBarColor:=Value;
+  SendBarColor;
+  Invalidate;
+end;
+
+procedure TMenu16Bar.CreateWnd;
+begin
+  inherited CreateWnd;
+  SendBarColor;
+end;
 
 ////////////////////////////////////////////////////////////////////////////////
 function FindProp(const PName : String; Kind : Integer) : Integer;
@@ -833,6 +902,11 @@ begin
     PI_PAGE:         IVal:=TPageControl(C).ActivePageIndex+1;
     PI_TABVISIBLE:   BVal:=TTabSheet(C).TabVisible;
     PI_TABPOSITION:  IVal:=Ord(TPageControl(C).TabPosition);
+    PI_MIN:          IVal:=TProgressBar(C).Min;
+    PI_MAX:          IVal:=TProgressBar(C).Max;
+    PI_POSITION:     IVal:=TProgressBar(C).Position;
+    PI_BARCOLOR:     IVal:=ColorToVcl(TMenu16Bar(C).BarColor);
+    PI_SMOOTH:       BVal:=TProgressBar(C).Smooth;
   end;
 end;
 
@@ -895,6 +969,21 @@ begin
       if (V>=1) and (V<=TPageControl(C).PageCount) then TPageControl(C).ActivePageIndex:=V-1;
     PI_TABVISIBLE:   TTabSheet(C).TabVisible:=B;
     PI_TABPOSITION:  if (V>=0) and (V<=3) then TPageControl(C).TabPosition:=TTabPosition(V);
+    PI_MIN:
+      if V<=TProgressBar(C).Max then
+      begin
+        TProgressBar(C).Min:=V;
+        SetBarPosition(TProgressBar(C),TProgressBar(C).Position);
+      end;
+    PI_MAX:
+      if V>=TProgressBar(C).Min then
+      begin
+        TProgressBar(C).Max:=V;
+        SetBarPosition(TProgressBar(C),TProgressBar(C).Position);
+      end;
+    PI_POSITION:     SetBarPosition(TProgressBar(C),V);
+    PI_BARCOLOR:     TMenu16Bar(C).BarColor:=ColorFromVcl(V);
+    PI_SMOOTH:       TProgressBar(C).Smooth:=B;
   end;
 
   // VCL refits a label and an edit whenever their font changes
@@ -1005,6 +1094,9 @@ begin
   // Reforged addition: the page a tab control shows, 1-based (0: none); a page's caption.
   if C is TPageControl then MenuRes:=IntToStr(TPageControl(C).ActivePageIndex+1);
   if (C is TTabSheet) and Find(Name,Item) then MenuRes:=CaptionOf(Item,C);
+
+  // Reforged addition: a progress bar's position.
+  if C is TProgressBar then MenuRes:=IntToStr(TProgressBar(C).Position);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1014,6 +1106,7 @@ var
   C    : TControl;
   Item : TMenu16Item;
   Page : Integer;   // Reforged addition, for a tab control
+  Num  : Integer;   // Reforged addition, for a progress bar
 begin
   if not Find(Name,Item) then Exit;
   C:=Item.Ctrl;
@@ -1039,6 +1132,9 @@ begin
     if (Page>=1) and (Page<=TPageControl(C).PageCount) then TPageControl(C).ActivePageIndex:=Page-1;
   end;
   if C is TTabSheet then SetCaption(Item,C,Str);
+
+  // Reforged addition: a progress bar's position, from a whole number only, kept in its range.
+  if (C is TProgressBar) and TryStrToInt(Trim(Str),Num) then SetBarPosition(TProgressBar(C),Num);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1228,6 +1324,24 @@ begin
   Created.Add(NewPage);
   SetCaption(AddCtrl(NewPage,Name,MT_PAGE),NewPage,Str);
   SetDefParent(NewPage);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: a progress bar, from 0 to 100 at 0, in the default colour.
+procedure TMenu16.ProgressCreate(const Name : String; X,Y,W,H : Integer);
+var
+  NewBar : TMenu16Bar;
+begin
+  NewBar:=TMenu16Bar.Create(nil);
+  NewBar.Left:=X;
+  NewBar.Top:=Y;
+  NewBar.Width:=W;
+  NewBar.Height:=H;
+  NewBar.Color:=Def.Color;
+  NewBar.ShowHint:=True;
+  NewBar.Parent:=DefBox;
+  Created.Add(NewBar);
+  AddCtrl(NewBar,Name,MT_PROGRESS);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1880,6 +1994,14 @@ begin
   begin
     if P.Count<4 then Exit;
     PageCreate(P[2].Str,P[3].Str,Rest(4));
+  end
+
+  else if Sub='PROGRESS' then
+  begin
+    if P.Count<7 then Exit;
+    if not(P[3].IntValid and P[4].IntValid) then Exit;
+    if not(P[5].CardValid and P[6].CardValid) then Exit;
+    ProgressCreate(P[2].Str,P[3].Int,P[4].Int,P[5].Int,P[6].Int);
   end;
 end;
 

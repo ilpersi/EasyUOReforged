@@ -23,6 +23,7 @@ source: wiki
 | [Group](/commands/menu/group/) (1.6 only, Reforged) | Its caption; `$` stays a `$`. |
 | [Tabs](/commands/menu/tabs/) (1.6 only, Reforged) | The page shown: `2` shows the second page. A number that is not a page changes nothing. |
 | [Page](/commands/menu/page/) (1.6 only, Reforged) | The caption on its tab; `$` stays a `$`. |
+| [Progress](/commands/menu/progress/) (1.6 only, Reforged) | Its position, kept between its `min` and `max`. Anything but a whole number changes nothing. |
 
 Drop-down lists and list boxes are changed with [`menu Combo`](/commands/menu/combo/) and
 [`menu List`](/commands/menu/list/) instead. If several controls share the name, all of them change.

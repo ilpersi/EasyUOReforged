@@ -21,6 +21,11 @@ unit EuoMenuControlsTests;
   pages and their contents are freed with the tab control; "tabposition" puts the tabs on any side,
   and a page's inside starts beside them. The colour of the tab row and of a page show; the tab
   captions keep the system's colour (there is no "fontcolor").
+
+  "menu progress": a progress bar, 0 to 100 at 0. Its position (menu get / set, "position") stays in
+  min..max, a min above max or a max below min changes nothing, and a shrinking range clamps the
+  position. "color" shows behind it and "barcolor" in its filled part, kept when "smooth" makes its
+  window again.
 }
 
 {$mode delphi}{$H+}
@@ -84,6 +89,28 @@ type
     procedure TestDeletePages;
     procedure TestDeleteTabsClearAndStart;
     procedure TestChildOriginBesideTheTabs;
+    procedure TestColoursShow;
+  end;
+
+  TEuoMenuProgressTests = class(TTestCase)
+  private
+    M : TMenu16;
+    function  Res(const Line : String) : String;
+    procedure Run(const Line : String);
+    function  Ctrl(const Name : String) : TControl;
+    function  Has(const Name : String) : Boolean;
+    function  Bar(const Name : String) : TProgressBar;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestCreate;
+    procedure TestBadLinesCreateNothing;
+    procedure TestPositionIsClamped;
+    procedure TestRange;
+    procedure TestColourSmoothAndOthers;
+    procedure TestInContainers;
+    procedure TestFreed;
     procedure TestColoursShow;
   end;
 
@@ -955,7 +982,286 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// "menu progress": a progress bar (TProgressBar).
+
+procedure TEuoMenuProgressTests.SetUp;
+begin
+  Application.Initialize;
+  M:=TMenu16.Create;
+  M.ScriptStart;
+end;
+
+procedure TEuoMenuProgressTests.TearDown;
+begin
+  M.Free;
+end;
+
+function TEuoMenuProgressTests.Res(const Line : String) : String;
+begin
+  M.MenuRes:='<unchanged>';
+  RunMenuLine(M,Line);
+  Result:=M.MenuRes;
+end;
+
+procedure TEuoMenuProgressTests.Run(const Line : String);
+begin
+  RunMenuLine(M,Line);
+end;
+
+function TEuoMenuProgressTests.Ctrl(const Name : String) : TControl;
+var
+  Cnt : Integer;
+begin
+  Result:=nil;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(M.RegistryCtrl(Cnt));
+  Fail(Name+' is not registered');
+end;
+
+function TEuoMenuProgressTests.Has(const Name : String) : Boolean;
+var
+  Cnt : Integer;
+begin
+  Result:=False;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(True);
+end;
+
+function TEuoMenuProgressTests.Bar(const Name : String) : TProgressBar;
+begin
+  AssertTrue(Name+' is a progress bar', Ctrl(Name) is TProgressBar);
+  Result:=TProgressBar(Ctrl(Name));
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+procedure TEuoMenuProgressTests.TestCreate;
+var
+  Cnt : Integer;
+begin
+  Run('menu progress Load 10 20 150 18');
+  Bar('load');
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)='load' then AssertEquals('its kind', MT_PROGRESS, M.RegistryKind(Cnt));
+  AssertEquals('10', Res('menu getprop load left'));
+  AssertEquals('20', Res('menu getprop load top'));
+  AssertEquals('150', Res('menu getprop load width'));
+  AssertEquals('18', Res('menu getprop load height'));
+  AssertEquals('in form0', 'form0', Res('menu getprop load parent'));
+  AssertEquals('min as created', '0', Res('menu getprop load min'));
+  AssertEquals('max as created', '100', Res('menu getprop load max'));
+  AssertEquals('position as created', '0', Res('menu getprop load position'));
+  AssertEquals('menu get', '0', Res('menu get load'));
+  AssertEquals('blocks as created', '0', Res('menu getprop load smooth'));
+  AssertEquals('the system''s bar colour (clHighlight)', '-16777203', Res('menu getprop load barcolor'));
+  AssertEquals('the default colour', '-16777201', Res('menu getprop load color'));
+  AssertEquals('not a default parent', 'form0', Res('menu getdef parent'));
+end;
+
+procedure TEuoMenuProgressTests.TestBadLinesCreateNothing;
+begin
+  Run('menu progress a 10 20 150');
+  Run('menu progress b x 20 150 18');
+  Run('menu progress c 10 20 -5 18');
+  Run('menu progress d 10 20 150 h');
+  AssertFalse('too few words', Has('a'));
+  AssertFalse('x not a number', Has('b'));
+  AssertFalse('negative width', Has('c'));
+  AssertFalse('height not a number', Has('d'));
+  AssertEquals('only form0', 1, M.RegistryCount);
+end;
+
+procedure TEuoMenuProgressTests.TestPositionIsClamped;
+begin
+  Run('menu progress bar 10 10 150 18');
+  Run('menu set bar 40');
+  AssertEquals('menu set', '40', Res('menu get bar'));
+  AssertEquals('getprop reads it', '40', Res('menu getprop bar position'));
+  AssertEquals('on the bar', 40, Bar('bar').Position);
+  Run('menu set bar 150');
+  AssertEquals('above max: max', '100', Res('menu get bar'));
+  Run('menu set bar -5');
+  AssertEquals('below min: min', '0', Res('menu get bar'));
+  Run('menu set bar 30');
+  Run('menu set bar half');
+  AssertEquals('not a number changes nothing', '30', Res('menu get bar'));
+  Run('menu setprop bar position 75');
+  AssertEquals('setprop position', '75', Res('menu get bar'));
+  Run('menu setprop bar position 500');
+  AssertEquals('setprop clamps too', '100', Res('menu getprop bar position'));
+  AssertEquals('getnum reads it', '100', Res('menu getnum bar 7'));
+end;
+
+procedure TEuoMenuProgressTests.TestRange;
+begin
+  Run('menu progress bar 10 10 150 18');
+  Run('menu set bar 80');
+  Run('menu setprop bar max 50');
+  AssertEquals('50', Res('menu getprop bar max'));
+  AssertEquals('a shrinking range clamps the position', '50', Res('menu get bar'));
+  Run('menu setprop bar min 60');
+  AssertEquals('a min above max is ignored', '0', Res('menu getprop bar min'));
+  Run('menu setprop bar min 20');
+  AssertEquals('20', Res('menu getprop bar min'));
+  Run('menu set bar 0');
+  AssertEquals('below the new min: min', '20', Res('menu get bar'));
+  Run('menu setprop bar max 10');
+  AssertEquals('a max below min is ignored', '50', Res('menu getprop bar max'));
+  Run('menu setprop bar min 50');
+  AssertEquals('min equal to max', '50', Res('menu getprop bar min'));
+  AssertEquals('so the position is it', '50', Res('menu get bar'));
+  Run('menu setprop bar max 300');
+  Run('menu setprop bar min -100');
+  AssertEquals('-100', Res('menu getprop bar min'));
+  AssertEquals('300', Res('menu getprop bar max'));
+  Run('menu set bar -40');
+  AssertEquals('-40', Res('menu get bar'));
+end;
+
+procedure TEuoMenuProgressTests.TestColourSmoothAndOthers;
+const
+  PBS_SMOOTH_ = $01;
+var
+  B : TProgressBar;
+begin
+  Run('menu progress bar 10 10 150 18');
+  B:=Bar('bar');
+  B.HandleNeeded;
+  Run('menu setprop bar barcolor 255');
+  AssertEquals('255', Res('menu getprop bar barcolor'));
+  Run('menu setprop bar color 65535');
+  AssertEquals('65535', Res('menu getprop bar color'));
+  Run('menu setprop bar smooth #true');
+  AssertEquals('-1', Res('menu getprop bar smooth'));
+  AssertTrue('PBS_SMOOTH', (GetWindowLong(B.Handle,GWL_STYLE) and PBS_SMOOTH_)<>0);
+  AssertEquals('the bar colour survives the new window', '255', Res('menu getprop bar barcolor'));
+  Run('menu setprop bar smooth #false');
+  AssertTrue('blocks again', (GetWindowLong(B.Handle,GWL_STYLE) and PBS_SMOOTH_)=0);
+  Run('menu setprop bar tooltip Loading');
+  AssertEquals('Loading', Res('menu getprop bar tooltip'));
+  Run('menu setprop bar visible #false');
+  AssertEquals('0', Res('menu getprop bar visible'));
+  Run('menu setprop bar enabled #false');
+  AssertEquals('0', Res('menu getprop bar enabled'));
+  AssertEquals('no text', '<unchanged>', Res('menu getprop bar text'));
+  AssertEquals('no font', '<unchanged>', Res('menu getprop bar fontname'));
+  AssertEquals('no font colour', '<unchanged>', Res('menu getprop bar fontcolor'));
+  AssertEquals('no page', '<unchanged>', Res('menu getprop bar page'));
+  Run('menu panel p 0 100 100 50');
+  AssertEquals('a panel has no position', '<unchanged>', Res('menu getprop p position'));
+end;
+
+procedure TEuoMenuProgressTests.TestInContainers;
+begin
+  Run('menu tabs t 10 10 200 120');
+  Run('menu page p1 t One');
+  Run('menu progress a 5 5 150 18');
+  AssertEquals('onto a page', 'p1', Res('menu getprop a parent'));
+  Run('menu setdef parent form0');
+  Run('menu group g 10 140 200 60 Box');
+  Run('menu progress b 5 5 150 18');
+  AssertEquals('into a group box', 'g', Res('menu getprop b parent'));
+  Run('menu progress c 5 30 150 18');
+  AssertEquals('a bar is not a default parent', 'g', Res('menu getprop c parent'));
+  Run('menu setprop c parent t');
+  AssertEquals('not into a tab control', 'g', Res('menu getprop c parent'));
+  Run('menu setprop c parent p1');
+  AssertEquals('onto the page', 'p1', Res('menu getprop c parent'));
+end;
+
+procedure TEuoMenuProgressTests.TestFreed;
+var
+  H : HWND;
+begin
+  Run('menu group g 10 10 200 60 Box');
+  Run('menu progress b 5 5 150 18');
+  H:=TWinControl(Ctrl('b')).Handle;
+  Run('menu delete g');
+  AssertFalse('deleted with its box', Has('b'));
+  AssertFalse('its window is destroyed', IsWindow(H));
+  Run('menu setdef parent form0');
+  Run('menu progress b 5 5 150 18');
+  H:=TWinControl(Ctrl('b')).Handle;
+  Run('menu delete b');
+  AssertFalse(Has('b') or IsWindow(H));
+  Run('menu progress b 5 5 150 18');
+  H:=TWinControl(Ctrl('b')).Handle;
+  Run('menu clear');
+  AssertFalse('menu clear', Has('b') or IsWindow(H));
+  Run('menu progress b 5 5 150 18');
+  H:=TWinControl(Ctrl('b')).Handle;
+  M.ScriptStart;
+  AssertFalse('the next start', Has('b') or IsWindow(H));
+end;
+
+// What the window shows: the background in "color", the filled part in "barcolor", and still so
+// after "smooth" makes the window again.
+procedure TEuoMenuProgressTests.TestColoursShow;
+var
+  F   : TCustomForm;
+  B   : TProgressBar;
+  Bmp : TBitmap;
+  Cnt : Integer;
+  C1, C2 : TColor;
+
+  procedure Grab;
+  var
+    I : Integer;
+  begin
+    for I:=1 to 10 do
+    begin
+      Application.ProcessMessages;
+      Sleep(10);
+    end;
+    Bmp:=F.GetFormImage;
+    try
+      C1:=ColorToRGB(Bmp.Canvas.Pixels[B.Left+B.Width div 4,B.Top+B.Height div 2]);
+      C2:=ColorToRGB(Bmp.Canvas.Pixels[B.Left+(B.Width*3) div 4,B.Top+B.Height div 2]);
+    finally
+      Bmp.Free;
+    end;
+  end;
+
+begin
+  Run('menu window title EuoMenuProgressTests colours');
+  Run('menu window size 300 120');
+  Run('menu progress bar 10 10 280 24');
+  Run('menu setprop bar color 255');          // red background
+  Run('menu setprop bar barcolor 16711680');  // blue bar
+  Run('menu setprop bar smooth #true');
+  Run('menu set bar 50');
+  Run('menu show 300 300');
+  B:=Bar('bar');
+  F:=GetParentForm(B);
+  for Cnt:=1 to 20 do
+  begin
+    Application.ProcessMessages;
+    Sleep(10);
+  end;
+  if (F=nil) or not F.Showing then
+  begin
+    Ignore('MENU form could not be shown in this session');
+    Exit;
+  end;
+  Grab;
+  if (C1=0) and (C2=0) then
+  begin
+    Ignore('the window could not be captured in this session');
+    Exit;
+  end;
+  AssertEquals('the filled half in barcolor', $FF0000, C1);
+  AssertEquals('the rest in color', $0000FF, C2);
+  Run('menu setprop bar smooth #false');
+  Run('menu setprop bar smooth #true');
+  Grab;
+  AssertEquals('the bar colour kept through new windows', $FF0000, C1);
+  AssertEquals('and the background', $0000FF, C2);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
 initialization
   RegisterTest(TEuoMenuGroupTests);
   RegisterTest(TEuoMenuTabsTests);
+  RegisterTest(TEuoMenuProgressTests);
 end.

@@ -446,6 +446,10 @@ begin
   AssertEquals('1.6',Res.MenuLogic);
   AssertEquals('tabs and a page, with 1.5 forced','menu-logic@2 menu-logic@3',
     Warn(['menu reforge mode 1.5','menu tabs t 10 10 200 100','menu page p t One','halt']));
+  AssertEquals('a progress bar selects 1.6','',Warn(['menu progress bar 10 10 150 20','halt']));
+  AssertEquals('1.6',Res.MenuLogic);
+  AssertEquals('a progress bar, with 1.5 forced','menu-logic@2',
+    Warn(['menu reforge mode 1.5','menu progress bar 10 10 150 20','halt']));
 
   AssertEquals('1.5 only, under 1.6','menu-logic@2',
     Warn(['menu form f 0 0 100 100 Title','menu hideeuo','halt']));

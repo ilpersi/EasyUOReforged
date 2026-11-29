@@ -50,7 +50,8 @@ type
     procedure TestUndoKeyOnTheTree;
     procedure TestDeleteKeyOnTheCanvas;
     procedure TestNewDesignStartsANewHistory;
-    procedure TestPaletteIsAlphabetical;
+    procedure TestPaletteOrder;
+    procedure TestTheTreeHasRoom;
     procedure TestEveryCommandHasAnIcon;
     procedure TestMemoScrollBarsAndWordWrap;
     procedure TestGroupOnTheCanvas;
@@ -503,16 +504,19 @@ begin
   AssertEquals('nor does Redo', 1, Tree.Items.Count);
 end;
 
-// The palette's buttons, top to bottom: every kind of control but a form, by name, each with its
-// icon.
-procedure TMenuDesignerMainTests.TestPaletteIsAlphabetical;
+// The palette's buttons, read across its two columns: every kind of control but a form, by name,
+// each with its icon; those of EasyUO 1.6 first, then those Reforged adds, each part in
+// alphabetical order. No button is under the scroll bar a short window gives the palette.
+procedure TMenuDesignerMainTests.TestPaletteOrder;
 var
-  L   : TList;
-  Cnt : Integer;
-  B   : TSpeedButton;
-  S   : String;
-  T   : TMdType;
-  N   : Integer;
+  L     : TList;
+  Cnt   : Integer;
+  B     : TSpeedButton;
+  S     : String;
+  T     : TMdType;
+  N     : Integer;
+  Added : Boolean;
+  Room  : Integer;
 begin
   L:=TList.Create;
   try
@@ -521,25 +525,62 @@ begin
       begin
         B:=TSpeedButton(Win.Components[Cnt]);
         N:=0;
-        while (N<L.Count) and (TSpeedButton(L[N]).Top<B.Top) do Inc(N);
+        while (N<L.Count) and ((TSpeedButton(L[N]).Top<B.Top) or
+          (TSpeedButton(L[N]).Top=B.Top) and (TSpeedButton(L[N]).Left<B.Left)) do Inc(N);
         L.Insert(N,B);
       end;
     N:=0;
     for T:=Low(TMdType) to High(TMdType) do
       if T<>mdtForm then Inc(N);
     AssertEquals('one button per kind of control', N, L.Count);
+    Room:=TSpeedButton(L[0]).Parent.Width-GetSystemMetrics(SM_CXVSCROLL);
     S:='';
+    Added:=False;
     for Cnt:=0 to L.Count-1 do
     begin
       B:=TSpeedButton(L[Cnt]);
+      T:=TMdType(B.Tag);
       AssertTrue(B.Caption+' has an icon', (B.Images<>nil) and (B.ImageIndex>=0) and
         (B.ImageIndex<B.Images.Count));
+      AssertEquals('the caption is the name', MdTypeRows[T].Name, B.Caption);
+      AssertTrue(B.Caption+' is clear of a scroll bar', B.Left+B.Width<=Room);
+      if MdTypeRows[T].Reforged and not Added then
+      begin
+        Added:=True;
+        S:='';
+      end;
+      AssertEquals(B.Caption+': the Reforged ones come last', Added, MdTypeRows[T].Reforged);
       AssertTrue(B.Caption+' after '+S, CompareText(S,B.Caption)<0);
       S:=B.Caption;
     end;
+    AssertTrue('there is a Reforged part', Added);
   finally
     L.Free;
   end;
+end;
+
+// The structure tree keeps room below the palette: at the window's own size the whole palette
+// shows, and the tree has at least MdTreeMin; in a shorter window the palette scrolls and the tree
+// keeps it. (In one column the 15 kinds of control filled the whole side: the tree had none.)
+procedure TMenuDesignerMainTests.TestTheTreeHasRoom;
+var
+  Pal : TScrollBox;
+  Cnt : Integer;
+begin
+  Pal:=nil;
+  for Cnt:=0 to Win.ComponentCount-1 do
+    if Win.Components[Cnt] is TSpeedButton then Pal:=TSpeedButton(Win.Components[Cnt]).Parent as TScrollBox;
+  AssertTrue('the palette is a scroll box', Pal<>nil);
+  AssertTrue(Format('the tree has room: %d high',[Tree.Height]), Tree.Height>=MdTreeMin);
+  AssertFalse('the whole palette shows', Pal.VertScrollBar.IsScrollBarVisible);
+  Win.Height:=640;
+  Settle;
+  AssertTrue(Format('a shorter window: the tree has room: %d high',[Tree.Height]),
+    Tree.Height>=MdTreeMin);
+  AssertTrue('the palette scrolls', Pal.VertScrollBar.IsScrollBarVisible);
+  Win.Height:=780;
+  Settle;
+  AssertFalse('back to the whole palette', Pal.VertScrollBar.IsScrollBarVisible);
 end;
 
 // Every command in the menu and on the toolbar has an icon, but the View toggles, whose check

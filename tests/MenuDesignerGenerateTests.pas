@@ -45,6 +45,7 @@ type
     procedure TestMemo;
     procedure TestGroup;
     procedure TestTabsAndPages;
+    procedure TestProgressBar;
     procedure TestCheckAlignmentInverted;
     procedure TestRadio;
     procedure TestCombo;
@@ -403,6 +404,38 @@ begin
   Got.Clear;
   Gen.FormLines(Doc,Doc.Form0,Got,True);
   AssertHas('menu setprop book page 2');
+end;
+
+// A progress bar: its creating line, then only what differs from 0..100 at 0, in an order 1.6's
+// "a bad range is ignored" never refuses.
+procedure TMenuDesignerGenerateTests.TestProgressBar;
+var
+  B : TMdComponent;
+begin
+  B:=Doc.Add(mdtProgress,Doc.Form0,10,10,'bar');
+  Lines(Doc.Form0);
+  AssertHas('menu progress bar 10 10 150 20');
+  AssertTrue('nothing else as created', (Pos('bar min',Got.Text)=0) and (Pos('bar max',Got.Text)=0) and
+    (Pos('bar position',Got.Text)=0) and (Pos('bar barcolor',Got.Text)=0) and (Pos('bar smooth',Got.Text)=0));
+  B.BarMin:=10;
+  B.BarMax:=50;
+  B.BarPos:=20;
+  B.BarColor:=255;
+  B.Smooth:=True;
+  Lines(Doc.Form0);
+  AssertTrue('min before max when min fits under 100',
+    IndexOf('menu setprop bar min 10')<IndexOf('menu setprop bar max 50'));
+  AssertTrue(IndexOf('menu setprop bar min 10')>IndexOf('menu progress bar 10 10 150 20'));
+  AssertTrue('the position after the range', IndexOf('menu setprop bar position 20')>IndexOf('menu setprop bar max 50'));
+  AssertHas('menu setprop bar barcolor 255');
+  AssertHas('menu setprop bar smooth #true');
+  B.BarMin:=200;
+  B.BarMax:=300;
+  B.BarPos:=200;
+  Lines(Doc.Form0);
+  AssertTrue('max before min when min is above 100',
+    IndexOf('menu setprop bar max 300')<IndexOf('menu setprop bar min 200'));
+  AssertHasNot('menu setprop bar position 200');
 end;
 
 procedure TMenuDesignerGenerateTests.TestCheckAlignmentInverted;
