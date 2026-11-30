@@ -25,6 +25,12 @@ unit UOSelector;
   lParam) was a Cardinal and Update passed Cardinal(WndList), which truncates the
   64-bit pointer once the list sits above 4 GB. Now LPARAM, as in uo\uoscanver.pas.
 
+  Port fix: GetVer assigns sBuf a string literal and ReadMem writes the version
+  into it through @sBuf[1]. Delphi copies the string first; FPC does not, so with
+  a client old enough to match a signature the write hit the read-only literal
+  and crashed. UniqueString after the literal, as in uo\uoscanver.pas (GitHub
+  issue #2, which has the full story).
+
   Everything else -- the two client-version byte-signature scans (CliVer1 for
   1.26.x-2.0.x, CliVer2 for 3.0.x+), GetCurVer's cache-by-HWnd, GetNr's
   self-clearing "client went away" behavior -- is unchanged.
@@ -156,6 +162,7 @@ begin
   if PHnd=0 then Exit;
 
   sBuf:=#0#0#0#0#0#0#0#0#0#0;
+  UniqueString(sBuf);                            // port fix: see unit header comment
 
   cBuf:=SearchMem(PHnd,CliVer1.Str,CliVer1.Joker)+CliVer1.Offs;
   if cBuf>$FF then

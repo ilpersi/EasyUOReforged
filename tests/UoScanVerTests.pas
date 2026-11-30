@@ -16,6 +16,12 @@ unit UoScanVerTests;
     4 GB arrived truncated and the callback crashed. This test process's heap sits
     below 4 GB, which is why nothing here caught it; uo.dll loaded into 64-bit
     Python, whose heap does not, crashed on startup.
+  - ReadScan1 / ReadScan2, the version readers ScanVer calls when it finds one of
+    the two old-client signatures, run against a crafted block in this process
+    (below 4 GB, since their addresses are Cardinal). Both wrote the version into a
+    string literal through @s[1], which FPC does not copy first (Delphi does): every
+    client old enough to match crashed EasyUOReforged and EUOCli at startup (GitHub
+    issue #2). Modern clients never match, which is why nothing caught it.
 }
 
 {$mode delphi}{$H+}
@@ -32,6 +38,8 @@ type
     procedure TestGetExePathWithNullHandleReturnsEmpty;
     procedure TestEnumCliWndMatchesOnlyExactClassName;
     procedure TestEnumCliWndWithListAbove4GB;
+    procedure TestReadScan1ReadsTheVersionString;
+    procedure TestReadScan2ReadsTheVersionNumbers;
   end;
 
 implementation
@@ -149,6 +157,76 @@ begin
   finally
     List.Free;
     DestroyWindow(UOWnd);
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// A zeroed, writable block below 4 GB, since ReadScan1/2 take Cardinal addresses.
+function AllocBelow4GB(Size : Cardinal) : PByte;
+var
+  A : PtrUInt;
+begin
+  Result := nil;
+  A := $10000000;
+  while (Result = nil) and (A < $F0000000) do
+  begin
+    Result := VirtualAlloc(Pointer(A), Size, MEM_RESERVE or MEM_COMMIT, PAGE_READWRITE);
+    Inc(A, $01000000);
+  end;
+end;
+
+function OpenOwnProcess : THandle;
+begin
+  // A real handle, not GetCurrentProcess()'s pseudo-handle: see TestGetExePathAgainstOwnProcess.
+  Result := OpenProcess(PROCESS_VM_READ, False, GetCurrentProcessId);
+end;
+
+procedure TUoScanVerTests.TestReadScan1ReadsTheVersionString;
+const
+  Ver : AnsiString = '2.0.3';
+var
+  Mem : PByte;
+  Hnd : THandle;
+begin
+  Mem := AllocBelow4GB($1000);
+  AssertTrue('no free block below 4 GB', Mem <> nil);
+  Hnd := OpenOwnProcess;
+  try
+    AssertTrue('failed to open a handle to this test process', Hnd <> 0);
+    // Base+10 is "mov eax, [P]": P points at a record whose +4 holds the version text.
+    PCardinal(Mem + $100 + 11)^ := Cardinal(PtrUInt(Mem + $200));
+    Move(Ver[1], (Mem + $200 + 4)^, Length(Ver));
+    AssertEquals(Ver, ReadScan1(Cardinal(Hnd), Cardinal(PtrUInt(Mem + $100))));
+  finally
+    CloseHandle(Hnd);
+    VirtualFree(Mem, 0, MEM_RELEASE);
+  end;
+end;
+
+procedure TUoScanVerTests.TestReadScan2ReadsTheVersionNumbers;
+var
+  Mem  : PByte;
+  Base : PByte;
+  Hnd  : THandle;
+begin
+  Mem := AllocBelow4GB($1000);
+  AssertTrue('no free block below 4 GB', Mem <> nil);
+  Hnd := OpenOwnProcess;
+  try
+    AssertTrue('failed to open a handle to this test process', Hnd <> 0);
+    // The sprintf call the signature belongs to: push "e"; push 11; push 0; push 4; push fmt.
+    Base := Mem + $100;
+    (Base - 16)^ := $68;
+    PCardinal(Base - 15)^ := Cardinal(PtrUInt(Mem + $200));
+    (Base - 11)^ := $6A;  (Base - 10)^ := 11;
+    (Base - 9)^ := $6A;   (Base - 8)^ := 0;
+    (Base - 7)^ := $6A;   (Base - 6)^ := 4;
+    (Base - 5)^ := $68;
+    (Mem + $200)^ := Ord('e');
+    AssertEquals('4.0.11e', ReadScan2(Cardinal(Hnd), Cardinal(PtrUInt(Base))));
+  finally
+    CloseHandle(Hnd);
+    VirtualFree(Mem, 0, MEM_RELEASE);
   end;
 end;
 

@@ -10,6 +10,8 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 
 ### Fixed
 
+- **No more crash at startup while an old client is running.** With a client from the 1.26 to 5.0.6 era open (as some private shards still use), `EasyUOReforged.exe`, every `EUOCli.exe` command and loading `uo.dll` ended at once with an access violation, and `EUOUpdtr.exe` crashed when it read that client's version; they now start and read its version as EasyUO 1.5 did.
+
 ## v26.11.30 - 2026-11-30
 
 ### Added

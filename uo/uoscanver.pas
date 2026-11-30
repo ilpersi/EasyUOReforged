@@ -30,6 +30,16 @@ unit uoscanver;
   (pointer-sized on Win64) and callers pass LPARAM(wList). Wnd stays Cardinal:
   window handles are 32-bit values, like the client handles above.
 
+  A third, not about bitness (GitHub issue #2): ReadScan1/ReadScan2 assign a
+  string literal (#0#0...) and then write the version into it through @s[1].
+  Delphi makes the string unique when its element's address is taken; FPC does
+  not, so the write went into the literal itself, in read-only memory, and the
+  access violation in ReadMem's ZeroMemory ended the program. Every client old
+  enough to match ScanStr1/ScanStr2 crashed EasyUOReforged.exe and EUOCli.exe at
+  startup (uoselector's initialization scans the running clients); modern clients
+  never match, which is why it went unnoticed. Fixed with UniqueString after each
+  literal; the literals themselves are unchanged.
+
   Retained as module-level state exactly as the original: LastScan/LastAddr cache
   the previously-successful scan method/address so a second call (from the same
   process, e.g. a periodic re-check) can skip straight to VerifyBase instead of
@@ -49,6 +59,12 @@ uses Windows, SysUtils, Classes, access;
   function ClientAccessDenied(Wnd : Cardinal) : Boolean;
   function EnumCliWnd(Wnd : Cardinal; Obj : LPARAM) : Boolean; stdcall;
 
+  // Implementation-private in the original (used only by ScanVer); exposed here,
+  // harmlessly, so the test suite can run them against crafted memory in its own
+  // process -- the old clients whose signatures lead to them are not at hand.
+  function ReadScan1(PHnd, Base : Cardinal) : String;
+  function ReadScan2(PHnd, Base : Cardinal) : String;
+
 implementation
 
 const
@@ -66,6 +82,7 @@ var
   sBuf : String;
 begin
   sBuf:=#0#0#0#0#0#0#0#0#0#0#0;
+  UniqueString(sBuf);                            // fixed: see unit header comment
   ReadMem(PHnd, Base-15, @sBuf[1], 10);
   Result:=IntToStr(Byte(sBuf[10]))+'.'+
           IntToStr(Byte(sBuf[8]))+'.'+
@@ -79,6 +96,7 @@ function ReadScan1(PHnd, Base : Cardinal) : String;
 begin
   ReadMem(PHnd, Base+11, @Base, 4);
   Result:=#0#0#0#0#0#0#0#0#0#0#0;
+  UniqueString(Result);                          // fixed: see unit header comment
   ReadMem(PHnd, Base+4, @Result[1], 10);
   Result:=PChar(@Result[1]);
 end;
