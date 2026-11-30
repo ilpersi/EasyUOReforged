@@ -528,6 +528,9 @@ begin
   begin
     F:=Screen.CustomForms[Cnt];
     if F.Caption<>'EuoCliRunTests popup' then Continue;
+    // Not before MENU SHOW: the window exists hidden from MENU WINDOW on, and showing it would close
+    // a popup opened before (MENU SHOW runs inside the popup's menu loop, which serves Synchronize).
+    if not F.Visible then Continue;
     for I:=0 to F.ComponentCount-1 do
       if F.Components[I] is TWinControl then   // the Surface, which holds the button
         for K:=0 to TWinControl(F.Components[I]).ControlCount-1 do
