@@ -613,28 +613,52 @@ begin
   end;
 end;
 
-// The structure tree keeps room below the palette: at the window's own size the whole palette
-// shows, and the tree has at least MdTreeMin; in a shorter window the palette scrolls and the tree
-// keeps it. (In one column the 15 kinds of control filled the whole side: the tree had none.)
+// The structure tree keeps room below the palette: the tree has at least MdTreeMin, the palette
+// is cut only to leave it that, and it shows a scroll bar exactly when it is cut; in a shorter
+// window it scrolls. On a screen that holds the window's own size the whole palette shows there.
+// (In one column the 15 kinds of control filled the whole side: the tree had none. The rule, not
+// the outcome, is what holds on every screen: CI's runners have a smaller one, where the window's
+// own size leaves the palette a little short, and it rightly scrolls.)
 procedure TMenuDesignerMainTests.TestTheTreeHasRoom;
 var
   Pal : TScrollBox;
   Cnt : Integer;
+
+  function Measures : String;
+  begin
+    Result:=Format('the palette needs %d and has %d, the tree is %d high, the side %d, in a window '+
+      'of %d on a work area of %d',[Pal.VertScrollBar.Range,Pal.Height,Tree.Height,
+      Pal.Parent.ClientHeight,Win.Height,Screen.WorkAreaHeight]);
+  end;
+
+  procedure Check(const When : String);
+  var
+    Cut : Boolean;
+  begin
+    AssertTrue(When+': the tree has room: '+Measures, Tree.Height>=MdTreeMin);
+    Cut:=Pal.Height<Pal.VertScrollBar.Range;
+    AssertEquals(When+': a scroll bar exactly when the palette is cut: '+Measures, Cut,
+      Pal.VertScrollBar.IsScrollBarVisible);
+    AssertTrue(When+': cut only to leave the tree its least height: '+Measures,
+      not Cut or (Tree.Height<=MdTreeMin+4));
+  end;
+
 begin
   Pal:=nil;
   for Cnt:=0 to Win.ComponentCount-1 do
     if Win.Components[Cnt] is TSpeedButton then Pal:=TSpeedButton(Win.Components[Cnt]).Parent as TScrollBox;
   AssertTrue('the palette is a scroll box', Pal<>nil);
-  AssertTrue(Format('the tree has room: %d high',[Tree.Height]), Tree.Height>=MdTreeMin);
-  AssertFalse('the whole palette shows', Pal.VertScrollBar.IsScrollBarVisible);
+  Check('at the window''s own size');
+  if Screen.WorkAreaHeight>=900 then
+    AssertFalse('a screen that holds the window: the whole palette shows: '+Measures,
+      Pal.VertScrollBar.IsScrollBarVisible);
   Win.Height:=640;
   Settle;
-  AssertTrue(Format('a shorter window: the tree has room: %d high',[Tree.Height]),
-    Tree.Height>=MdTreeMin);
-  AssertTrue('the palette scrolls', Pal.VertScrollBar.IsScrollBarVisible);
+  Check('a shorter window');
+  AssertTrue('a shorter window: the palette scrolls: '+Measures, Pal.VertScrollBar.IsScrollBarVisible);
   Win.Height:=780;
   Settle;
-  AssertFalse('back to the whole palette', Pal.VertScrollBar.IsScrollBarVisible);
+  Check('back to its own size');
 end;
 
 // Every command in the menu and on the toolbar has an icon, but the View toggles, whose check
