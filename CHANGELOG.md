@@ -6,6 +6,14 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## v26.11.30 - 2026-11-30
+
+### Added
+
 - **Menu bars and popup menus in `menu` windows.** `menu item {name} {owner} {text}` adds an item to a window's menu bar (the window keeps its inside size and grows by the bar), to a popup made with `menu popup {name}`, or under another item as a sub-menu, with `-` for a separator; a click puts the item's name in `#MenuButton`, `text`, `enabled`, `visible` and `checked` change it, and `menu setprop {control} popup {name}` makes a right-click on a control or a window open a popup. They are Reforged additions to the EasyUO 1.6 `menu` (a script that uses them runs under the 1.6 logic), real EasyUO ignores the lines, and the MENU Designer edits them in its Items dialog. See [`menu Item`](https://ilpersi.github.io/EasyUOReforged/commands/menu/item/) and [`menu Popup`](https://ilpersi.github.io/EasyUOReforged/commands/menu/popup/).
 - **Status bars in `menu` windows.** `menu status {name} {text}` docks a status bar with one line of text at the bottom of the window, which grows by the bar's height so the controls keep their places and the window's `height` still means the space above it; `menu set` / `menu get` (or `text`) change and read its text, `color` and the font's name, size and style change its look, and a bigger font makes it taller. One bar per window. It is a Reforged addition to the EasyUO 1.6 `menu` (a script that uses it runs under the 1.6 logic), real EasyUO ignores the line, and the MENU Designer has it in its palette. See [`menu Status`](https://ilpersi.github.io/EasyUOReforged/commands/menu/status/).
 - **Progress bars in `menu` windows.** `menu progress {name} {x} {y} {w} {h}` draws a progress bar from 0 to 100; `menu set` / `menu get` (or `menu setprop {name} position`) change and read how far it is filled, a value outside its `min`..`max` range is clamped, `color` and `barcolor` colour its background and its filled part, and `smooth` draws one solid bar instead of blocks. It is a Reforged addition to the EasyUO 1.6 `menu` (a script that uses it runs under the 1.6 logic), real EasyUO ignores the line, and the MENU Designer has it in its palette. See [`menu Progress`](https://ilpersi.github.io/EasyUOReforged/commands/menu/progress/).
