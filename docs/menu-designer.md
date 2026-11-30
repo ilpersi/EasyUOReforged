@@ -167,6 +167,8 @@ is mostly a new row plus its tests.
 | progress | `MT_PROGRESS` | `menu progress n x y w h` | w h | Reforged only; min/max written in an order 1.6's "a bad range is ignored" never refuses, then position, barcolor, smooth |
 | page | `MT_PAGE` | `menu page n tabs text` | none: it fills its tab control | Reforged only (`OnTabs`): no position, never dragged; the default parent becomes it; tab order = order in the tree |
 | status | `MT_STATUS` | `menu status n text` | none: at its form's bottom, as tall as its font | Reforged only (`Docked`, `MdFixed`): only on a form, one per form; the form's height is the space above it (`Menu16StatusRoom`, in `Measure` and the canvas's form outline, handles and `Commit`) |
+| popup | `MT_POPUP` | `menu popup n` | none: not on the canvas (`NonVisual`) | Reforged only; a child of its form, listed in the tree; its items edited in the Items dialog (`mdmenudlg.pas`); a control's `Popup` names one of its form's popups, written after the form's menus |
+| item | `MT_ITEM` | `menu item n owner text` | none (`NonVisual`, `OffPalette`) | Reforged only; a child of its form (the menu bar, drawn under the title bar: `SurfaceTop`, `PaintBar`), of a popup or of an item; made in the Items dialog; the importer places it under the owner `getprop parent` names |
 
 ## 4. The saved file
 

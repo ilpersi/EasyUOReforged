@@ -324,7 +324,7 @@ The price:
   2. Otherwise, if any scanned line is `menu` followed by one of the nine 1.6-only sub-commands
      (`form`, `panel`, `radio`, `getprop`, `setprop`, `getdef`, `setdef`, `pushdef`, `popdef`), the
      script gets **1.6 logic**. (Since 2026-11-28 the controls Reforged adds to the 1.6 logic only,
-     `group`, `tabs`, `page`, `progress` and `status` so far, select it too: `docs/menu-controls-prompt.md`.) The scanned lines are the main script's, plus, when the main
+     `group`, `tabs`, `page`, `progress`, `status`, `popup` and `item`, select it too: `docs/menu-controls-prompt.md`.) The scanned lines are the main script's, plus, when the main
      script contains `menu reforge includecall #true`, those of the files it calls (next items).
   3. Otherwise it gets **1.5 logic**.
 - **Only real code counts.** Comments are skipped with the interpreter's own line rules (3 of the
@@ -402,7 +402,7 @@ deviation. `EuoInterpreter.pas`'s list of must-preserve behaviours gets the 1.6 
 `CLOSED`; `menu clear` keeps `#MenuButton`; the window survives a restart; `font transparent`,
 `hideeuo`, `image pixline` and `TShape` shapes work. `#MenuButton`/`#MenuRes` keep their value
 between runs, as in 1.5. The nine 1.6-only sub-commands do nothing, apart from the notice in §6.2, and
-so do the controls Reforged adds to the 1.6 logic only (`group`, `tabs`, `page`, `progress`, `status`).
+so do the controls Reforged adds to the 1.6 logic only (`group`, `tabs`, `page`, `progress`, `status`, `popup`, `item`).
 
 **1.6 logic** is EasyUO 1.6.0.337 as described in §3 and checked at runtime in §9.1. In
 particular:

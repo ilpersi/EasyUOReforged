@@ -380,6 +380,31 @@ else
 halt
 ```
 
+A window has no timer of its own: EUO scripts have no events that call them. To do something every so
+often while you wait for a click, wait with a timeout:
+[`waitfor`](/commands/waitfor/) `#MenuButton <> N/A 5s` ends at the click, or after five seconds. A
+[`timer`](/commands/timer/) does the same for longer jobs between the waits.
+
+```euo
+menu Clear
+menu Window Size 200 45
+menu Button stop 10 10 80 25 Stop
+menu Text count 100 15 0
+menu Show
+set %ticks 0
+set #MenuButton N/A
+while #MenuButton = N/A
+{
+  waitfor #MenuButton <> N/A 5s
+  if #MenuButton = N/A
+  {
+    set %ticks %ticks + 1
+    menu Set count %ticks
+  }
+}
+halt
+```
+
 ## Run until you stop it
 
 A script that keeps working is a label, the work, a wait and a `goto` back. Keep the work in subs, after the

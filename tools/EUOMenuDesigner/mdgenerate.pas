@@ -66,6 +66,7 @@ type
     procedure   EmitComponent(C : TMdComponent);
     procedure   EmitForm0(F : TMdComponent);
     procedure   EmitForm(F : TMdComponent);
+    procedure   EmitMenus(F : TMdComponent);
   public
     Warnings    : TStringList;   // "name: field: message", Objects = the component
     constructor Create;
@@ -336,6 +337,7 @@ begin
   Result:=R.Create;
   Field('name',C.Name);
   if C.Parent<>nil then Field('tabs',C.Parent.Name);   // a page names its tab control
+  if C.Parent<>nil then Field('owner',C.Parent.Name);  // a menu item its form, popup or item
   Field('x',IntToStr(C.Left));
   Field('y',IntToStr(C.Top));
   Field('w',IntToStr(C.Width));
@@ -441,6 +443,16 @@ begin
   if not C.Visible and not FForCanvas then Emit('menu setprop '+C.Name+' visible #false');
 end;
 
+// C and everything in it, depth-first.
+procedure CollectAll(C : TMdComponent; List : TList);
+var
+  Cnt : Integer;
+begin
+  List.Add(C);
+  for Cnt:=0 to C.ChildCount-1 do
+    CollectAll(C.Child(Cnt),List);
+end;
+
 procedure TMdGenerator.EmitComponent(C : TMdComponent);
 var
   Cnt : Integer;
@@ -488,7 +500,8 @@ begin
   DefParent:=F;
   ResetDefaults;
   for Cnt:=0 to F.ChildCount-1 do
-    EmitComponent(F.Child(Cnt));
+    if not F.Child(Cnt).Row.NonVisual then EmitComponent(F.Child(Cnt));
+  EmitMenus(F);
   if FForCanvas then Exit;
   if F.Visible then Emit(Format('menu show %d %d',[F.Left,F.Top]))
   else
@@ -515,8 +528,65 @@ begin
   DefParent:=F;
   ResetDefaults;
   for Cnt:=0 to F.ChildCount-1 do
-    EmitComponent(F.Child(Cnt));
+    if not F.Child(Cnt).Row.NonVisual then EmitComponent(F.Child(Cnt));
+  EmitMenus(F);
   if F.Visible and not FForCanvas then Emit('menu setprop '+F.Name+' visible #true');
+end;
+
+// After a form's controls: its popups with their items and its menu bar's items, in the form's
+// order, each item followed by its sub-items; last, the popups attached, which exist by then (only a popup of the
+// form itself: the inspector offers no other, and one read from a script is reported on loading).
+procedure TMdGenerator.EmitMenus(F : TMdComponent);
+var
+  Cnt : Integer;
+  K   : Integer;
+  L   : TList;
+  C   : TMdComponent;
+  P   : TMdComponent;
+
+  procedure EmitItem(It : TMdComponent);
+  var
+    I : Integer;
+  begin
+    Emit(CreateLine(It));
+    if It.Checked then Emit('menu setprop '+It.Name+' checked #true');
+    if not It.Enabled then Emit('menu setprop '+It.Name+' enabled #false');
+    if not It.Visible then Emit('menu setprop '+It.Name+' visible #false');
+    for I:=0 to It.ChildCount-1 do
+      EmitItem(It.Child(I));
+  end;
+
+begin
+  // in the form's own order (neither needs the other), so that loading the file gives it back
+  for Cnt:=0 to F.ChildCount-1 do
+    if F.Child(Cnt).TypeId=mdtPopup then
+    begin
+      NeedParent(F);   // a popup belongs to the form of the default parent
+      Emit(CreateLine(F.Child(Cnt)));
+      for K:=0 to F.Child(Cnt).ChildCount-1 do
+        EmitItem(F.Child(Cnt).Child(K));
+    end
+    else if F.Child(Cnt).TypeId=mdtItem then EmitItem(F.Child(Cnt));
+
+  L:=TList.Create;
+  try
+    L.Add(F);
+    for Cnt:=0 to F.ChildCount-1 do
+      if not F.Child(Cnt).Row.NonVisual then CollectAll(F.Child(Cnt),L);
+    for Cnt:=0 to L.Count-1 do
+    begin
+      C:=TMdComponent(L[Cnt]);
+      if C.Popup='' then Continue;
+      P:=nil;
+      for K:=0 to F.ChildCount-1 do
+        if (F.Child(K).TypeId=mdtPopup) and SameText(F.Child(K).Name,C.Popup) then P:=F.Child(K);
+      if P=nil then
+        Warn(C,'popup','"'+C.Popup+'" is not a popup of '+F.Name+'; it is left out')
+      else Emit('menu setprop '+C.Name+' popup '+P.Name);
+    end;
+  finally
+    L.Free;
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

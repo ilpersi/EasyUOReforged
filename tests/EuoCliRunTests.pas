@@ -13,7 +13,8 @@ unit EuoCliRunTests;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, fpjson, jsonparser, climain, clicheck, clirun, euoutput;
+  Windows, Classes, SysUtils, Forms, Controls, ExtCtrls, Menus, fpcunit, testregistry, fpjson,
+  jsonparser, EuoMenuCommon, climain, clicheck, clirun, euoutput;
 
 type
   TEuoCliRunTests = class(TTestCase)
@@ -46,6 +47,7 @@ type
     procedure TestDump;
     procedure TestPauseEndsTheRun;
     procedure TestMenuScriptRuns;
+    procedure TestAnOpenPopupStillEndsTheRun;
     procedure TestListToMenuRuns;
     procedure TestStdIn;
     procedure TestLatin1TextPrintsAsUtf8;
@@ -473,6 +475,119 @@ begin
     'menu show','menu get ok','menu hide','log menu done','halt']);
   AssertEquals(CLI_OK,Run('run|'+FN+'|--timeout|20'));
   AssertEquals('[7] log: menu done',Output[1]);
+end;
+
+type
+  // Opens the script's popup on its window once it is there, as a right-click would, and keeps it
+  // open (Windows' menu loop then runs instead of the run's loop); can set the Ctrl+C flag while it
+  // is open; closes it anyway after eight seconds.
+  TPopupHolder = class
+  private
+    Opener, Flagger, Safety : TTimer;
+    procedure Open(Sender : TObject);
+    procedure Flag(Sender : TObject);
+    procedure SafetyTick(Sender : TObject);
+  public
+    Opened, SafetyFired : Boolean;
+    constructor Create(FlagAfter : Integer);
+    destructor  Destroy; override;
+  end;
+
+constructor TPopupHolder.Create(FlagAfter : Integer);
+begin
+  inherited Create;
+  Opener:=TTimer.Create(nil);
+  Opener.Interval:=100;
+  Opener.OnTimer:=Open;
+  Flagger:=TTimer.Create(nil);
+  Flagger.Enabled:=FlagAfter>0;
+  if FlagAfter>0 then Flagger.Interval:=FlagAfter;
+  Flagger.OnTimer:=Flag;
+  Safety:=TTimer.Create(nil);
+  Safety.Interval:=8000;
+  Safety.OnTimer:=SafetyTick;
+end;
+
+destructor TPopupHolder.Destroy;
+begin
+  Opener.Free;
+  Flagger.Free;
+  Safety.Free;
+  inherited Destroy;
+end;
+
+procedure TPopupHolder.Open(Sender : TObject);
+var
+  Cnt : Integer;
+  I   : Integer;
+  K   : Integer;
+  F   : TCustomForm;
+  C   : TControl;
+begin
+  for Cnt:=0 to Screen.CustomFormCount-1 do
+  begin
+    F:=Screen.CustomForms[Cnt];
+    if F.Caption<>'EuoCliRunTests popup' then Continue;
+    for I:=0 to F.ComponentCount-1 do
+      if F.Components[I] is TWinControl then   // the Surface, which holds the button
+        for K:=0 to TWinControl(F.Components[I]).ControlCount-1 do
+        begin
+          C:=TWinControl(F.Components[I]).Controls[K];
+          if C.PopupMenu=nil then Continue;
+          Opener.Enabled:=False;
+          Opened:=True;
+          C.PopupMenu.PopUp(400,300);   // returns when the menu closes
+          Exit;
+        end;
+  end;
+end;
+
+procedure TPopupHolder.Flag(Sender : TObject);
+begin
+  Flagger.Enabled:=False;
+  if MenuLoopOpen then CliInterrupted:=True
+  else Flagger.Enabled:=True;   // not open yet: try again
+end;
+
+procedure TPopupHolder.SafetyTick(Sender : TObject);
+begin
+  Safety.Enabled:=False;
+  SafetyFired:=True;
+  EndMenu;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// A popup a user opened and left open holds the main thread in Windows' menu loop, where the run's
+// loop does not run; the run must still end by its timeout and by Ctrl+C (clisession.pas's header).
+procedure TEuoCliRunTests.TestAnOpenPopupStillEndsTheRun;
+var
+  FN     : String;
+  Holder : TPopupHolder;
+  Start  : QWord;
+begin
+  FN:=Script('pop.euo',['menu reforge mode 1.6','menu window title EuoCliRunTests popup',
+    'menu button b 10 10 80 25 B','menu popup pm','menu item one pm One','menu setprop b popup pm',
+    'menu show 300 300','log shown','loop:','wait 2','goto loop']);
+  Holder:=TPopupHolder.Create(0);
+  try
+    Start:=GetTickCount64;
+    AssertEquals('ended by its timeout',CLI_TIMEOUT,Run('run|'+FN+'|--timeout|2'));
+    AssertTrue('the popup was open', Holder.Opened);
+    AssertFalse('the run closed it, not the safety timer', Holder.SafetyFired);
+    AssertTrue('in about two seconds', GetTickCount64-Start<6000);
+  finally
+    Holder.Free;
+  end;
+  Holder:=TPopupHolder.Create(1000);
+  try
+    Start:=GetTickCount64;
+    AssertEquals('ended by Ctrl+C',CLI_INTERRUPTED,Run('run|'+FN+'|--timeout|30'));
+    AssertTrue('the popup was open', Holder.Opened);
+    AssertFalse('the run closed it, not the safety timer', Holder.SafetyFired);
+    AssertTrue('soon after', GetTickCount64-Start<6000);
+  finally
+    Holder.Free;
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

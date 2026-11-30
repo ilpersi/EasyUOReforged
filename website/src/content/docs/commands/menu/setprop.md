@@ -43,6 +43,10 @@ credits: ['scriptuo']
   `min` and `max`), `min` and `max` (a range that cannot be is ignored), `barcolor` and `smooth`.
 - **A status bar** ([`menu Status`](/commands/menu/status/), Reforged only): `text` is what it says, and
   `parent` moves it only to another window that has no status bar.
+- **`popup`** (Reforged only), on any control or window: the name of a [popup](/commands/menu/popup/) to
+  open on a right-click; nothing after it detaches the popup.
+- **A menu item** ([`menu Item`](/commands/menu/item/), Reforged only): `text`, `enabled`, `visible` and
+  `checked`. Its `parent` changes nothing.
 
 ## Example
 

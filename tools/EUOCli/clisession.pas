@@ -23,6 +23,12 @@ unit clisession;
   The script's thread reports through a queue the host object owns (TRunHost); the main
   thread must keep pumping the LCL message loop while a run is alive (MENU builds its
   windows there, through TThread.Synchronize) and call Tick, which notices how the run ends.
+
+  While a menu bar or a popup menu of a MENU window is open, Windows' modal menu loop runs instead
+  of the host's loop, so neither Tick nor the host's Ctrl+C check runs until it closes (the script
+  goes on: its menu lines run inside the menu loop). So that the run still ends, a timer (whose
+  ticks the menu loop dispatches) closes an open menu once the run's time is up, the script has
+  stopped, or the host's EndFlag is set; the host's loop then ends the run as it always does.
 }
 
 {$mode delphi}{$H+}
@@ -30,7 +36,7 @@ unit clisession;
 interface
 
 uses
-  Classes, SysUtils, fpjson, EuoLock, EuoExecutor;
+  Classes, SysUtils, ExtCtrls, fpjson, EuoLock, EuoExecutor;
 
 const
   // What a run will not run unless its host allows it.
@@ -101,9 +107,12 @@ type
     FRunMs     : QWord;
     FLastTick  : QWord;
     FCounting  : Boolean;
+    FMenuTimer : TTimer;        // closes an open menu when the run should end (see the header)
     procedure Conclude(const Why : String);
     procedure CountTime;
+    procedure MenuTick(Sender : TObject);
   public
+    EndFlag    : PBoolean;      // the host's Ctrl+C flag, or nil
     constructor Create;
     destructor  Destroy; override;
     // Makes the engine, selects the client and loads the script; nothing runs yet.
@@ -155,7 +164,7 @@ procedure PumpFor(Ms : Integer);
 implementation
 
 uses
-  Windows, Forms, EuoInterpreter;
+  Windows, Forms, EuoInterpreter, EuoMenuCommon;
 
 var
   LclReady : Boolean = False;
@@ -400,6 +409,7 @@ end;
 ////////////////////////////////////////////////////////////////////////////////
 destructor TRunSession.Destroy;
 begin
+  FMenuTimer.Free;
   if FExec<>nil then
   begin
     FExec.Parser.OnDisplay:=nil;
@@ -458,7 +468,25 @@ procedure TRunSession.Go(Step : Boolean);
 begin
   FLastTick:=GetTickCount64;
   FCounting:=True;
+  if FMenuTimer=nil then
+  begin
+    FMenuTimer:=TTimer.Create(nil);
+    FMenuTimer.Interval:=100;
+    FMenuTimer.OnTimer:=MenuTick;
+  end;
+  FMenuTimer.Enabled:=True;
   if Step then FExec.State:=STEPINTO else FExec.State:=PLAY;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// An open menu (see the header) is closed once the run should end, so the host's loop can end it.
+procedure TRunSession.MenuTick(Sender : TObject);
+begin
+  if FEnded or (FExec=nil) or not MenuLoopOpen then Exit;
+  CountTime;
+  if ((FOpt.TimeoutSec>0) and (FRunMs>=QWord(FOpt.TimeoutSec)*1000)) or (FExec.State=STOP) or
+     ((EndFlag<>nil) and EndFlag^) then
+    EndMenu;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -506,6 +534,7 @@ begin
   FEnded:=True;
   FCounting:=False;
   FReason:=Why;
+  if FMenuTimer<>nil then FMenuTimer.Enabled:=False;
 
   // Stop it, and let the script thread come to rest before its state is read. Nothing runs
   // after this: TExecutor marks the script stopped before it breaks the wait it is in

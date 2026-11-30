@@ -47,6 +47,7 @@ type
     procedure TestTabsAndPages;
     procedure TestProgressBar;
     procedure TestStatusBar;
+    procedure TestMenus;
     procedure TestCheckAlignmentInverted;
     procedure TestRadio;
     procedure TestCombo;
@@ -465,6 +466,47 @@ begin
   Lines(Doc.Form0);
   AssertHas('menu setprop sb tooltip Tip');
   AssertHas('menu setprop sb visible #false');
+end;
+
+// Menus, after a form's controls: its popups with their items, its bar's items with their
+// sub-items, each item's check, enabled and visible; last the popups attached; a popup of
+// another form is a warning, and left out.
+procedure TMenuDesignerGenerateTests.TestMenus;
+var
+  B, P, G, N, F2 : TMdComponent;
+begin
+  B:=Doc.Add(mdtButton,Doc.Form0,10,10,'b');
+  B.Text:='B';
+  P:=Doc.Add(mdtPopup,Doc.Form0,0,0,'pm');
+  Doc.Add(mdtItem,P,0,0,'one').Text:='One';
+  G:=Doc.Add(mdtItem,Doc.Form0,0,0,'game');
+  G.Text:='&Game';
+  N:=Doc.Add(mdtItem,G,0,0,'new');
+  N.Text:='New';
+  N.Checked:=True;
+  N.Enabled:=False;
+  Doc.Add(mdtItem,G,0,0,'line').Text:='-';
+  B.Popup:='pm';
+  Doc.Form0.Popup:='pm';
+  Lines(Doc.Form0);
+  AssertHas('menu popup pm');
+  AssertTrue('after the controls', IndexOf('menu popup pm')>IndexOf('menu button b 10 10 80 25 B'));
+  AssertTrue('its items after it', IndexOf('menu item one pm One')>IndexOf('menu popup pm'));
+  AssertTrue('then the bar', IndexOf('menu item game form0 &Game')>IndexOf('menu item one pm One'));
+  AssertTrue('a sub-item after its item', IndexOf('menu item new game New')>IndexOf('menu item game form0 &Game'));
+  AssertHas('menu setprop new checked #true');
+  AssertHas('menu setprop new enabled #false');
+  AssertHas('menu item line game -');
+  AssertTrue('a popup attached last', IndexOf('menu setprop b popup pm')>IndexOf('menu item line game -'));
+  AssertHas('menu setprop form0 popup pm');
+  AssertTrue('no position for menus', (Pos('pm left',Got.Text)=0) and (Pos('game left',Got.Text)=0));
+  AssertTrue('the delete of form0''s sub covers them', IndexOf('menu delete pm')>=0);
+
+  F2:=Doc.AddForm('f2');
+  Doc.Add(mdtButton,F2,0,0,'b2').Popup:='pm';
+  Lines(F2);
+  AssertTrue('a popup of another form: a warning', Gen.Warnings.Count>0);
+  AssertHasNot('menu setprop b2 popup pm');
 end;
 
 procedure TMenuDesignerGenerateTests.TestCheckAlignmentInverted;

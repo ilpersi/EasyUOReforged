@@ -25,6 +25,7 @@ source: wiki
 | [Page](/commands/menu/page/) (1.6 only, Reforged) | The caption on its tab; `$` stays a `$`. |
 | [Progress](/commands/menu/progress/) (1.6 only, Reforged) | Its position, kept between its `min` and `max`. Anything but a whole number changes nothing. |
 | [Status](/commands/menu/status/) (1.6 only, Reforged) | Its text; `$` stays a `$`. |
+| [Item](/commands/menu/item/) (1.6 only, Reforged) | Its text; `$` stays a `$`. |
 
 Drop-down lists and list boxes are changed with [`menu Combo`](/commands/menu/combo/) and
 [`menu List`](/commands/menu/list/) instead. If several controls share the name, all of them change.

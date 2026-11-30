@@ -293,6 +293,25 @@ begin
   C.FontStyle:=1;
   C.Color:=65535;
   C.Tooltip:='Where it is';
+  // menus (Reforged addition): form0's bar with a sub-menu, a separator, a check and a disabled
+  // item; a popup on form0 attached to a control and to the form
+  C:=Doc.Add(mdtItem,Doc.Form0,0,0,'filemenu');
+  C.Text:='&File';
+  Doc.Add(mdtItem,C,0,0,'openit').Text:='Open';
+  Doc.Add(mdtItem,C,0,0,'sep1').Text:='-';
+  P:=Doc.Add(mdtItem,C,0,0,'recent');
+  P.Text:='Recent';
+  Doc.Add(mdtItem,P,0,0,'recent1').Text:='First';
+  C:=Doc.Add(mdtItem,Doc.Form0,0,0,'viewmenu');
+  C.Text:='View';
+  C:=Doc.Add(mdtItem,C,0,0,'gridon');
+  C.Text:='Grid';
+  C.Checked:=True;
+  C.Enabled:=False;
+  P:=Doc.Add(mdtPopup,Doc.Form0,0,0,'ctx');
+  Doc.Add(mdtItem,P,0,0,'ctxcopy').Text:='Copy';
+  Doc.FindName('state').Popup:='ctx';
+  Doc.Form0.Popup:='ctx';
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -345,6 +364,7 @@ begin
   else if Prop='position' then V:=IntToStr(C.BarPos)
   else if Prop='barcolor' then V:=IntToStr(C.BarColor)
   else if Prop='smooth' then V:=B(C.Smooth)
+  else if Prop='popup' then V:=C.Popup
   else raise Exception.Create('no expectation for '+Prop);
 end;
 

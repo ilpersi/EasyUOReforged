@@ -32,6 +32,14 @@ unit EuoMenuControlsTests;
   size) stays the space above the bar, and the window shrinks back when the bar is hidden, deleted or
   moved to another form; a bigger font makes the bar taller. "parent" takes only a form without a
   bar. It has no position, size, font colour or enabled rows. "color" shows behind its text.
+
+  "menu popup" / "menu item": menus. Items of a form's menu bar (the first makes the bar, the last
+  takes it away, the form's inside height unchanged), of a popup, and under items; a separator; text
+  (menu get / set too), enabled, visible, checked, and a read-only parent; a click writes the item's
+  name, an item with sub-items none; deleting an item, a popup, the form, menu clear and the next
+  start free them; "popup" attaches a popup to a control or a form, and a deleted popup detaches
+  itself. On a shown window a right-click opens it, and a "menu delete" run while it is open (as a
+  script's line runs there) takes it out at once, closes the menu, and frees it once it is closed.
 }
 
 {$mode delphi}{$H+}
@@ -39,8 +47,8 @@ unit EuoMenuControlsTests;
 interface
 
 uses
-  Windows, Classes, SysUtils, Graphics, Forms, Controls, StdCtrls, fpcunit, testregistry,
-  ComCtrls, EuoMenuCommon, EuoMenu16, mdscript;
+  Windows, Classes, SysUtils, Graphics, Forms, Controls, StdCtrls, ExtCtrls, Menus, fpcunit,
+  testregistry, ComCtrls, EuoMenuCommon, EuoMenu16, mdscript;
 
 type
   TEuoMenuGroupTests = class(TTestCase)
@@ -144,7 +152,124 @@ type
     procedure TestColourShows;
   end;
 
+  TEuoMenuItemTests = class(TTestCase)
+  private
+    M : TMenu16;
+    function  Res(const Line : String) : String;
+    procedure Run(const Line : String);
+    function  Ctrl(const Name : String) : TControl;
+    function  Has(const Name : String) : Boolean;
+    function  KindOf(const Name : String) : Integer;
+    function  Form(const Name : String) : TCustomForm;
+    function  ItemOf(const Name : String) : TMenuItem;
+    function  PopupOf(const Name : String) : TPopupMenu;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestCreate;
+    procedure TestBadLinesCreateNothing;
+    procedure TestTheInsideHeightStays;
+    procedure TestValues;
+    procedure TestClicks;
+    procedure TestDelete;
+    procedure TestFreedWithTheFormClearAndStart;
+    procedure TestAttach;
+    procedure TestRows;
+    procedure TestRightClickOpensThePopup;
+    procedure TestTheBarGoesOnAShownWindow;
+    procedure TestDeleteWhileItIsOpen;
+  end;
+
 implementation
+
+type
+  // Acts while Windows' menu loop runs (a timer: that loop goes on dispatching its ticks): runs a
+  // menu line there, or closes the menu; a second timer closes it in any case, later.
+  TMenuLook = class
+  private
+    Timer  : TTimer;
+    Safety : TTimer;
+    M      : TMenu16;
+    Line   : String;
+    procedure Tick(Sender : TObject);
+    procedure SafetyTick(Sender : TObject);
+  public
+    Opened, Ran, InMenu, SafetyFired : Boolean;
+    constructor Create(AMenu : TMenu16; const ALine : String; Delay : Integer);
+    destructor  Destroy; override;
+    procedure   Popped(Sender : TObject);
+  end;
+
+  // Told when the component it watches is freed.
+  TFreeWatch = class(TComponent)
+  protected
+    procedure Notification(AComponent : TComponent; Operation : TOperation); override;
+  public
+    Gone : Boolean;
+  end;
+
+constructor TMenuLook.Create(AMenu : TMenu16; const ALine : String; Delay : Integer);
+begin
+  inherited Create;
+  M:=AMenu;
+  Line:=ALine;
+  Timer:=TTimer.Create(nil);
+  Timer.Interval:=Delay;
+  Timer.OnTimer:=Tick;
+  Safety:=TTimer.Create(nil);
+  Safety.Interval:=4000;
+  Safety.OnTimer:=SafetyTick;
+end;
+
+destructor TMenuLook.Destroy;
+begin
+  Timer.Free;
+  Safety.Free;
+  inherited Destroy;
+end;
+
+procedure TMenuLook.Tick(Sender : TObject);
+begin
+  Timer.Enabled:=False;
+  InMenu:=MenuLoopOpen;
+  if Line<>'' then
+  begin
+    RunMenuLine(M,Line);
+    Ran:=True;
+  end
+  else EndMenu;
+end;
+
+procedure TMenuLook.SafetyTick(Sender : TObject);
+begin
+  Safety.Enabled:=False;
+  SafetyFired:=True;
+  EndMenu;
+end;
+
+procedure TMenuLook.Popped(Sender : TObject);
+begin
+  Opened:=True;
+end;
+
+procedure TFreeWatch.Notification(AComponent : TComponent; Operation : TOperation);
+begin
+  inherited Notification(AComponent,Operation);
+  if Operation=opRemove then Gone:=True;
+end;
+
+procedure Pump(Ms : Integer);
+var
+  T : QWord;
+begin
+  T:=GetTickCount64+QWord(Ms);
+  while GetTickCount64<T do
+  begin
+    Application.ProcessMessages;
+    Sleep(5);
+  end;
+end;
 
 ////////////////////////////////////////////////////////////////////////////////
 procedure TEuoMenuGroupTests.SetUp;
@@ -1597,9 +1722,467 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// "menu popup" / "menu item": menus.
+
+procedure TEuoMenuItemTests.SetUp;
+begin
+  Application.Initialize;
+  M:=TMenu16.Create;
+  M.ScriptStart;
+end;
+
+procedure TEuoMenuItemTests.TearDown;
+begin
+  M.Free;
+  Pump(120);   // entries freed while a menu was open go now
+end;
+
+function TEuoMenuItemTests.Res(const Line : String) : String;
+begin
+  M.MenuRes:='<unchanged>';
+  RunMenuLine(M,Line);
+  Result:=M.MenuRes;
+end;
+
+procedure TEuoMenuItemTests.Run(const Line : String);
+begin
+  RunMenuLine(M,Line);
+end;
+
+function TEuoMenuItemTests.Ctrl(const Name : String) : TControl;
+var
+  Cnt : Integer;
+begin
+  Result:=nil;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(M.RegistryCtrl(Cnt));
+  Fail(Name+' is not registered');
+end;
+
+function TEuoMenuItemTests.Has(const Name : String) : Boolean;
+var
+  Cnt : Integer;
+begin
+  Result:=False;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(True);
+end;
+
+function TEuoMenuItemTests.KindOf(const Name : String) : Integer;
+var
+  Cnt : Integer;
+begin
+  Result:=0;
+  for Cnt:=0 to M.RegistryCount-1 do
+    if M.RegistryName(Cnt)=Name then Exit(M.RegistryKind(Cnt));
+end;
+
+function TEuoMenuItemTests.Form(const Name : String) : TCustomForm;
+begin
+  AssertTrue(Name+' is a form', Ctrl(Name) is TCustomForm);
+  Result:=TCustomForm(Ctrl(Name));
+end;
+
+// The TMenuItem an item's stand-in owns.
+function TEuoMenuItemTests.ItemOf(const Name : String) : TMenuItem;
+begin
+  AssertTrue(Name+' owns its menu item', (Ctrl(Name).ComponentCount=1) and (Ctrl(Name).Components[0] is TMenuItem));
+  Result:=TMenuItem(Ctrl(Name).Components[0]);
+end;
+
+function TEuoMenuItemTests.PopupOf(const Name : String) : TPopupMenu;
+begin
+  AssertTrue(Name+' owns its popup', (Ctrl(Name).ComponentCount=1) and (Ctrl(Name).Components[0] is TPopupMenu));
+  Result:=TPopupMenu(Ctrl(Name).Components[0]);
+end;
+
+procedure TEuoMenuItemTests.TestCreate;
+var
+  F : TCustomForm;
+begin
+  Run('menu window size 300 150');
+  Run('menu item game form0 &Game');
+  F:=Form('form0');
+  AssertTrue('the first item makes the bar', F.Menu<>nil);
+  AssertEquals(1, F.Menu.Items.Count);
+  AssertEquals('&Game', F.Menu.Items[0].Caption);
+  AssertEquals('its kind', MT_ITEM, KindOf('game'));
+  AssertEquals('the inside stays', '150', Res('menu getprop form0 height'));
+  AssertEquals(150, F.ClientHeight);
+  Run('menu item new game New');
+  Run('menu item line game -');
+  Run('menu item quit game Quit');
+  AssertEquals('a sub-menu', 3, ItemOf('game').Count);
+  AssertTrue('a separator', ItemOf('line').IsLine);
+  AssertTrue('the bar has one item still', F.Menu.Items.Count=1);
+  Run('menu popup pm');
+  AssertEquals(MT_POPUP, KindOf('pm'));
+  Run('menu item one pm One');
+  AssertEquals('into the popup', 1, PopupOf('pm').Items.Count);
+  AssertEquals('One', Res('menu getprop one text'));
+  AssertEquals('a bar item''s parent', 'form0', Res('menu getprop game parent'));
+  AssertEquals('a sub-item''s', 'game', Res('menu getprop new parent'));
+  AssertEquals('a popup item''s', 'pm', Res('menu getprop one parent'));
+  AssertEquals('a popup''s: its form', 'form0', Res('menu getprop pm parent'));
+  Run('menu item empty form0');
+  AssertEquals('no text: an empty one', '', Res('menu getprop empty text'));
+end;
+
+procedure TEuoMenuItemTests.TestBadLinesCreateNothing;
+var
+  N : Integer;
+begin
+  N:=M.RegistryCount;
+  Run('menu item a');
+  Run('menu item b nosuch B');
+  Run('menu popup');
+  AssertEquals('nothing made', N, M.RegistryCount);
+  Run('menu button btn 0 0 50 20 Btn');
+  Run('menu item c btn C');
+  AssertFalse('a button is no owner', Has('c'));
+  AssertTrue('and no bar is made', Form('form0').Menu=nil);
+end;
+
+procedure TEuoMenuItemTests.TestTheInsideHeightStays;
+var
+  F : TCustomForm;
+  H : Integer;
+begin
+  Run('menu window size 300 150');
+  Run('menu status sb Ready');
+  F:=Form('form0');
+  H:=F.ClientHeight;
+  Run('menu item a form0 A');
+  AssertEquals('with a bar', H, F.ClientHeight);
+  AssertEquals('150', Res('menu getprop form0 height'));
+  AssertTrue('Windows has the bar', GetMenu(F.Handle)<>0);
+  Run('menu item b form0 B');
+  Run('menu setprop a text A much longer text');
+  Run('menu setprop b visible #false');
+  AssertEquals('after more changes', H, F.ClientHeight);
+  Run('menu window size 320 160');
+  AssertEquals('menu window size still sets the inside', '160', Res('menu getprop form0 height'));
+  Run('menu delete a');
+  Run('menu delete b');
+  AssertTrue('the last item takes the bar away', F.Menu=nil);
+  AssertTrue('in Windows too', GetMenu(F.Handle)=0);
+  AssertEquals('160', Res('menu getprop form0 height'));
+end;
+
+procedure TEuoMenuItemTests.TestValues;
+begin
+  Run('menu item game form0 Game');
+  Run('menu item opt game Options');
+  Run('menu set game Play');
+  AssertEquals('menu set and get: the text', 'Play', Res('menu get game'));
+  AssertEquals('Play', ItemOf('game').Caption);
+  Run('menu set opt A$B');
+  AssertEquals('"$" as written', 'A$B', Res('menu getprop opt text'));
+  Run('menu setprop opt text Settings');
+  AssertEquals('Settings', Res('menu get opt'));
+  AssertEquals('-1', Res('menu getprop opt enabled'));
+  Run('menu setprop opt enabled #false');
+  AssertFalse(ItemOf('opt').Enabled);
+  AssertEquals('0', Res('menu getprop opt enabled'));
+  Run('menu setprop opt visible #false');
+  AssertFalse(ItemOf('opt').Visible);
+  AssertEquals('0', Res('menu getprop opt visible'));
+  AssertEquals('0', Res('menu getprop opt checked'));
+  Run('menu setprop opt checked #true');
+  AssertTrue(ItemOf('opt').Checked);
+  AssertEquals('-1', Res('menu getprop opt checked'));
+  Run('menu setprop opt parent form0');
+  AssertEquals('parent is read only', 'game', Res('menu getprop opt parent'));
+end;
+
+procedure TEuoMenuItemTests.TestClicks;
+begin
+  Run('menu popup pm');
+  Run('menu item a pm A');
+  Run('menu item more pm More');
+  Run('menu item deep more Deeper');
+  M.SetMenuButton('N/A');
+  ItemOf('a').Click;
+  AssertEquals('a click writes its name', 'a', M.GetMenuButton);
+  M.SetMenuButton('N/A');
+  ItemOf('more').Click;
+  AssertEquals('an item with sub-items writes nothing', 'N/A', M.GetMenuButton);
+  ItemOf('deep').Click;
+  AssertEquals('deep', M.GetMenuButton);
+  Run('menu setprop a enabled #false');
+  M.SetMenuButton('N/A');
+  ItemOf('a').Click;
+  AssertEquals('a disabled one writes nothing', 'N/A', M.GetMenuButton);
+  Run('menu setprop a enabled #true');
+  Run('menu setprop a checked #true');
+  ItemOf('a').Click;
+  AssertTrue('a click leaves the check mark alone', ItemOf('a').Checked);
+  Run('menu item bar form0 Bar');
+  ItemOf('bar').Click;
+  AssertEquals('a menu-bar item too', 'bar', M.GetMenuButton);
+end;
+
+procedure TEuoMenuItemTests.TestDelete;
+var
+  W : TFreeWatch;
+begin
+  Run('menu item game form0 Game');
+  Run('menu item new game New');
+  Run('menu item deep new Deep');
+  W:=TFreeWatch.Create(nil);
+  try
+    ItemOf('deep').FreeNotification(W);
+    Run('menu delete game');
+    AssertFalse('with its sub-items', Has('game') or Has('new') or Has('deep'));
+    AssertTrue('their menu items are freed', W.Gone);
+  finally
+    W.Free;
+  end;
+  AssertTrue('the bar went with its last item', Form('form0').Menu=nil);
+
+  Run('menu popup pm');
+  Run('menu item one pm One');
+  Run('menu button b 10 10 60 20 B');
+  Run('menu setprop b popup pm');
+  AssertTrue(Ctrl('b').PopupMenu<>nil);
+  Run('menu delete pm');
+  AssertFalse(Has('pm') or Has('one'));
+  AssertTrue('a deleted popup detaches itself', Ctrl('b').PopupMenu=nil);
+  AssertEquals('', Res('menu getprop b popup'));
+  Run('menu item x form0 X');
+  Run('menu item y x Y');
+  Run('menu delete y');
+  AssertTrue('a sub-item alone', Has('x') and not Has('y'));
+  AssertEquals(0, ItemOf('x').Count);
+end;
+
+procedure TEuoMenuItemTests.TestFreedWithTheFormClearAndStart;
+begin
+  Run('menu form f2 0 0 200 100 Two');
+  Run('menu popup p2');
+  Run('menu item i2 p2 X');
+  Run('menu item b2 f2 Bar');
+  AssertEquals('a popup belongs to the form of the default parent', 'f2', Res('menu getprop p2 parent'));
+  Run('menu delete f2');
+  AssertFalse('deleted with the form', Has('p2') or Has('i2') or Has('b2'));
+  Run('menu setdef parent form0');
+  Run('menu window size 300 150');
+  Run('menu item a form0 A');
+  Run('menu popup pm');
+  Run('menu item one pm One');
+  Run('menu clear');
+  AssertFalse('menu clear', Has('a') or Has('pm') or Has('one'));
+  AssertTrue('form0 loses its bar', Form('form0').Menu=nil);
+  AssertEquals('and keeps its size', '150', Res('menu getprop form0 height'));
+  Run('menu item a form0 A');
+  M.ScriptStart;
+  AssertFalse('the next start', Has('a'));
+  AssertTrue(Form('form0').Menu=nil);
+end;
+
+procedure TEuoMenuItemTests.TestAttach;
+begin
+  Run('menu popup pm');
+  Run('menu item one pm One');
+  Run('menu button b 10 10 60 20 B');
+  AssertEquals('none as created', '', Res('menu getprop b popup'));
+  Run('menu setprop b popup pm');
+  AssertEquals('pm', Res('menu getprop b popup'));
+  AssertTrue(Ctrl('b').PopupMenu=PopupOf('pm'));
+  Run('menu setprop form0 popup pm');
+  AssertEquals('on a form', 'pm', Res('menu getprop form0 popup'));
+  Run('menu setprop b popup nosuch');
+  AssertEquals('a name that is no popup changes nothing', 'pm', Res('menu getprop b popup'));
+  Run('menu setprop b popup one');
+  AssertEquals('an item is no popup', 'pm', Res('menu getprop b popup'));
+  Run('menu setprop b popup');
+  AssertEquals('nothing after it detaches', '', Res('menu getprop b popup'));
+  AssertTrue(Ctrl('b').PopupMenu=nil);
+  Run('menu status sb Ready');
+  Run('menu setprop sb popup pm');
+  AssertEquals('a Reforged control too', 'pm', Res('menu getprop sb popup'));
+end;
+
+procedure TEuoMenuItemTests.TestRows;
+const
+  NotItem : array[0..9] of String = ('color', 'fontname', 'fontsize', 'fontcolor', 'left', 'top',
+    'width', 'height', 'tooltip', 'popup');
+  NotPopup : array[0..7] of String = ('text', 'color', 'enabled', 'visible', 'checked', 'left',
+    'width', 'popup');
+var
+  Cnt : Integer;
+begin
+  Run('menu popup pm');
+  Run('menu item one pm One');
+  for Cnt:=Low(NotItem) to High(NotItem) do
+    AssertEquals('an item has no '+NotItem[Cnt], '<unchanged>', Res('menu getprop one '+NotItem[Cnt]));
+  for Cnt:=Low(NotPopup) to High(NotPopup) do
+    AssertEquals('a popup has no '+NotPopup[Cnt], '<unchanged>', Res('menu getprop pm '+NotPopup[Cnt]));
+  Run('menu setdef parent pm');
+  Run('menu button b 0 0 40 20 B');
+  AssertEquals('a popup is no default parent', 'form0', Res('menu getprop b parent'));
+end;
+
+// On a shown window (the hand test's step 7): Windows enlarges the inside when the bar goes, and
+// LCL, which still thinks it is the size it was, must not be trusted to put it back. The window's
+// real client area is what counts.
+procedure TEuoMenuItemTests.TestTheBarGoesOnAShownWindow;
+var
+  F    : TCustomForm;
+  R    : TRect;
+  Look : TMenuLook;
+begin
+  // the hand test's lines, in its order: the bar made before the window is shown
+  Run('menu window title EuoMenuItemTests bar on a shown window');
+  Run('menu window size 320 150');
+  Run('menu button low 10 120 140 30 Low');
+  Run('menu item game form0 &Game');
+  Run('menu item new game &New');
+  Run('menu item line game -');
+  Run('menu item options game &Options');
+  Run('menu item fast options Fast');
+  Run('menu item quit game &Quit');
+  Run('menu item help form0 &Help');
+  Run('menu item about help &About');
+  Run('menu setprop new checked #true');
+  Run('menu setprop quit enabled #false');
+  Run('menu popup pm');
+  Run('menu item copy pm &Copy');
+  Run('menu show 300 300');
+  F:=Form('form0');
+  Pump(200);
+  if not F.Showing then
+  begin
+    Ignore('MENU form could not be shown in this session');
+    Exit;
+  end;
+  GetClientRect(F.Handle,R);
+  AssertEquals('with a bar: the inside as it was', 150, R.Bottom-R.Top);
+  AssertEquals('150', Res('menu getprop form0 height'));
+  Run('menu setprop new checked #false');
+  Run('menu set game &Play');
+  Run('menu setprop quit enabled #true');
+  Run('menu setprop help visible #false');
+  Pump(200);
+  GetClientRect(F.Handle,R);
+  AssertEquals('after the changes', 150, R.Bottom-R.Top);
+  Run('menu setprop form0 popup pm');
+  // as the hand test's user did: the menu bar opened (Alt+G) and the popup, each closed again
+  Look:=TMenuLook.Create(M,'',400);
+  try
+    SetForegroundWindow(F.Handle);
+    PostMessage(F.Handle,WM_SYSCOMMAND,SC_KEYMENU,Ord('p'));
+    Pump(800);
+  finally
+    Look.Free;
+  end;
+  Look:=TMenuLook.Create(M,'',300);
+  try
+    PopupOf('pm').PopUp(400,300);
+  finally
+    Look.Free;
+  end;
+  Pump(200);
+  Run('menu delete game');
+  // between two script lines LCL's idle redraws changed menu bars (RedrawMenus): a bar left with
+  // only a hidden item collapses, and the inside grows unless the bar was taken away at once
+  DrawMenuBar(F.Handle);
+  Pump(100);
+  GetClientRect(F.Handle,R);
+  AssertEquals('with only a hidden item left, still the inside as it was', 150, R.Bottom-R.Top);
+  Run('menu delete help');
+  Pump(200);
+  AssertTrue('the bar is gone', GetMenu(F.Handle)=0);
+  GetClientRect(F.Handle,R);
+  AssertEquals('the window is shorter by it: the inside as it was', 150, R.Bottom-R.Top);
+  AssertEquals('150', Res('menu getprop form0 height'));
+  Run('menu item again form0 Again');
+  Pump(200);
+  GetClientRect(F.Handle,R);
+  AssertEquals('a bar again: still the inside as it was', 150, R.Bottom-R.Top);
+end;
+
+// What a user does: a right-click on the control (Windows' WM_CONTEXTMENU), and on a control of a
+// form that has the popup. A timer closes the menu.
+procedure TEuoMenuItemTests.TestRightClickOpensThePopup;
+var
+  Look : TMenuLook;
+  B    : TWinControl;
+  F    : TCustomForm;
+  Pt   : TPoint;
+begin
+  Run('menu window title EuoMenuItemTests right-click');
+  Run('menu button b 10 10 80 25 B');
+  Run('menu popup pm');
+  Run('menu item one pm One');
+  Run('menu setprop b popup pm');
+  Run('menu show 300 300');
+  Pump(200);
+  B:=TWinControl(Ctrl('b'));
+  F:=GetParentForm(B);
+  if (F=nil) or not F.Showing then
+  begin
+    Ignore('MENU form could not be shown in this session');
+    Exit;
+  end;
+  Pt:=B.ClientToScreen(Point(5,5));
+  Look:=TMenuLook.Create(M,'',300);
+  try
+    PopupOf('pm').OnPopup:=Look.Popped;
+    SendMessage(B.Handle,WM_CONTEXTMENU,WPARAM(B.Handle),MAKELPARAM(Pt.X,Pt.Y));
+    AssertTrue('a right-click on the control opens its popup', Look.Opened);
+    AssertTrue('the menu was open', Look.InMenu);
+  finally
+    PopupOf('pm').OnPopup:=nil;
+    Look.Free;
+  end;
+  Run('menu setprop b popup');
+  Run('menu setprop form0 popup pm');
+  Look:=TMenuLook.Create(M,'',300);
+  try
+    PopupOf('pm').OnPopup:=Look.Popped;
+    SendMessage(B.Handle,WM_CONTEXTMENU,WPARAM(B.Handle),MAKELPARAM(Pt.X,Pt.Y));
+    AssertTrue('a right-click on a control opens its form''s popup', Look.Opened);
+  finally
+    PopupOf('pm').OnPopup:=nil;
+    Look.Free;
+  end;
+end;
+
+// A script's line runs inside an open menu (Windows' menu loop dispatches LCL's wake-up message):
+// "menu delete" of the open popup takes it out of the registry at once and closes the menu, and the
+// popup is freed once the menu has closed.
+procedure TEuoMenuItemTests.TestDeleteWhileItIsOpen;
+var
+  Look : TMenuLook;
+  W    : TFreeWatch;
+  PM   : TPopupMenu;
+begin
+  Run('menu popup pm');
+  Run('menu item one pm One');
+  PM:=PopupOf('pm');
+  W:=TFreeWatch.Create(nil);
+  Look:=TMenuLook.Create(M,'menu delete pm',300);
+  try
+    PM.FreeNotification(W);
+    PM.PopUp(400,300);   // returns when the menu has closed
+    AssertTrue('the line ran inside the open menu', Look.Ran and Look.InMenu);
+    AssertFalse('out of the registry at once', Has('pm') or Has('one'));
+    AssertFalse('the delete closed the menu', Look.SafetyFired);
+    Pump(300);
+    AssertTrue('freed once the menu closed', W.Gone);
+  finally
+    Look.Free;
+    W.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
 initialization
   RegisterTest(TEuoMenuGroupTests);
   RegisterTest(TEuoMenuTabsTests);
   RegisterTest(TEuoMenuProgressTests);
   RegisterTest(TEuoMenuStatusTests);
+  RegisterTest(TEuoMenuItemTests);
 end.

@@ -1,0 +1,130 @@
+; menu-menus-hand-test.euo -- hand test of MENU ITEM and MENU POPUP, menu bars and popup menus
+; (EasyUO Reforged, 1.6 logic). No client needed. Run it in the editor (Play) and follow the lines
+; in the Output panel: each step says what to do or look at, then waits up to three minutes for a
+; click on a menu item, or for Yes or No in the menu window. Every check logs PASS or FAIL; the
+; last line gives the totals.
+;
+; The main window is 320 x 150 inside, with a button "Low" right at the bottom of that space (top
+; 120, 30 high): it must stay whole when the menu bar comes and goes.
+
+menu reforge mode 1.6
+
+set %pass 0
+set %fail 0
+
+menu Clear
+menu Window Title menu menus hand test
+menu Window Size 320 150
+menu Button yes 10 10 80 25 Yes
+menu Button no 100 10 80 25 No
+menu Button target 10 50 140 25 Right-click me
+menu Button low 10 120 140 30 Low - stays whole
+menu Item game form0 &Game
+menu Item new game &New
+menu Item line game -
+menu Item options game &Options
+menu Item fast options Fast
+menu Item slow options Slow
+menu Item quit game &Quit
+menu Item help form0 &Help
+menu Item about help &About
+menu SetProp new checked #true
+menu SetProp quit enabled #false
+menu Popup pm
+menu Item copy pm &Copy
+menu Item paste pm &Paste
+menu SetProp target popup pm
+menu Show
+
+; what the script reads back, before anyone clicks
+menu GetProp form0 height
+gosub check height_is_the_inside #MenuRes 150
+menu Get game
+gosub check get_reads_the_text #MenuRes &Game
+menu GetProp new checked
+gosub check checked_read_back #MenuRes -1
+menu GetProp options parent
+gosub check a_sub_menu_parent #MenuRes game
+menu GetProp target popup
+gosub check popup_attached #MenuRes pm
+menu Item bad target Bad
+menu Get bad
+gosub check a_button_is_no_owner #MenuRes N/A
+
+log STEP 1 - Look at the window: a menu bar with Game and Help. The Low button is whole at the
+log bottom and nothing is cut off. Click Yes if so - No if not.
+gosub ask the_bar_and_the_inside
+
+log STEP 2 - Open Game: New has a check mark - a separator line - Options has an arrow - Quit is
+log greyed out. Then click New.
+gosub click a_click_writes_its_name new
+
+log STEP 3 - Open Game and point at Options: Fast and Slow open beside it. Click Slow.
+gosub click a_sub_item slow
+
+log STEP 4 - Right-click the button "Right-click me": a menu with Copy and Paste opens. Click Paste.
+gosub click a_popup_item paste
+
+menu SetProp new checked #false
+menu Set game &Play
+menu SetProp quit enabled #true
+menu SetProp help visible #false
+menu GetProp form0 height
+gosub check height_after_changes #MenuRes 150
+log STEP 5 - The bar now shows Play only (Help is hidden). Play opens New with no check mark and
+log Quit is no longer greyed. Click Yes if so - No if not.
+gosub ask the_changes_show
+
+menu SetProp target popup
+menu SetProp form0 popup pm
+log STEP 6 - Right-click the Low button (it has no popup of its own now): the window's popup opens.
+log Click Copy.
+gosub click the_window_popup copy
+
+menu Delete game
+menu Delete help
+menu GetProp form0 height
+gosub check height_without_a_bar #MenuRes 150
+log STEP 7 - The menu bar is gone and the window is shorter by it: the Low button is still whole at
+log the bottom. Click Yes if so - No if not.
+gosub ask the_bar_goes
+
+menu Hide
+log menu menus hand test: %pass passed and %fail failed
+halt
+
+sub check
+  if %2 = %3
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 expected %3 got %2
+  }
+return
+
+; Waits for Yes or No in the menu window; anything else counts as No.
+sub ask
+  set #MenuButton N/A
+  waitfor #MenuButton <> N/A 180s
+  if #MenuButton = yes
+  {
+    set %pass %pass + 1
+    log PASS %1
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %1 answer #MenuButton
+  }
+return
+
+; Waits for a click on a menu item and checks which one it was.
+sub click
+  set #MenuButton N/A
+  waitfor #MenuButton <> N/A 180s
+  gosub check %1 #MenuButton %2
+return

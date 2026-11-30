@@ -143,7 +143,37 @@ function  ColorFromVcl(C : Integer) : TColor;
 procedure SetMemoValues(M : TMemo; Values : TStrings);
 procedure MemoValues(M : TMemo; Values : TStrings);
 
+// Port addition (the 1.6 logic's menus, and EUOCli): a menu bar or a popup menu of this thread is
+// open, so Windows' modal menu loop runs below the caller (it goes on dispatching posted messages
+// and timer ticks, but a host's own loop does not run until the menu closes).
+function  MenuLoopOpen : Boolean;
+
 implementation
+
+type
+  TGUIThreadInfo_ = record
+    cbSize        : DWORD;
+    flags         : DWORD;
+    hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret : HWND;
+    rcCaret       : TRect;
+  end;
+
+const
+  GUI_INMENUMODE_    = $4;
+  GUI_POPUPMENUMODE_ = $10;
+
+function GetGUIThreadInfo_(idThread : DWORD; var Info : TGUIThreadInfo_) : BOOL; stdcall;
+  external 'user32.dll' name 'GetGUIThreadInfo';   // not in FPC's Windows unit
+
+function MenuLoopOpen : Boolean;
+var
+  GI : TGUIThreadInfo_;
+begin
+  FillChar(GI,SizeOf(GI),0);
+  GI.cbSize:=SizeOf(GI);
+  Result:=GetGUIThreadInfo_(GetCurrentThreadId,GI) and
+    ((GI.flags and (GUI_INMENUMODE_ or GUI_POPUPMENUMODE_))<>0);
+end;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Added during this migration -- not present in (or needed by) the original

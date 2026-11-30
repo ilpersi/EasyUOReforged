@@ -89,6 +89,9 @@ type
                   Color : TColor) : TMdFrame;
     function    ParentRect(C : TMdComponent) : TRect;
     function    Room : Integer;
+    function    HasBar : Boolean;
+    function    BarRect(C : TMdComponent; out R : TRect) : Boolean;
+    procedure   PaintBar;
     function    ClientShift(C : TMdComponent) : TPoint;
     function    ClientOriginIn(C : TMdComponent) : TPoint;
     function    ClientArea(C : TMdComponent) : TRect;
@@ -130,13 +133,16 @@ type
     function    ViewRect(C : TMdComponent) : TRect;
     procedure   Nudge(DX, DY : Integer; Resize : Boolean);
     procedure   ShowPageOf(C : TMdComponent);
+    function    SurfaceTop : Integer;
     property    FormComponent : TMdComponent read FForm;
   end;
 
 const
-  TitleH = 24;
+  TitleH = 24;      // the title bar the canvas draws; a form's menu bar strip comes below it
+  BarMargin = 7;    // the space each side of a menu-bar item's text, as Windows leaves it
 
 procedure MakeHitTransparent(W : TWinControl);
+function  BarPrefixFlag : Cardinal;
 
 implementation
 
@@ -296,10 +302,10 @@ begin
   F:=FEngine.FormWindow(FForm);
   if F=nil then Exit;
   FSurface:=F.Surface;
-  SetBounds(Left,Top,F.ClientWidth,F.ClientHeight+TitleH);
+  SetBounds(Left,Top,F.ClientWidth,F.ClientHeight+SurfaceTop);
   FSurface.Align:=alNone;
   FSurface.Parent:=Self;
-  FSurface.SetBounds(0,TitleH,F.ClientWidth,F.ClientHeight);
+  FSurface.SetBounds(0,SurfaceTop,F.ClientWidth,F.ClientHeight);
   TPanel(FSurface).ParentColor:=False;
   TPanel(FSurface).Color:=F.Color;
   TPanel(FSurface).OnPaint:=PaintGrid;
@@ -352,6 +358,58 @@ begin
   Canvas.TextRect(Rect(8,0,Width-30,TitleH),8,0,FForm.Text+'   ('+FForm.Name+')',TS);
   Canvas.TextRect(Rect(Width-22,0,Width,TitleH),Width-18,0,'×',TS);
   Canvas.Brush.Style:=bsSolid;
+  PaintBar;
+end;
+
+// How a menu-bar item's '&' is drawn, as the real window draws it: Windows shows the underline
+// under the letter after it only when its "underline access keys" setting is on (off by default:
+// then only once Alt is pressed, which the canvas never sees); the '&' itself never shows.
+function BarPrefixFlag : Cardinal;
+var
+  Cues : BOOL;
+begin
+  Cues:=False;
+  if SystemParametersInfo(SPI_GETKEYBOARDCUES,0,@Cues,0) and Cues then Result:=0
+  else Result:=DT_HIDEPREFIX;
+end;
+
+// The menu bar strip (see SurfaceTop): its visible items, the selected ones highlighted, the
+// letter after '&' underlined only when Windows shows such underlines (BarPrefixFlag).
+procedure TMdFormView.PaintBar;
+var
+  Cnt : Integer;
+  R   : TRect;
+  C   : TMdComponent;
+  S   : UnicodeString;
+begin
+  if not HasBar then Exit;
+  Canvas.Brush.Color:=clMenuBar;
+  Canvas.FillRect(Rect(0,TitleH,Width,SurfaceTop-1));
+  Canvas.Pen.Color:=clBtnShadow;
+  Canvas.Line(0,SurfaceTop-1,Width,SurfaceTop-1);
+  for Cnt:=0 to FForm.ChildCount-1 do
+  begin
+    C:=FForm.Child(Cnt);
+    if not BarRect(C,R) then Continue;
+    Canvas.Font.Assign(Screen.MenuFont);
+    if FSel.IndexOf(C)>=0 then
+    begin
+      Canvas.Brush.Color:=clHighlight;
+      Canvas.FillRect(R);
+      Canvas.Font.Color:=clHighlightText;
+    end
+    else
+    begin
+      Canvas.Brush.Color:=clMenuBar;
+      if C.Enabled then Canvas.Font.Color:=clMenuText else Canvas.Font.Color:=clGrayText;
+    end;
+    S:=UTF8Decode(C.Text);
+    SetBkMode(Canvas.Handle,TRANSPARENT);
+    SetTextColor(Canvas.Handle,ColorToRGB(Canvas.Font.Color));
+    DrawTextW(Canvas.Handle,PWideChar(S),Length(S),R,DT_CENTER or DT_VCENTER or DT_SINGLELINE or
+      BarPrefixFlag);
+  end;
+  Canvas.Brush.Style:=bsSolid;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -361,7 +419,7 @@ var
   P    : TMdComponent;
   Ctrl : TControl;
 begin
-  Result:=Point(0,TitleH);
+  Result:=Point(0,SurfaceTop);
   P:=C.Parent;
   while (P<>nil) and not P.IsForm do
   begin
@@ -393,7 +451,7 @@ end;
 // A container's client origin in the view.
 function TMdFormView.ClientOriginIn(C : TMdComponent) : TPoint;
 begin
-  if C.IsForm then Result:=Point(0,TitleH)
+  if C.IsForm then Result:=Point(0,SurfaceTop)
   else Result:=Add(ViewRect(C).TopLeft,ClientShift(C));
 end;
 
@@ -433,7 +491,7 @@ end;
 function TMdFormView.ViewRect(C : TMdComponent) : TRect;
 begin
   Result:=ParentRect(C);
-  if C.IsForm then OffsetRect(Result,0,TitleH)
+  if C.IsForm then OffsetRect(Result,0,SurfaceTop)
   else OffsetRect(Result,Offset(C).X,Offset(C).Y);
 end;
 
@@ -448,6 +506,7 @@ begin
   begin
     C:=Container.Child(Cnt);
     if C.Row.OnTabs and (Container.Shown<>C) then Continue;   // a page not shown
+    if C.Row.NonVisual then Continue;                         // a popup or an item
     R:=ParentRect(C);
     if not PtInRect(R,P) then Continue;
     if C.IsContainer then
@@ -460,12 +519,68 @@ begin
   Result:=nil;
 end;
 
-// The component under a view point: the deepest one, else the form (nil on the title bar).
+// The component under a view point: the deepest one, else the form; on the menu bar strip, the
+// item there, else the form (nil on the title bar).
 function TMdFormView.ComponentAt(P : TPoint) : TMdComponent;
+var
+  Cnt : Integer;
+  R   : TRect;
 begin
   if P.Y<TitleH then Exit(nil);
-  Result:=HitIn(FForm,Sub(P,Point(0,TitleH)));
+  if P.Y<SurfaceTop then
+  begin
+    for Cnt:=0 to FForm.ChildCount-1 do
+      if BarRect(FForm.Child(Cnt),R) and PtInRect(R,P) then Exit(FForm.Child(Cnt));
+    Exit(FForm);
+  end;
+  Result:=HitIn(FForm,Sub(P,Point(0,SurfaceTop)));
   if Result=nil then Result:=FForm;
+end;
+
+// The form's menu bar strip, under the title bar, when it has items: the real bar is outside the
+// form's inside (Windows' non-client area), which is all the canvas hosts, so it is drawn here.
+function TMdFormView.SurfaceTop : Integer;
+begin
+  Result:=TitleH;
+  if HasBar then Inc(Result,GetSystemMetrics(SM_CYMENU)+1);
+end;
+
+// As in the script: the bar is there while one of its items shows.
+function TMdFormView.HasBar : Boolean;
+var
+  Cnt : Integer;
+begin
+  for Cnt:=0 to FForm.ChildCount-1 do
+    if (FForm.Child(Cnt).TypeId=mdtItem) and FForm.Child(Cnt).Visible then Exit(True);
+  Result:=False;
+end;
+
+// Where a visible menu-bar item is drawn on the strip, as Windows lays a bar out: its text, in the
+// menu font, with a margin each side. False for anything else.
+function TMdFormView.BarRect(C : TMdComponent; out R : TRect) : Boolean;
+var
+  Cnt : Integer;
+  X   : Integer;
+  W   : Integer;
+  It  : TMdComponent;
+begin
+  R:=Rect(0,0,0,0);
+  Result:=False;
+  if (C.Parent<>FForm) or (C.TypeId<>mdtItem) or not C.Visible then Exit;
+  Canvas.Font.Assign(Screen.MenuFont);
+  X:=0;
+  for Cnt:=0 to FForm.ChildCount-1 do
+  begin
+    It:=FForm.Child(Cnt);
+    if (It.TypeId<>mdtItem) or not It.Visible then Continue;
+    W:=Canvas.TextWidth(StringReplace(It.Text,'&','',[rfReplaceAll]))+2*BarMargin;
+    if It=C then
+    begin
+      R:=Rect(X,TitleH,X+W,SurfaceTop-1);
+      Exit(True);
+    end;
+    Inc(X,W);
+  end;
 end;
 
 // The form, panel or group box a point drops into, leaving out Skip and what is inside it.
@@ -489,7 +604,7 @@ function TMdFormView.ContainerAt(P : TPoint; Skip : TMdComponent) : TMdComponent
   end;
 
 begin
-  Result:=Find(FForm,Sub(P,Point(0,TitleH)));
+  Result:=Find(FForm,Sub(P,Point(0,SurfaceTop)));
 end;
 
 // On a page its tab control does not show, or inside one.
@@ -664,7 +779,7 @@ begin
     for Cnt:=0 to FSel.Count-1 do
     begin
       C:=TMdComponent(FSel[Cnt]);
-      if (C.FormOf<>FForm) or OnHiddenPage(C) then Continue;
+      if (C.FormOf<>FForm) or OnHiddenPage(C) or C.Row.NonVisual then Continue;   // an item: PaintBar
       R:=ViewRect(C);
       Hand:=nil;
       if FSel.Count=1 then
@@ -677,6 +792,8 @@ begin
   end;
   for Cnt:=FrameUsed to Frames.Count-1 do
     if TMdFrame(Frames[Cnt]).Visible then TMdFrame(Frames[Cnt]).Visible:=False;
+  // the menu bar strip shows the items selected
+  if HasBar then InvalidateRect(Handle,Rect(0,TitleH,Width,SurfaceTop),False);
   // the title bar's colour says whether the form is selected
   if (FSel.IndexOf(FForm)>=0)<>TitleSel then
   begin
@@ -720,7 +837,7 @@ begin
   for Cnt:=0 to C.Parent.ChildCount-1 do
   begin
     S:=C.Parent.Child(Cnt);
-    if FSel.IndexOf(S)>=0 then Continue;
+    if (FSel.IndexOf(S)>=0) or S.Row.NonVisual then Continue;
     SetLength(Result,Length(Result)+1);
     Result[High(Result)]:=ParentRect(S);
   end;
@@ -736,8 +853,8 @@ begin
   begin
     F:=FEngine.FormWindow(C);
     if F=nil then Exit;
-    FSurface.SetBounds(0,TitleH,R.Right-R.Left,R.Bottom-R.Top);
-    SetBounds(Left,Top,R.Right-R.Left,R.Bottom-R.Top+TitleH);
+    FSurface.SetBounds(0,SurfaceTop,R.Right-R.Left,R.Bottom-R.Top);
+    SetBounds(Left,Top,R.Right-R.Left,R.Bottom-R.Top+SurfaceTop);
     Exit;
   end;
   Ctrl:=FEngine.Control(C);
@@ -768,7 +885,9 @@ begin
     Placing:=False;
     Box:=ContainerAt(P,nil);
     OnTab:=False;
-    if MdTypeRows[PlaceType].Docked then
+    if MdTypeRows[PlaceType].NonVisual then
+      Box:=FForm   // a popup: on this form, wherever it was clicked
+    else if MdTypeRows[PlaceType].Docked then
     begin
       // a status bar: at the bottom of this form, wherever it was clicked; one per form
       Box:=FForm;
@@ -937,7 +1056,7 @@ begin
       SetLive(Dragged[Cnt],MovedRect(Starts[Cnt],Edges,DX,DY));
   UpdateMarks;
   MarkUsed:=0;
-  if C.IsForm then Off:=Point(0,TitleH) else Off:=Offset(C);
+  if C.IsForm then Off:=Point(0,SurfaceTop) else Off:=Offset(C);
   for Cnt:=0 to High(G) do
     if G[Cnt].Vertical then Mark(Rect(Off.X+G[Cnt].Pos,0,Off.X+G[Cnt].Pos+1,Height),GuideCol)
     else Mark(Rect(0,Off.Y+G[Cnt].Pos,Width,Off.Y+G[Cnt].Pos+1),GuideCol);
@@ -960,6 +1079,7 @@ begin
     for Cnt:=0 to FForm.ChildCount-1 do
     begin
       C:=FForm.Child(Cnt);
+      if C.Row.NonVisual then Continue;
       R:=ViewRect(C);
       if IntersectRect(R,R,M) and (FSel.IndexOf(C)<0) then FSel.Add(C);
     end;

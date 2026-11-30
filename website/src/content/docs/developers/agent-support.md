@@ -225,6 +225,12 @@ The host's part: **the main thread keeps pumping the LCL message loop** while a 
 its windows there, through `TThread.Synchronize`) and calls `Tick`, which notices how the run ends. The
 timeout counts the time the script runs, not the time it sits paused.
 
+While a menu bar or a popup of a `menu` window is open, Windows runs its own menu loop instead of the
+host's. The script goes on, because its `menu` lines run inside that loop. The host's `Tick` and Ctrl+C
+check, however, wait until the menu closes. So `TRunSession` keeps a timer, which the menu loop goes on
+dispatching. It closes the open menu once the time is up, the script has stopped, or the host's `EndFlag`
+(`clirun`'s `CliInterrupted`) is set. `TestAnOpenPopupStillEndsTheRun` holds a popup open to prove it.
+
 ### The rules that are not yours to tune
 
 These are the owner's decisions. Don't loosen one to make something else easier: open an issue first.

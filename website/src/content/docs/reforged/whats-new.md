@@ -136,6 +136,14 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
   window's `height` still means the space above it. [`menu Set`](/commands/menu/set/) /
   [`menu Get`](/commands/menu/get/) change and read its text, and `color` and the font style it. It belongs
   to the 1.6 `menu` only.
+- **[`menu Item`](/commands/menu/item/) and [`menu Popup`](/commands/menu/popup/)**: menus for menu windows.
+  - Items go on a window's menu bar (the window keeps its inside size and grows by the bar), in a popup, or
+    under another item as a sub-menu, with separators.
+  - A click on an item puts its name in [`#MenuButton`](/variables/menubutton/).
+  - `text`, `enabled`, `visible` and `checked` change them.
+  - `menu SetProp {control} popup {name}` makes a right-click on a control or a window open a popup.
+
+  They belong to the 1.6 `menu` only.
 - **[`#ReforgedVer`](/variables/reforgedver/)**: the build version of EasyUO Reforged.
   [`#EUOVer`](/variables/euover/) still returns `1_50_00`, so existing version checks keep working.
 

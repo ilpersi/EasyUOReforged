@@ -528,7 +528,7 @@ begin
     begin
       Types.Clear;
       for T:=Low(TMdType) to High(TMdType) do
-        if (T<>mdtForm) and (MdTypeRows[T].Reforged=Added) then
+        if (T<>mdtForm) and not MdTypeRows[T].OffPalette and (MdTypeRows[T].Reforged=Added) then
           Types.AddObject(MdTypeRows[T].Name,TObject(PtrInt(Ord(T))));
       Types.Sort;
       if Added and (Types.Count>0) then
@@ -601,6 +601,8 @@ begin
 end;
 
 procedure TMdMainForm.MenuHandler(Tag : Integer);
+var
+  Cnt : Integer;
 begin
   case Tag of
     TAG_NEW       : DoNew;
@@ -614,7 +616,10 @@ begin
     TAG_DELETE    : DoDelete;
     TAG_SELALL    : if ActiveView<>nil then
                     begin
-                      Sel.Assign(ActiveView.FormComponent.Children);
+                      Sel.Clear;
+                      for Cnt:=0 to ActiveView.FormComponent.ChildCount-1 do
+                        if not ActiveView.FormComponent.Child(Cnt).Row.NonVisual then
+                          Sel.Add(ActiveView.FormComponent.Child(Cnt));   // not its popups and bar
                       SelectionChanged;
                     end;
     TAG_NEWFORM   : DoNewForm;

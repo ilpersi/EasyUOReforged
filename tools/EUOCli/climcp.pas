@@ -668,6 +668,7 @@ begin
     // The run before this one stays (its variables can still be read) until the new one
     // has really started.
     Fresh:=TRunSession.Create;
+    Fresh.EndFlag:=@CliInterrupted;   // Ctrl+C closes an open menu too (clisession.pas's header)
     if not Fresh.Start(Script,Opt,Blocked,Err,NoClient) then
     begin
       Fresh.Free;

@@ -36,6 +36,7 @@ type
     procedure TestStartPageFollowsItsPage;
     procedure TestProgressBar;
     procedure TestStatusBar;
+    procedure TestMenus;
     procedure TestCloneIsDeepAndEqual;
     procedure TestPropertiesFromEuoMenu16;
     procedure TestEveryKindHasARow;
@@ -358,6 +359,61 @@ begin
   AssertFalse('not onto a form that has one', Doc.CanMoveTo(S,F2));
 end;
 
+// Menus: a popup is a child of its form, items of their form (its bar), popup or item; they never
+// move (the Items dialog edits them); a control names a popup, and the name follows a rename and
+// goes with the popup; clones keep it.
+procedure TMenuDesignerModelTests.TestMenus;
+var
+  P, I, Sub, B, F2 : TMdComponent;
+  D                : TMdDocument;
+  L                : TStringList;
+begin
+  P:=Doc.Add(mdtPopup,Doc.Form0,30,40,'');
+  AssertEquals('popup1', P.Name);
+  AssertEquals('no position', 0, P.Left);
+  AssertTrue('not on the canvas', P.Row.NonVisual and MdFixed(P.Row));
+  I:=Doc.Add(mdtItem,Doc.Form0,0,0,'');
+  AssertEquals('item1', I.Name);
+  AssertEquals('its text, as created', 'item1', I.Text);
+  Sub:=Doc.Add(mdtItem,I,0,0,'sub');
+  AssertTrue(Sub.Parent=I);
+  B:=Doc.Add(mdtButton,Doc.Form0,10,10,'b');
+  F2:=Doc.AddForm('f2');
+  AssertFalse('a popup never moves', Doc.CanMoveTo(P,F2));
+  AssertFalse('an item never moves', Doc.CanMoveTo(I,F2));
+  AssertFalse('nothing goes into an item', Doc.CanMoveTo(B,I));
+  AssertTrue('every control can name a popup', MdTypeHasProp(mdtButton,'popup'));
+  AssertTrue('a form too', MdTypeHasProp(mdtForm,'popup'));
+  AssertFalse('an item has no position', MdTypeHasProp(mdtItem,'left'));
+  AssertFalse('nor a colour', MdTypeHasProp(mdtItem,'color'));
+  AssertTrue(MdTypeHasProp(mdtItem,'checked'));
+  AssertFalse('a popup has no text', MdTypeHasProp(mdtPopup,'text'));
+  L:=TStringList.Create;
+  try
+    Doc.PopupsOf(Doc.Form0,L);
+    AssertEquals('popup1', L.CommaText);
+    Doc.PopupsOf(F2,L);
+    AssertEquals('', L.CommaText);
+  finally
+    L.Free;
+  end;
+  B.Popup:='popup1';
+  Doc.Form0.Popup:='popup1';
+  D:=Doc.Clone;
+  try
+    AssertEquals('cloned', DumpComponent(B), DumpComponent(D.FindName('b')));
+    AssertTrue('the dump has it', Pos('popup="popup1"',DumpComponent(B))>0);
+  finally
+    D.Free;
+  end;
+  Doc.RenameRefs('popup1','pm');
+  AssertEquals('a rename follows', 'pm', B.Popup);
+  P.Name:='pm';
+  Doc.Remove(P);
+  AssertEquals('a removed popup leaves the control', '', B.Popup);
+  AssertEquals('and the form', '', Doc.Form0.Popup);
+end;
+
 procedure TMenuDesignerModelTests.TestCloneIsDeepAndEqual;
 var
   Dup  : TMdDocument;
@@ -435,7 +491,7 @@ begin
     Kinds:=Kinds or MdTypeRows[T].Kind;
   AssertEquals('every control kind', MT_FORM or MT_PANEL or MT_TEXT or MT_BUTTON or MT_EDIT or
     MT_CHECK or MT_RADIO or MT_COMBO or MT_LIST or MT_IMAGE or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS or
-    MT_STATUS, Kinds);
+    MT_STATUS or MT_POPUP or MT_ITEM, Kinds);
 end;
 
 procedure TMenuDesignerModelTests.TestTypeByName;

@@ -443,7 +443,20 @@ const
     '6AoqehEs4QZoPDfAg8KhOAIWX1NRxw1IVnUhHQwpNZsmdFeU8NVkxLzkfTGBiOAzodfrPwGYAiwP' +
     'zd71YfNEn9fhJhARtNZt01VVkec5WutBgN0lvm0Xajb+DsYFiOPYL0ApRVmW/gDGGIqicAvoahER' +
     '0jR1C+hqUUoRRZFbQFeLM0U2Lc4U2bQ4U2TT4kxRXdetCts8CACQZVnvDO9/sDomp89qDtcHkHzL' +
-    'BqCRyR0g+D/9vrwAPkFiujUD5NQAAAAASUVORK5CYII=');
+    'BqCRyR0g+D/9vrwAPkFiujUD5NQAAAAASUVORK5CYII=',
+    // popup (tpopupmenu)
+    'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAACXBIWXMAAA7DAAAOwwHHb6hkAAAA' +
+    'GXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAAaFJREFUSIndlTFIAlEYx7+nJ51R' +
+    'kMvdUBAOCS0GNRTX0uK1tDbo4ODYEG2NDVHU2uAkhA4qCWHR0m1CFIJDHk4uV3BDYMtxw6k8/RpC' +
+    'sDu77k4E6Q/f8t73vh//x/e+RxARJinfRKv/CwBjXti76qub4R51criq+JmHQ9+SK8BmuEePd3HZ' +
+    'CeDysff+1yVYAANJkmRZE0XRCdcZwEsxV4BRDryAp8eBV+D0OBiGyrIM0WjUG4AAAiJCLBazJA8G' +
+    'Y7PZhEAgAARW3QMi8x8LjUbL9hDP8wAAsOKr8QCCPQERf8Tpfeet3W6jXVQqFUREfHqp0WKxeGCu' +
+    'MRwWBwgECHH2kre3NvzP/c5JoVAw4vH49SgDY3eRIAhct9s9z+fzWiKRuDXvjz2uKaXAcdwspfQi' +
+    'nU7PmfctDqqKn/mekr9rfQYWW61PhmEYCAZZqNfrr8lkcgcALP8v8fInZ7NZhWXZm1AotC+KYliS' +
+    'JEVV1bVUKqVbku06wCYIIkKpVLozDANlWe7mcrkjR13kUAgAoGnaWblcjiBiRtf1zKhET1fkRl+l' +
+    'tBkZNLQ20wAAAABJRU5ErkJggg==',
+    // item: not on the palette
+    '');
 
 ////////////////////////////////////////////////////////////////////////////////
 procedure LoadMdIcons(AList : TImageList);

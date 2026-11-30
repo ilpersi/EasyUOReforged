@@ -58,6 +58,8 @@ type
     procedure TestTabsOnTheCanvas;
     procedure TestStatusOnTheCanvas;
     procedure TestFontDialogColour;
+    procedure TestMenusOnTheCanvas;
+    procedure TestBarUnderlinesAsWindowsDoes;
   end;
 
 implementation
@@ -583,7 +585,7 @@ begin
       end;
     N:=0;
     for T:=Low(TMdType) to High(TMdType) do
-      if T<>mdtForm then Inc(N);
+      if (T<>mdtForm) and not MdTypeRows[T].OffPalette then Inc(N);   // menu items: the Items dialog
     AssertEquals('one button per kind of control', N, L.Count);
     Room:=TSpeedButton(L[0]).Parent.Width-GetSystemMetrics(SM_CXVSCROLL);
     S:='';
@@ -956,6 +958,64 @@ begin
   Pick('status1');
   V:=View(0);
   AssertEquals('the bar is still below it', TitleH+H+30, V.ViewRect(Picked).Top);
+end;
+
+// Menus on the canvas: a form with menu-bar items gets the bar drawn under its title bar, the
+// inside moving down by it; a click on an item there selects it; a palette popup clicked anywhere
+// goes onto the form, listed in the tree; Select all leaves the menus out.
+procedure TMenuDesignerMainTests.TestMenusOnTheCanvas;
+var
+  V : TMdFormView;
+  R : TRect;
+  N : TTreeNode;
+  Y : Integer;
+begin
+  ApplyScript(['menu reforge mode 1.6','menu window size 300 150','menu button b 10 10 60 25 B',
+    'menu item game form0 &Game','menu item new game New','menu item help form0 Help']);
+  V:=View(0);
+  AssertEquals('the bar under the title bar', TitleH+GetSystemMetrics(SM_CYMENU)+1, V.SurfaceTop);
+  Pick('b');
+  R:=V.ViewRect(Picked);
+  AssertEquals('the inside starts below the bar', V.SurfaceTop+10, R.Top);
+  Y:=TitleH+3;
+  AssertTrue('a click on the first bar item finds it', V.ComponentAt(Point(10,Y)).Name='game');
+  AssertTrue('the bar''s empty end: the form', V.ComponentAt(Point(V.Width-5,Y)).IsForm);
+  AssertTrue('an item below is not on the canvas', V.ComponentAt(Point(40,V.SurfaceTop+120)).IsForm);
+
+  Place(0,mdtPopup,200,100);
+  AssertEquals('a palette popup goes onto the form', 'form0', ParentOf('popup1'));
+  N:=Tree.Items.GetFirstNode;
+  while (N<>nil) and (TMdComponent(N.Data).Name<>'new') do N:=N.GetNext;
+  AssertTrue('the tree lists the sub-item', N<>nil);
+  AssertEquals('under its item', 'game', TMdComponent(N.Data).Parent.Name);
+
+  Pick('form0');
+  Command('Select all'#9'Ctrl+A');
+  Pick('b');   // what Select all took is read back through the tree's selection
+  AssertEquals('b', Picked.Name);
+
+  // as in the script, a bar whose items are all hidden is not there (the check list's step 5)
+  ApplyScript(['menu reforge mode 1.6','menu window size 300 150','menu button b 10 10 60 25 B',
+    'menu item game form0 &Game','menu item help form0 Help','menu setprop help visible #false']);
+  AssertEquals('one item shows: the bar is there', TitleH+GetSystemMetrics(SM_CYMENU)+1, View(0).SurfaceTop);
+  ApplyScript(['menu reforge mode 1.6','menu window size 300 150','menu button b 10 10 60 25 B',
+    'menu item game form0 &Game','menu item help form0 Help','menu setprop help visible #false',
+    'menu setprop game visible #false']);
+  AssertEquals('none shows: no bar strip', TitleH, View(0).SurfaceTop);
+  Pick('b');
+  AssertEquals('the inside right under the title bar', TitleH+10, View(0).ViewRect(Picked).Top);
+end;
+
+// The drawn bar underlines the letter after '&' only when Windows does (its "underline access keys"
+// setting; off by default, when the real window shows them only once Alt is pressed).
+procedure TMenuDesignerMainTests.TestBarUnderlinesAsWindowsDoes;
+var
+  Cues : BOOL;
+begin
+  Cues:=False;
+  AssertTrue(SystemParametersInfo(SPI_GETKEYBOARDCUES,0,@Cues,0));
+  if Cues then AssertEquals('underlines shown, as Windows shows them', 0, BarPrefixFlag)
+  else AssertEquals('underlines hidden, as Windows hides them', DT_HIDEPREFIX, BarPrefixFlag);
 end;
 
 // The font dialog (the Font style row's '...') offers a colour only to a control that has a font

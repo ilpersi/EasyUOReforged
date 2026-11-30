@@ -217,7 +217,7 @@ begin
     for Cnt:=0 to L.Count-1 do
     begin
       C:=TMdComponent(L[Cnt]);
-      if C.FormOf<>F then Continue;
+      if (C.FormOf<>F) or C.Row.NonVisual then Continue;   // a popup or an item has no size
       Ctrl:=Control(C);
       if Ctrl=nil then Continue;
       if (C.Row.W=szFit) or ((C.Row.W=szAuto) and not C.FixedW) then C.Width:=Ctrl.Width;

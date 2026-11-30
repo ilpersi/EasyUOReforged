@@ -14,7 +14,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, Grids, fpcunit, testregistry, mdtypes, mdmodel,
-  mdinspector, eulinesdialog;
+  mdinspector, mdmenudlg, eulinesdialog;
 
 type
   TMenuDesignerInspectorTests = class(TTestCase)
@@ -47,6 +47,8 @@ type
     procedure TestTabsAndPageRows;
     procedure TestProgressRows;
     procedure TestStatusRows;
+    procedure TestMenuRows;
+    procedure TestItemsDialog;
     procedure TestEveryColourRowHasItsColour;
   end;
 
@@ -441,6 +443,118 @@ begin
   TypeInto(RowOf('Text'),'Ready');
   PressEnter;
   AssertEquals('Ready', S.Text);
+end;
+
+// Menus: a form's Menu bar and Popup rows; a popup's Items row and its read-only Parent; an
+// item's rows; a control's Popup row offers its own form's popups only, and refuses another's.
+procedure TMenuDesignerInspectorTests.TestMenuRows;
+var
+  P, I, B, F2 : TMdComponent;
+  Picks       : TStrings;
+
+  procedure TypePopup(const V : String);
+  begin
+    Insp.Col:=1;
+    Insp.Row:=RowOf('Popup');
+    Insp.EditorMode:=True;
+    AssertTrue('the Popup row has a list', Insp.Editor is TCustomComboBox);
+    TCustomComboBox(Insp.Editor).Text:=V;
+    PressEnter;
+  end;
+
+begin
+  P:=Doc.Add(mdtPopup,Doc.Form0,0,0,'pm');
+  Doc.Add(mdtItem,P,0,0,'one');
+  I:=Doc.Add(mdtItem,Doc.Form0,0,0,'game');
+  B:=Doc.Add(mdtButton,Doc.Form0,10,10,'b');
+  F2:=Doc.AddForm('f2');
+  Doc.Add(mdtPopup,F2,0,0,'pm2');
+
+  Current:=Doc.Form0;
+  Insp.ShowComponent(Doc,Doc.Form0);
+  Settle;
+  AssertEquals('1 item', Insp.Values['Menu bar']);
+  RowOf('Popup');
+
+  Current:=P;
+  Insp.ShowComponent(Doc,P);
+  Settle;
+  AssertEquals('1 item', Insp.Values['Items']);
+  AssertEquals('form0', Insp.Values['Parent']);
+  AssertTrue('its parent is read only', Insp.ItemProps['Parent'].ReadOnly);
+  AssertTrue('no Text', Insp.Strings.IndexOfName('Text')<0);
+  AssertTrue('no Left', Insp.Strings.IndexOfName('Left')<0);
+
+  Current:=I;
+  Insp.ShowComponent(Doc,I);
+  Settle;
+  RowOf('Text');
+  RowOf('Checked');
+  RowOf('Enabled');
+  RowOf('Visible');
+  AssertTrue('no Colour', Insp.Strings.IndexOfName('Colour')<0);
+  AssertTrue('no Tooltip', Insp.Strings.IndexOfName('Tooltip')<0);
+  TypeInto(RowOf('Text'),'&Play');
+  PressEnter;
+  AssertEquals('&Play', I.Text);
+
+  Current:=B;
+  Insp.ShowComponent(Doc,B);
+  Settle;
+  Picks:=Insp.ItemProps['Popup'].PickList;
+  AssertTrue('its form''s popup', Picks.IndexOf('pm')>=0);
+  AssertTrue('none', Picks.IndexOf('')>=0);
+  AssertTrue('not another form''s', Picks.IndexOf('pm2')<0);
+  TypePopup('pm2');
+  AssertEquals('another form''s is refused', '', B.Popup);
+  AssertEquals(1, Problems.Count);
+  TypePopup('pm');
+  AssertEquals('pm', B.Popup);
+  TypePopup('');
+  AssertEquals('none again', '', B.Popup);
+end;
+
+// The Items dialog, driven as its buttons do: items, a sub-item, a separator, a name that is taken
+// refused, OK putting the copies in.
+procedure TMenuDesignerInspectorTests.TestItemsDialog;
+var
+  D       : TMdMenuDialog;
+  A, S, X : TMdComponent;
+begin
+  Doc.Add(mdtButton,Doc.Form0,10,10,'b');
+  D:=TMdMenuDialog.CreateFor(Doc,Doc.Form0);
+  try
+    AssertEquals('an empty bar', 0, D.Tree.Items.Count);
+    A:=D.AddItem(False);
+    AssertEquals('item1', A.Name);
+    S:=D.AddItem(True,'Sub');
+    AssertTrue('a sub-item', S.Parent=A);
+    D.Select(A);
+    X:=D.AddItem(False,'-');
+    AssertTrue('a separator at the top level', X.Parent=A.Parent);
+    AssertEquals('-', X.Text);
+    D.Select(S);
+    D.NameEdit.Text:='b';
+    AssertFalse('a name taken by a button', D.Check);
+    D.NameEdit.Text:='opener';
+    D.TextEdit.Text:='&Open';
+    D.CheckBox.Checked:=True;
+    AssertTrue(D.Check);
+    D.Select(X);
+    D.MoveSelected(-1);
+    AssertEquals('moved up', 0, X.Parent.Children.IndexOf(X));
+    AssertEquals('nothing changed before OK', 0, Doc.Form0.ChildCount-1);
+    D.Apply;
+  finally
+    D.Free;
+  end;
+  AssertEquals('the bar''s items: a separator, then item1', 3, Doc.Form0.ChildCount);
+  AssertEquals('-', Doc.Form0.Child(1).Text);
+  AssertEquals('item1', Doc.Form0.Child(2).Name);
+  AssertEquals('opener', Doc.Form0.Child(2).Child(0).Name);
+  AssertEquals('&Open', Doc.Form0.Child(2).Child(0).Text);
+  AssertTrue(Doc.Form0.Child(2).Child(0).Checked);
+  AssertTrue('the copies belong to the design', Doc.FindName('opener')<>nil);
 end;
 
 // Every colour row (the 1.6 properties and the drawing's line and fill) reaches its own colour,

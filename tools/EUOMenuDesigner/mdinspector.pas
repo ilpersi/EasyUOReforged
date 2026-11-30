@@ -64,6 +64,7 @@ type
     function  Apply(C : TMdComponent; const Key, Value : String; out Problem : String;
                 out WholeDoc : Boolean) : Boolean;
     function  Containers : TStringList;
+    procedure AddPopupRow(C : TMdComponent);
     procedure Changed(C : TMdComponent; WholeDoc : Boolean);
   public
     Warnings       : TStringList;
@@ -84,7 +85,8 @@ function ColourField(C : TMdComponent; const Key : String) : PInteger;
 implementation
 
 uses
-  EuoConversion, EuoMenuCommon, EuoMenuSelect, mdgenerate, mdimport, mdfontdlg, eulinesdialog;
+  EuoConversion, EuoMenuCommon, EuoMenuSelect, mdgenerate, mdimport, mdfontdlg, mdmenudlg,
+  eulinesdialog;
 
 const
   ShapeNames : array[0..6] of String = ('0 rectangle', '1 circle', '2 ellipse', '3 rectangle',
@@ -217,6 +219,38 @@ begin
   if (ARow>=1) and (ARow-1<Keys.Count) then Result:=Keys[ARow-1] else Result:='';
 end;
 
+// A menu bar's or a popup's items, as the row shows them.
+function ItemsText(C : TMdComponent) : String;
+var
+  Cnt : Integer;
+  N   : Integer;
+begin
+  N:=0;
+  for Cnt:=0 to C.ChildCount-1 do
+    if C.Child(Cnt).TypeId=mdtItem then Inc(N);
+  if N=1 then Result:='1 item' else Result:=IntToStr(N)+' items';
+end;
+
+// A control's or a form's Popup row: none, or one of its form's popups.
+procedure TMdInspector.AddPopupRow(C : TMdComponent);
+var
+  L     : TStringList;
+  Picks : array of String;
+  Cnt   : Integer;
+begin
+  L:=TStringList.Create;
+  try
+    FDoc.PopupsOf(C.FormOf,L);
+    SetLength(Picks,L.Count+1);
+    Picks[0]:='';
+    for Cnt:=0 to L.Count-1 do
+      Picks[Cnt+1]:=L[Cnt];
+  finally
+    L.Free;
+  end;
+  AddRow('popup','Popup',C.Popup,esPickList,Picks);
+end;
+
 function TMdInspector.Containers : TStringList;
 var
   L   : TList;
@@ -313,8 +347,13 @@ begin
         if C.Transparency<0 then S:='none' else S:=IntToStr(C.Transparency);
         AddRow('transparency','Transparency',S,esPickList,['none','0','25','50','75','100']);
       end;
+      AddRow('menubar','Menu bar',ItemsText(C),esEllipsis,[],True);
+      AddPopupRow(C);
       Exit;
     end;
+
+    // a popup: its items, made in the Items dialog
+    if C.TypeId=mdtPopup then AddRow('menuitems','Items',ItemsText(C),esEllipsis,[],True);
 
     // a page has no position or size: it fills its tab control
     if Has('left') then
@@ -408,7 +447,10 @@ begin
     if Has('tooltip') then AddRow('tooltip','Tooltip',C.Tooltip,esSimple,[]);
     if Has('enabled') then AddRow('enabled','Enabled',YN(C.Enabled),esPickList,YesNo);
     if Has('visible') then AddRow('visible','Visible',YN(C.Visible),esPickList,YesNo);
-    if Has('parent') then
+    if Has('popup') then AddPopupRow(C);
+    if Has('parent') and R.NonVisual then
+      AddRow('parent','Parent',C.Parent.Name,esSimple,[],True)   // a popup's form, an item's owner
+    else if Has('parent') then
     begin
       Box:=Containers;
       try
@@ -479,7 +521,8 @@ var
 begin
   if Loading or (FComp=nil) or (ACol<>1) then Exit;
   Key:=KeyOfRow(ARow);
-  if (Key='') or (Key='type') or (Key='items') or (Key='drawing') then Exit;
+  if (Key='') or (Key='type') or (Key='items') or (Key='drawing') or (Key='menubar') or
+     (Key='menuitems') then Exit;
   if (ARow-1<Shown.Count) and (Value=Shown[ARow-1]) then
   begin
     if (Pending<>nil) and (Pending.Key=Key) then FreeAndNil(Pending);   // typed back
@@ -581,6 +624,7 @@ begin
     end;
     Problem:=FDoc.NameProblem(V,C);
     if Problem<>'' then Exit;
+    if C.TypeId=mdtPopup then FDoc.RenameRefs(C.Name,V);   // the controls it is attached to
     C.Name:=V;
     WholeDoc:=True;
   end
@@ -762,6 +806,17 @@ begin
     end;
     FDoc.MoveTo(C,P);
     WholeDoc:=True;
+  end
+  else if Key='popup' then
+  begin
+    V:=LowerCase(Trim(V));
+    P:=FDoc.FindName(V);
+    if (V<>'') and ((P=nil) or (P.TypeId<>mdtPopup) or (P.Parent<>C.FormOf)) then
+    begin
+      Problem:='"'+V+'" is not a popup of '+C.FormOf.Name+': a control takes a popup of its own window.';
+      Exit;
+    end;
+    C.Popup:=V;
   end;
   Result:=True;
 end;
@@ -836,6 +891,12 @@ begin
     finally
       L.Free;
     end;
+  end
+  else if (Key='menubar') or (Key='menuitems') then
+  begin
+    // a form's menu bar or a popup: the Items dialog, OK as one step of the history
+    if not EditMenuItems(FDoc,C,OnBeforeChange,Self) then Exit;
+    ChangedLater(C,True);
   end
   else if Key='items' then
   begin

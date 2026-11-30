@@ -40,6 +40,8 @@ created:
 | Scroll bars, Word wrap (memo) | `menu SetProp` `scrollbars` / `wordwrap` after the creating line, when not the default (both bars, no wrap) |
 | Parent | which form, panel, group box or page the control is created in ([`menu SetDef parent`](/commands/menu/setdef/)); a page's tab control is on its [`menu Page`](/commands/menu/page/) line; a status bar's form is the default parent before its [`menu Status`](/commands/menu/status/) line |
 | Height (inside) of a form with a status bar | the space above the bar: the window is taller by it |
+| Menu bar (form), Items (popup) | [`menu Item`](/commands/menu/item/) lines after the form's controls, from the Items dialog; a popup's [`menu Popup`](/commands/menu/popup/) line first |
+| Popup (a control or a form) | `menu SetProp {name} popup {popup}`, after every popup and item of the form |
 | Min, Max, Position, Bar colour, Smooth (progress bar) | `menu SetProp` `min` / `max` (in an order that is never refused), `position`, `barcolor` and `smooth` after the creating line, when not as created |
 | Page, Tab position (tab control) | `menu SetProp` `page` after its pages are made, when not the first page; `tabposition` after the creating line, when not at the top |
 | Items, Selected | [`menu Combo`](/commands/menu/combo/) or [`menu List`](/commands/menu/list/) `add` and `select` |

@@ -31,9 +31,9 @@ does not exist, `#MenuRes` is left as it was.
 |---|---|---|---|
 | `alignment` | Text alignment: 0 left, 1 right, 2 centre | number | text, check, radio |
 | `barcolor` | The filled part's colour (the system's highlight as created). Reforged only | number | progress |
-| `checked` | Checked or not | yes/no | check, radio |
-| `color` | Background colour | number | all but image |
-| `enabled` | Can be used | yes/no | all but status |
+| `checked` | Checked or not; for an item, its check mark | yes/no | check, radio, item |
+| `color` | Background colour | number | all but image, popup, item |
+| `enabled` | Can be used | yes/no | all but status, popup |
 | `fontcolor` | Text colour | number | all but form, panel, image, tabs, page, progress, status |
 | `fontname` | Font | text | all but form, panel, image, page, progress |
 | `fontsize` | Font size in points | number | all but form, panel, image, page, progress |
@@ -41,15 +41,16 @@ does not exist, `#MenuRes` is left as it was.
 | `height`, `width` | Size; for a form, of its inside (above its status bar) | number | all but page, status |
 | `left`, `top` | Position, inside the parent (on the screen for a form) | number | all but page, status |
 | `min`, `max` | The two ends of its range (0 and 100 as created); a min above max, or a max below min, is ignored. Reforged only | number | progress |
-| `parent` | Name of the window, panel, group box, page or tab control it is in | text | all but form |
+| `parent` | Name of the window, panel, group box, page or tab control it is in; for an item its owner, for a popup its window (read only for both) | text | all but form |
+| `popup` | The popup a right-click on it opens, or nothing. Reforged only | text | all but popup, item |
 | `position` | How far it is filled, kept between `min` and `max`. Reforged only | number | progress |
 | `page` | The page shown: 1 for the first, 0 with no page. Reforged only | number | tabs |
 | `smooth` | One solid bar instead of blocks (off as created). Reforged only | yes/no | progress |
 | `scrollbars` | Its scroll bars: 0 none, 1 horizontal, 2 vertical, 3 both (as created). Reforged only | number | memo |
-| `text` | The label, caption or title; an edit's or a memo's contents (a memo's line breaks as `$`) | text | form, text, button, edit, memo, check, radio, group, page, status |
+| `text` | The label, caption or title; an edit's or a memo's contents (a memo's line breaks as `$`) | text | form, text, button, edit, memo, check, radio, group, page, status, item |
 | `tabposition` | Where the tabs are: 0 top (as created), 1 bottom, 2 left, 3 right. Reforged only | number | tabs |
-| `tooltip` | The hint shown when the mouse rests on it | text | all |
-| `visible` | Shown or hidden; for a page, its tab | yes/no | all |
+| `tooltip` | The hint shown when the mouse rests on it | text | all but popup, item |
+| `visible` | Shown or hidden; for a page, its tab | yes/no | all but popup |
 | `wordwrap` | Long lines break at the right edge instead of scrolling sideways (off as created). Reforged only | yes/no | memo |
 
 `scrollbars` and `wordwrap` belong to [`menu Memo`](/commands/menu/memo/), a Reforged addition that EasyUO 1.6
@@ -68,6 +69,10 @@ A progress bar ([`menu Progress`](/commands/menu/progress/), Reforged) has `min`
 A status bar ([`menu Status`](/commands/menu/status/), Reforged) has no position or size: it sits at the
 bottom of its window, whose `height` stays the space above it. Its `text` is what it says; it has no
 `fontcolor` and no `enabled`, since Windows draws its text in the system's colour either way.
+
+A menu item ([`menu Item`](/commands/menu/item/), Reforged) has `text`, `enabled`, `visible`, `checked` and
+a read-only `parent`, and nothing else: Windows draws menus in its own look. A popup
+([`menu Popup`](/commands/menu/popup/), Reforged) has only `parent`. Every control and window has `popup`.
 
 Colours are numbers in Windows' order, `$BBGGRR`. System colours come back as negative numbers:
 the standard button colour, `btnface`, is `-16777201`.

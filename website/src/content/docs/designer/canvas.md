@@ -25,6 +25,10 @@ A [status bar](/designer/components/#status) goes at the bottom of the form you 
 space, and the form grows by it. It is never dragged, nudged, aligned or resized; the form's bottom handle
 is under it, and dragging that changes the space above the bar.
 
+A form with a [menu bar](/designer/components/#item) has it drawn under its title bar, and its inside starts
+below it. A click on an item there selects it. A [popup](/designer/components/#popup) clicked onto the form
+belongs to it but is not drawn: find it in the *Structure* tree.
+
 A new form comes from *Form → New form*. See [Several forms](/designer/forms/).
 
 ## Selecting

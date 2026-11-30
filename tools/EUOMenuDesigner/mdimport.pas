@@ -458,7 +458,8 @@ begin
   // Creating lines.
   if (Sub='FORM') or (Sub='PANEL') or (Sub='TEXT') or (Sub='BUTTON') or (Sub='EDIT') or
      (Sub='MEMO') or (Sub='CHECK') or (Sub='RADIO') or (Sub='SHAPE') or (Sub='GROUP') or
-     (Sub='TABS') or (Sub='PAGE') or (Sub='PROGRESS') or (Sub='STATUS') then
+     (Sub='TABS') or (Sub='PAGE') or (Sub='PROGRESS') or (Sub='STATUS') or (Sub='POPUP') or
+     (Sub='ITEM') then
   begin
     ReadCreate(R,R.Word(2));
     Exit;
@@ -636,6 +637,7 @@ begin
   end;
   if MdTypeHasProp(Ty,'scrollbars') then Result.ScrollBars:=Prop('scrollbars',MdDefScrollBars);
   if MdTypeHasProp(Ty,'wordwrap') then Result.WordWrap:=Prop('wordwrap',0)<>0;
+  if MdTypeHasProp(Ty,'popup') then Result.Popup:=GetProp(Name,'popup');
   case MdTypeRows[Ty].Align of
     maText:  Result.Alignment:=Prop('alignment',0);
     maCheck:
@@ -690,6 +692,7 @@ var
   C       : TControl;
   P       : TControl;
   Comp    : TMdComponent;
+  Owner   : TMdComponent;
   Problem : String;
 
   function IndexOfCtrl(X : TControl) : Integer;
@@ -728,6 +731,7 @@ var
       else Kid:=Box.Controls[I];
       Idx:=IndexOfCtrl(Kid);
       if (Idx<0) or (Comps[Idx]=nil) or (Done.IndexOf(Comps[Idx])>=0) then Continue;
+      if TMdComponent(Comps[Idx]).Row.NonVisual then Continue;   // a popup or an item: PlaceMenus
       TMdComponent(Comps[Idx]).Parent:=Owner;
       Owner.Children.Add(Comps[Idx]);
       Done.Add(Comps[Idx]);
@@ -769,6 +773,34 @@ begin
       Place(Comp,Menu.RegistryCtrl(Cnt));
     end;
 
+    // popups and menu items, in the order they were made (an owner before what it holds), under
+    // the owner getprop names: a popup under its form; an item under its form (the menu bar), its
+    // popup or its item
+    for Cnt:=0 to Menu.RegistryCount-1 do
+    begin
+      Comp:=TMdComponent(Comps[Cnt]);
+      if (Comp=nil) or not Comp.Row.NonVisual or (Done.IndexOf(Comp)>=0) then Continue;
+      Owner:=Doc.FindName(GetProp(Menu.RegistryName(Cnt),'parent'));
+      if (Owner=nil) or (Done.IndexOf(Owner)<0) then Continue;
+      if (Comp.TypeId=mdtPopup) and not Owner.IsForm then Continue;
+      if (Comp.TypeId=mdtItem) and not (Owner.IsForm or (Owner.TypeId in [mdtPopup,mdtItem])) then Continue;
+      Comp.Parent:=Owner;
+      Owner.Children.Add(Comp);
+      Done.Add(Comp);
+    end;
+
+    // a popup attached on another form: the designer attaches only a form's own
+    for Cnt:=0 to Done.Count-1 do
+    begin
+      Comp:=TMdComponent(Done[Cnt]);
+      if Comp.Popup='' then Continue;
+      Owner:=Doc.FindName(Comp.Popup);
+      if (Owner<>nil) and (Owner.TypeId=mdtPopup) and (Owner.Parent=Comp.FormOf) then Continue;
+      Note(0,rkBadParent,'"'+Comp.Name+'" has the popup "'+Comp.Popup+'" of another window; the '+
+        'designer attaches only a popup of the same window. Left out.');
+      Comp.Popup:='';
+    end;
+
     // whatever is left has no form above it, or a parent that holds no components
     for Cnt:=0 to Menu.RegistryCount-1 do
     begin
@@ -777,7 +809,10 @@ begin
       C:=Menu.RegistryCtrl(Cnt);
       P:=ParentControl(C);
       K:=IndexOfCtrl(P);
-      if (P=nil) or (K<0) then
+      if Comp.Row.NonVisual then
+        Note(LineOf(C),rkNoParent,'"'+Comp.Name+'" belongs to "'+
+          GetProp(Menu.RegistryName(Cnt),'parent')+'", which is not loaded. Not loaded.')
+      else if (P=nil) or (K<0) then
         Note(LineOf(C),rkNoParent,'"'+Comp.Name+'" is in no window (its container was deleted, '+
           'or is a duplicate nothing can reach). Not loaded.')
       else if (Menu.RegistryKind(K)=MT_FORM) or (Menu.RegistryKind(K)=MT_PANEL) or

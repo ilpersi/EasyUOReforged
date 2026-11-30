@@ -36,7 +36,8 @@ When a stopped script starts, Reforged reads its text once:
      [`PopDef`](/commands/menu/popdef/);
    - the controls Reforged adds to the 1.6 logic only: [`Group`](/commands/menu/group/),
      [`Tabs`](/commands/menu/tabs/), [`Page`](/commands/menu/page/),
-     [`Progress`](/commands/menu/progress/) and [`Status`](/commands/menu/status/).
+     [`Progress`](/commands/menu/progress/), [`Status`](/commands/menu/status/),
+     [`Popup`](/commands/menu/popup/) and [`Item`](/commands/menu/item/).
 3. Otherwise, the 1.5 logic.
 
 ```euo
@@ -121,11 +122,13 @@ change logic, stop the script and start it again; the windows of the old logic a
 | [menu Image File](/commands/menu/image/file/), [FloodFill](/commands/menu/image/floodfill/), [Pix](/commands/menu/image/pix/) | ✓ | ✓ | |
 | [menu Image PixLine](/commands/menu/image/pixline/) | ✓ | | ignored by 1.6 |
 | [menu Image Pos](/commands/menu/image/pos/) | ✓ | ✓ | [Differs](/commands/menu/image/pos/#15-and-16) |
+| [menu Item](/commands/menu/item/) (Reforged) | | ✓ | |
 | [menu List](/commands/menu/list/) (Create, Add, Select, Clear) | ✓ | ✓ | [Differs](/commands/menu/list/#15-and-16) |
 | [menu Memo](/commands/menu/memo/) (Reforged) | ✓ | ✓ | [Differs](/commands/menu/memo/#15-and-16) |
 | [menu Page](/commands/menu/page/) (Reforged) | | ✓ | |
 | [menu Panel](/commands/menu/panel/) | | ✓ | |
 | [menu PopDef](/commands/menu/popdef/), [menu PushDef](/commands/menu/pushdef/) | | ✓ | |
+| [menu Popup](/commands/menu/popup/) (Reforged) | | ✓ | |
 | [menu Progress](/commands/menu/progress/) (Reforged) | | ✓ | |
 | [menu Radio](/commands/menu/radio/) | | ✓ | |
 | [menu Reforge Mode](/commands/menu/reforge/mode/), [IncludeCall](/commands/menu/reforge/includecall/) (Reforged) | ✓ | ✓ | |
@@ -230,7 +233,7 @@ background, in the colour set by [`menu Font BgColor`](/commands/menu/font/bgcol
 The 1.6-only sub-commands do nothing in 1.5, and neither do the controls Reforged adds to 1.6 only
 ([`menu Group`](/commands/menu/group/), [`menu Tabs`](/commands/menu/tabs/),
 [`menu Page`](/commands/menu/page/), [`menu Progress`](/commands/menu/progress/),
-[`menu Status`](/commands/menu/status/)). Build a single window with
+[`menu Status`](/commands/menu/status/), [`menu Popup`](/commands/menu/popup/), [`menu Item`](/commands/menu/item/)). Build a single window with
 [`menu Window`](/commands/menu/window/size/) and [`menu Show`](/commands/menu/show/) instead of forms, place
 controls directly instead of in panels, use check boxes instead of radio buttons, and read values with
 [`menu Get`](/commands/menu/get/) instead of `menu GetProp`.

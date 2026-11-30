@@ -124,6 +124,33 @@ unit EuoMenu16;
   no "fontcolor" and no "enabled". It has no size grip, and a click on it writes nothing to
   #MenuButton.
 
+  Reforged addition: menus. "menu popup {name}" makes a popup (MT_POPUP), and "menu item {name}
+  {owner} {text}" an item (MT_ITEM) of a form's menu bar (the first item of a form makes its bar),
+  of a popup, or under another item (a sub-menu); nothing is made when the owner is none of those.
+  The text "-" is a separator (LCL's rule). Menus and their items are not controls, so each is
+  registered through a hidden TMenu16Entry that owns its TPopupMenu or TMenuItem and sits on the
+  Surface of its form (a popup's: the form of the default parent; an item's: its owner's), so that
+  deleting the form frees it; owning them means that whichever goes first, nothing is freed twice.
+  "menu delete" of an entry (a Reforged statement at the start of FreeCtrl) removes every entry
+  under it first, deepest first. A form's bar is attached while it has an item that shows, taken
+  away when it has none (hidden or deleted: an attached bar with nothing to show collapses at the
+  next layout, LCL's idle RedrawMenus, and the inside would grow by it), and freed with its last
+  item. A form keeps its inside size whatever its bar does: the height is read before each change,
+  and FitBar / KeepInside redraw the bar at once and size the window in Windows (Windows' SetMenu
+  keeps the outer size, and LCL may still hold the old inside and see nothing to change; the hand
+  test found it). A click on an item writes
+  its name to #MenuButton, unless it has sub-items: Windows "clicks" those whenever their sub-menu
+  opens. "text" (and "menu get" / "menu set"), "enabled", "visible" and "checked" of an item are
+  its own rows of Props; "parent" of an item or a popup reads its owner or its form and changes
+  nothing. Check marks are the script's: a click does not toggle one. "popup" of a control or a
+  form names the popup a right-click opens (empty: none); it is the one property an existing type
+  gains (the golden probes read 1.6's own names only), and a deleted popup detaches itself.
+  Measured: while a popup or a menu bar is open, Windows' menu loop goes on dispatching LCL's
+  wake-up message, so the script's menu lines run inside the open menu. An entry freed then is
+  taken out of the registry at once, the menu is closed (EndMenu), and the objects are freed once
+  no menu is open (FreeLater). LCL keeps a pointer to the last popup shown on its application
+  window and never clears it: a freed popup clears it (ForgetShownPopup).
+
   Not done here: the repaint bursts TMenuObj holds while a script rebuilds a visible window.
 
   Read-only views for the MENU designer (tools/EUOMenuDesigner, docs/menu-designer.md), which
@@ -164,6 +191,8 @@ const
   MT_PAGE    = $4000;  // Reforged addition
   MT_PROGRESS = $8000; // Reforged addition
   MT_STATUS  = $10000; // Reforged addition
+  MT_POPUP   = $20000; // Reforged addition
+  MT_ITEM    = $40000; // Reforged addition
 
   PT_STR  = 1;   // the types 1.6's GetProp returns
   PT_INT  = 2;
@@ -240,6 +269,12 @@ type
     procedure   PageCreate(const Name, TabsName, Str : String);
     procedure   ProgressCreate(const Name : String; X,Y,W,H : Integer);
     procedure   StatusCreate(const Name, Str : String);
+    procedure   PopupCreate(const Name : String);
+    procedure   ItemCreate(const Name, OwnerName, Str : String);
+    procedure   FreeEntry(C : TControl);
+    function    PopupName(P : TComponent) : String;
+    procedure   SetPopup(C : TControl; const Name : String);
+    procedure   ItemClick(Sender : TObject);
     procedure   CheckCreate(const Name : String; X,Y,W,H : Integer; C : Boolean;
                   const Str : String; Radio : Boolean);
     procedure   ComboCreate(const Name : String; X,Y,W : Integer);
@@ -283,9 +318,29 @@ function  Menu16StatusRoom(F : TCustomForm) : Integer;
 implementation
 
 uses
-  ComCtrls;   // TPageControl, TTabSheet, TProgressBar: Reforged's tab control and progress bar
+  ComCtrls,   // TPageControl, TTabSheet, TProgressBar: Reforged's tab control and progress bar
+  Menus,      // TMainMenu, TPopupMenu, TMenuItem: Reforged's menus
+  Win32Proc, Win32Int;   // LCL's own record of the last popup shown (ForgetShownPopup)
 
 type
+  // Reforged addition: the hidden stand-in that registers a popup or a menu item, which are not
+  // controls. It owns its TPopupMenu or TMenuItem (so whichever is freed first, the other knows),
+  // and sits, hidden and with no size, on the Surface of the form it belongs to.
+  TMenu16Entry = class(TControl)
+  private
+    FForm       : TEuoMenuForm;   // the form it belongs to, or nil
+    procedure   SetForm(F : TEuoMenuForm);
+  protected
+    procedure   Notification(AComponent : TComponent; Operation : TOperation); override;
+  public
+    Popup       : TPopupMenu;     // a popup's menu, or nil
+    Item        : TMenuItem;      // an item, or nil
+    Up          : TMenu16Entry;   // the popup or item it is under; nil for a menu-bar item
+    constructor Create(AOwner : TComponent); override;
+    destructor  Destroy; override;
+    property    Form : TEuoMenuForm read FForm write SetForm;
+  end;
+
   // Reforged addition: a progress bar whose filled part keeps its colour (PBM_SETBARCOLOR) when
   // LCL makes its window again (as Smooth does).
   TMenu16Bar = class(TProgressBar)
@@ -334,6 +389,8 @@ const
   PI_SCROLLBARS = 19;  PI_WORDWRAP = 20;
   PI_PAGE = 21;  PI_TABVISIBLE = 22;  PI_TABPOSITION = 23;
   PI_MIN = 24;  PI_MAX = 25;  PI_POSITION = 26;  PI_BARCOLOR = 27;  PI_SMOOTH = 28;
+  PI_POPUP = 29;  PI_ITEMTEXT = 30;  PI_ITEMENABLED = 31;  PI_ITEMVISIBLE = 32;  PI_ITEMCHECKED = 33;
+  PI_OWNER = 34;
 
   PBM_SETBARCOLOR_ = WM_USER+9;   // the filled part's colour (CommCtrl's PBM_SETBARCOLOR)
 
@@ -342,8 +399,10 @@ const
   // properties, its caption ("text") and the caption's font. MT_TABS and MT_PAGE (Reforged
   // additions) have the rows their bits are in, and their own rows at the end, and so does
   // MT_PROGRESS (Reforged addition). MT_STATUS (Reforged addition) has only rows of others:
-  // what shows of colour and font, its text, and no position or size.
-  Props : array[0..28] of TPropRow = (
+  // what shows of colour and font, its text, and no position or size. MT_ITEM and MT_POPUP
+  // (Reforged additions) have their own rows at the end; "popup" is the one row an existing type
+  // gains (see the header).
+  Props : array[0..34] of TPropRow = (
     (Name:'alignment'; Id:PI_ALIGNMENT;    PType:PT_INT;  Mask:$464),
     (Name:'checked';   Id:PI_CHECKED;      PType:PT_BOOL; Mask:$060),
     (Name:'color';     Id:PI_COLOR;        PType:PT_INT;  Mask:$5FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS or MT_STATUS),
@@ -372,7 +431,13 @@ const
     (Name:'max';       Id:PI_MAX;          PType:PT_INT;  Mask:MT_PROGRESS),
     (Name:'position';  Id:PI_POSITION;     PType:PT_INT;  Mask:MT_PROGRESS),
     (Name:'barcolor';  Id:PI_BARCOLOR;     PType:PT_INT;  Mask:MT_PROGRESS),
-    (Name:'smooth';    Id:PI_SMOOTH;       PType:PT_BOOL; Mask:MT_PROGRESS));
+    (Name:'smooth';    Id:PI_SMOOTH;       PType:PT_BOOL; Mask:MT_PROGRESS),
+    (Name:'popup';     Id:PI_POPUP;        PType:PT_STR;  Mask:$3FF or MT_MEMO or MT_GROUP or MT_TABS or MT_PAGE or MT_PROGRESS or MT_STATUS),
+    (Name:'text';      Id:PI_ITEMTEXT;     PType:PT_STR;  Mask:MT_ITEM),
+    (Name:'enabled';   Id:PI_ITEMENABLED;  PType:PT_BOOL; Mask:MT_ITEM),
+    (Name:'visible';   Id:PI_ITEMVISIBLE;  PType:PT_BOOL; Mask:MT_ITEM),
+    (Name:'checked';   Id:PI_ITEMCHECKED;  PType:PT_BOOL; Mask:MT_ITEM),
+    (Name:'parent';    Id:PI_OWNER;        PType:PT_STR;  Mask:MT_ITEM or MT_POPUP));
 
   // "scrollbars" 0..3 as set; 3 is what MemoCreate gives a memo.
   MemoBars : array[0..3] of TScrollStyle = (ssNone, ssAutoHorizontal, ssAutoVertical, ssAutoBoth);
@@ -590,6 +655,222 @@ begin
     FForm:=nil;
     FRoom:=0;
   end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: menus (see the header).
+
+// A menu bar or a popup of this thread is open: Windows' menu loop runs below us.
+function InMenuMode : Boolean;
+begin
+  Result:=MenuLoopOpen;
+end;
+
+// LCL keeps the last popup shown on its application window (for the WM_COMMAND of its click) and
+// never clears it: a popup about to be freed must not stay there.
+{$push}{$warn 5044 off}   // AppHandle is Windows-only: so is this unit
+procedure ForgetShownPopup(P : TPopupMenu);
+var
+  Info : PWin32WindowInfo;
+begin
+  if (P=nil) or (Win32WidgetSet=nil) or (Win32WidgetSet.AppHandle=0) then Exit;
+  Info:=GetWin32WindowInfo(Win32WidgetSet.AppHandle);
+  if (Info<>nil) and (Info^.PopupMenu=P) then Info^.PopupMenu:=nil;
+end;
+{$pop}
+
+constructor TMenu16Entry.Create(AOwner : TComponent);
+begin
+  inherited Create(AOwner);
+  Visible:=False;
+  SetBounds(0,0,0,0);
+end;
+
+destructor TMenu16Entry.Destroy;
+begin
+  if Popup<>nil then ForgetShownPopup(Popup);
+  Form:=nil;
+  inherited Destroy;   // frees the owned TPopupMenu or TMenuItem, which leaves its menu
+end;
+
+procedure TMenu16Entry.SetForm(F : TEuoMenuForm);
+begin
+  if FForm=F then Exit;
+  if FForm<>nil then FForm.RemoveFreeNotification(Self);
+  FForm:=F;
+  if FForm<>nil then FForm.FreeNotification(Self);
+end;
+
+procedure TMenu16Entry.Notification(AComponent : TComponent; Operation : TOperation);
+begin
+  inherited Notification(AComponent,Operation);
+  if Operation<>opRemove then Exit;
+  if AComponent=FForm then FForm:=nil;
+  if AComponent=Item then Item:=nil;     // freed by its menu (a form's bar freed with its form)
+  if AComponent=Popup then Popup:=nil;
+end;
+
+// A form's menu bar, attached or not (FitBar), made when Make and there is none (FitBar attaches
+// it), or nil. The form owns it.
+function BarOf(F : TEuoMenuForm; Make : Boolean) : TMainMenu;
+var
+  Cnt : Integer;
+begin
+  Result:=nil;
+  if F=nil then Exit;
+  if F.Menu<>nil then Exit(F.Menu);
+  for Cnt:=0 to F.ComponentCount-1 do
+    if F.Components[Cnt] is TMainMenu then Exit(TMainMenu(F.Components[Cnt]));
+  if Make then Result:=TMainMenu.Create(F);
+end;
+
+// The form's inside back to Keep, the height read before a change to its menu bar. The bar is
+// redrawn first, so that Windows lays it out now (a bar that wraps, or one that is taken away,
+// changes the inside at once, not at LCL's next idle); then the window is sized in Windows itself,
+// since LCL may still hold the inside it had before and see nothing to change.
+procedure KeepInside(F : TEuoMenuForm; Keep : Integer);
+var
+  R  : TRect;
+  WR : TRect;
+begin
+  if (F=nil) or (csDestroying in F.ComponentState) or not F.HandleAllocated then Exit;
+  DrawMenuBar(F.Handle);
+  GetClientRect(F.Handle,R);
+  if R.Bottom-R.Top=Keep then Exit;
+  GetWindowRect(F.Handle,WR);
+  SetWindowPos(F.Handle,0,0,0,WR.Right-WR.Left,WR.Bottom-WR.Top+Keep-(R.Bottom-R.Top),
+    SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+end;
+
+// After a change to a form's menu bar (Keep: its inside before): a bar is attached while it has an
+// item that shows, and taken away otherwise (an attached bar with nothing to show collapses at
+// Windows' next layout, and the inside would grow with it); with no item left it is freed. The
+// inside stays Keep. Not while a menu is open: the bar may be the one open (FreeLater calls this
+// again once it is closed).
+procedure FitBar(F : TEuoMenuForm; Keep : Integer);
+var
+  MM    : TMainMenu;
+  Cnt   : Integer;
+  Shows : Boolean;
+begin
+  if (F=nil) or (csDestroying in F.ComponentState) or InMenuMode then Exit;
+  MM:=BarOf(F,False);
+  if MM<>nil then
+  begin
+    Shows:=False;
+    for Cnt:=0 to MM.Items.Count-1 do
+      if MM.Items[Cnt].Visible then Shows:=True;
+    if Shows and (F.Menu<>MM) then F.Menu:=MM
+    else if not Shows and (F.Menu=MM) then
+    begin
+      F.Menu:=nil;
+      if F.HandleAllocated then Windows.SetMenu(F.Handle,0);   // LCL leaves Windows' bar attached
+    end;
+    if MM.Items.Count=0 then MM.Free;
+  end;
+  KeepInside(F,Keep);
+end;
+
+type
+  // Entries freed while a menu was open, freed once none is (a timer: Windows' menu loop goes on
+  // dispatching its ticks, and nothing is freed until the loop has ended).
+  TMenu16Later = class
+  private
+    List  : TList;
+    Timer : TTimer;
+    procedure Tick(Sender : TObject);
+  public
+    constructor Create;
+    destructor  Destroy; override;
+    procedure   Add(E : TMenu16Entry);
+    procedure   FreeAll;
+  end;
+
+var
+  Later : TMenu16Later = nil;
+
+constructor TMenu16Later.Create;
+begin
+  inherited Create;
+  List:=TList.Create;
+  Timer:=TTimer.Create(nil);
+  Timer.Enabled:=False;
+  Timer.Interval:=50;
+  Timer.OnTimer:=Tick;
+end;
+
+destructor TMenu16Later.Destroy;
+begin
+  FreeAll;
+  Timer.Free;
+  List.Free;
+  inherited Destroy;
+end;
+
+procedure TMenu16Later.Add(E : TMenu16Entry);
+begin
+  List.Add(E);
+  Timer.Enabled:=True;
+end;
+
+// In the order they came, which is deepest first; then their forms' bars fitted, each form keeping
+// the inside it had before (read first: the items still show until they are freed).
+procedure TMenu16Later.FreeAll;
+var
+  Forms : TList;
+  Keeps : array of Integer;
+  E     : TMenu16Entry;
+  Cnt   : Integer;
+begin
+  Timer.Enabled:=False;
+  Forms:=TList.Create;
+  try
+    for Cnt:=0 to List.Count-1 do
+    begin
+      E:=TMenu16Entry(List[Cnt]);
+      if (E.Form<>nil) and (Forms.IndexOf(E.Form)<0) then
+      begin
+        Forms.Add(E.Form);
+        SetLength(Keeps,Forms.Count);
+        Keeps[Forms.Count-1]:=E.Form.ClientHeight;
+      end;
+    end;
+    while List.Count>0 do
+    begin
+      E:=TMenu16Entry(List[0]);
+      List.Delete(0);
+      E.Free;
+    end;
+    for Cnt:=0 to Forms.Count-1 do
+      FitBar(TEuoMenuForm(Forms[Cnt]),Keeps[Cnt]);
+  finally
+    Forms.Free;
+  end;
+end;
+
+procedure TMenu16Later.Tick(Sender : TObject);
+begin
+  if not InMenuMode then FreeAll;
+end;
+
+// Frees E now, or, while a menu is open, closes it and frees E once it has closed.
+procedure FreeLater(E : TMenu16Entry);
+var
+  F    : TEuoMenuForm;
+  Keep : Integer;
+begin
+  if InMenuMode then
+  begin
+    if Later=nil then Later:=TMenu16Later.Create;
+    Later.Add(E);
+    EndMenu;
+    Exit;
+  end;
+  F:=E.Form;
+  Keep:=0;
+  if F<>nil then Keep:=F.ClientHeight;   // before: the item still shows
+  E.Free;
+  FitBar(F,Keep);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -945,6 +1226,12 @@ var
   Box   : TWinControl;
   Child : TControl;
 begin
+  // Reforged addition: a popup or a menu item goes with every entry under it (FreeEntry)
+  if C is TMenu16Entry then
+  begin
+    FreeEntry(C);
+    Exit;
+  end;
   if C is TWinControl then
   begin
     Box:=ContainerOf(TWinControl(C));
@@ -958,6 +1245,34 @@ begin
   if C=Protect then Exit;
   Created.Remove(C);
   C.Free;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: a popup or an item, after every entry under it, registered or not, deepest
+// first (a TMenuItem would free sub-items whose entries still point at them); freed now, or once
+// no menu is open (FreeLater).
+procedure TMenu16.FreeEntry(C : TControl);
+var
+  E     : TMenu16Entry;
+  Found : TControl;
+  Cnt   : Integer;
+begin
+  E:=TMenu16Entry(C);
+  repeat
+    Found:=nil;
+    for Cnt:=Created.Count-1 downto 0 do
+      if (TObject(Created[Cnt]) is TMenu16Entry) and (TMenu16Entry(Created[Cnt]).Up=E) then
+      begin
+        Found:=TControl(Created[Cnt]);
+        Break;
+      end;
+    if Found<>nil then
+      if IndexOfCtrl(Found)>=0 then RemoveCtrl(Found)   // unregisters it, then back here
+      else FreeEntry(Found);
+  until Found=nil;
+  Created.Remove(E);
+  E.Parent:=nil;
+  FreeLater(E);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1134,6 +1449,17 @@ begin
     PI_POSITION:     IVal:=TProgressBar(C).Position;
     PI_BARCOLOR:     IVal:=ColorToVcl(TMenu16Bar(C).BarColor);
     PI_SMOOTH:       BVal:=TProgressBar(C).Smooth;
+    PI_POPUP:        StrRes:=PopupName(C.PopupMenu);
+    PI_ITEMTEXT:     if TMenu16Entry(C).Item<>nil then StrRes:=TMenu16Entry(C).Item.Caption;
+    PI_ITEMENABLED:  BVal:=(TMenu16Entry(C).Item<>nil) and TMenu16Entry(C).Item.Enabled;
+    PI_ITEMVISIBLE:  BVal:=(TMenu16Entry(C).Item<>nil) and TMenu16Entry(C).Item.Visible;
+    PI_ITEMCHECKED:  BVal:=(TMenu16Entry(C).Item<>nil) and TMenu16Entry(C).Item.Checked;
+    PI_OWNER:
+      if TMenu16Entry(C).Up<>nil then
+      begin
+        if NameOf(TMenu16Entry(C).Up,Name) then StrRes:=Name;
+      end
+      else if NameOf(TMenu16Entry(C).Form,Name) then StrRes:=Name;
   end;
 
   // Reforged addition: a form's height is the space above its status bar.
@@ -1152,8 +1478,11 @@ var
   OldB : Boolean;
   V    : Integer;
   B    : Boolean;
+  Keep : Integer;   // Reforged addition: a menu-bar item's form's inside height
 begin
   if GetProp(Item,C,Kind,PName,Old,OldB)=0 then Exit;
+  Keep:=0;   // Reforged addition, for a menu-bar item
+  if (C is TMenu16Entry) and (TMenu16Entry(C).Form<>nil) then Keep:=TMenu16Entry(C).Form.ClientHeight;
   Row:=FindProp(PName,Kind);
   V:=Integer(IVal);
   B:=IVal<>0;
@@ -1214,7 +1543,18 @@ begin
     PI_POSITION:     SetBarPosition(TProgressBar(C),V);
     PI_BARCOLOR:     TMenu16Bar(C).BarColor:=ColorFromVcl(V);
     PI_SMOOTH:       TProgressBar(C).Smooth:=B;
+    PI_POPUP:        SetPopup(C,SVal);
+    PI_ITEMTEXT:     if TMenu16Entry(C).Item<>nil then TMenu16Entry(C).Item.Caption:=SVal;
+    PI_ITEMENABLED:  if TMenu16Entry(C).Item<>nil then TMenu16Entry(C).Item.Enabled:=B;
+    PI_ITEMVISIBLE:  if TMenu16Entry(C).Item<>nil then TMenu16Entry(C).Item.Visible:=B;
+    PI_ITEMCHECKED:  if TMenu16Entry(C).Item<>nil then TMenu16Entry(C).Item.Checked:=B;
+    PI_OWNER:        ;   // read only
   end;
+
+  // Reforged addition: a menu-bar item that changed: the bar is fitted (hidden, its last visible
+  // item takes the bar away) and its form keeps its inside height (a bar that wraps would take it)
+  if (C is TMenu16Entry) and (TMenu16Entry(C).Up=nil) and (TMenu16Entry(C).Form<>nil) then
+    FitBar(TMenu16Entry(C).Form,Keep);
 
   // VCL refits a label and an edit whenever their font changes
   if (Props[Row].Id>=PI_FONTCOLOR) and (Props[Row].Id<=PI_FONTSTYLE) then
@@ -1330,6 +1670,9 @@ begin
 
   // Reforged addition: a status bar's text.
   if (C is TMenu16Status) and Find(Name,Item) then MenuRes:=CaptionOf(Item,C);
+
+  // Reforged addition: a menu item's text.
+  if (C is TMenu16Entry) and (TMenu16Entry(C).Item<>nil) then MenuRes:=TMenu16Entry(C).Item.Caption;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1340,6 +1683,7 @@ var
   Item : TMenu16Item;
   Page : Integer;   // Reforged addition, for a tab control
   Num  : Integer;   // Reforged addition, for a progress bar
+  Keep : Integer;   // Reforged addition, for a menu-bar item's form
 begin
   if not Find(Name,Item) then Exit;
   C:=Item.Ctrl;
@@ -1371,6 +1715,16 @@ begin
 
   // Reforged addition: a status bar's text, "$" as written.
   if C is TMenu16Status then SetCaption(Item,C,Str);
+
+  // Reforged addition: a menu item's text, as written; a menu-bar item's form keeps its inside height.
+  if (C is TMenu16Entry) and (TMenu16Entry(C).Item<>nil) then
+  begin
+    Keep:=0;
+    if TMenu16Entry(C).Form<>nil then Keep:=TMenu16Entry(C).Form.ClientHeight;
+    TMenu16Entry(C).Item.Caption:=Str;
+    if (TMenu16Entry(C).Up=nil) and (TMenu16Entry(C).Form<>nil) then
+      FitBar(TMenu16Entry(C).Form,Keep);
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1598,6 +1952,107 @@ begin
   if F<>nil then NewBar.Parent:=F.Surface;
   Created.Add(NewBar);
   SetCaption(AddCtrl(NewBar,Name,MT_STATUS),NewBar,Str);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Reforged addition: a popup, belonging to the form that holds the default parent. It never
+// becomes the default parent.
+procedure TMenu16.PopupCreate(const Name : String);
+var
+  E : TMenu16Entry;
+begin
+  E:=TMenu16Entry.Create(nil);
+  E.Popup:=TPopupMenu.Create(E);
+  E.Form:=FormOfBox(DefBox);
+  if E.Form<>nil then E.Parent:=E.Form.Surface;
+  Created.Add(E);
+  AddCtrl(E,Name,MT_POPUP);
+end;
+
+// Reforged addition: an item at the end of the owner: a form's menu bar (made by the first item,
+// the form keeping its inside height), a popup, or an item (a sub-menu). Nothing for any other
+// owner.
+procedure TMenu16.ItemCreate(const Name, OwnerName, Str : String);
+var
+  O    : TControl;
+  E    : TMenu16Entry;
+  UpE  : TMenu16Entry;
+  F    : TEuoMenuForm;
+  Into : TMenuItem;
+  Keep : Integer;
+begin
+  O:=FindCtrl(OwnerName);
+  UpE:=nil;
+  Keep:=0;
+  if O is TEuoMenuForm then
+  begin
+    F:=TEuoMenuForm(O);
+    Keep:=F.ClientHeight;   // before the bar: FitBar attaches it, the form keeping this inside
+    Into:=BarOf(F,True).Items;
+  end
+  else if O is TMenu16Entry then
+  begin
+    UpE:=TMenu16Entry(O);
+    F:=UpE.Form;
+    if UpE.Popup<>nil then Into:=UpE.Popup.Items
+    else if UpE.Item<>nil then Into:=UpE.Item
+    else Exit;
+  end
+  else Exit;
+  E:=TMenu16Entry.Create(nil);
+  E.Up:=UpE;
+  E.Form:=F;
+  E.Item:=TMenuItem.Create(E);
+  E.Item.Caption:=Str;
+  E.Item.OnClick:=ItemClick;
+  Into.Add(E.Item);
+  if F<>nil then E.Parent:=F.Surface;
+  Created.Add(E);
+  AddCtrl(E,Name,MT_ITEM);
+  if UpE=nil then FitBar(F,Keep);   // a menu-bar item: the bar attached, the inside kept
+end;
+
+// The registered popup P is, or empty.
+function TMenu16.PopupName(P : TComponent) : String;
+var
+  Cnt : Integer;
+begin
+  Result:='';
+  if P=nil then Exit;
+  for Cnt:=0 to Items.Count-1 do
+    if (TMenu16Item(Items[Cnt]).Ctrl is TMenu16Entry) and
+       (TMenu16Entry(TMenu16Item(Items[Cnt]).Ctrl).Popup=P) then
+      Exit(TMenu16Item(Items[Cnt]).Name);
+end;
+
+// "popup": the registered popup of the name; empty: none; anything else changes nothing.
+procedure TMenu16.SetPopup(C : TControl; const Name : String);
+var
+  T : TControl;
+begin
+  if Trim(Name)='' then
+  begin
+    C.PopupMenu:=nil;
+    Exit;
+  end;
+  T:=FindCtrl(Trim(Name));
+  if (T is TMenu16Entry) and (TMenu16Entry(T).Popup<>nil) then C.PopupMenu:=TMenu16Entry(T).Popup;
+end;
+
+// A click on an item: its name, if it is registered; an item with sub-items writes nothing, since
+// Windows "clicks" it whenever its sub-menu opens.
+procedure TMenu16.ItemClick(Sender : TObject);
+var
+  Cnt : Integer;
+begin
+  if not (Sender is TMenuItem) or (TMenuItem(Sender).Count>0) then Exit;
+  for Cnt:=0 to Items.Count-1 do
+    if (TMenu16Item(Items[Cnt]).Ctrl is TMenu16Entry) and
+       (TMenu16Entry(TMenu16Item(Items[Cnt]).Ctrl).Item=Sender) then
+    begin
+      FMenuButton:=TMenu16Item(Items[Cnt]).Name;
+      Exit;
+    end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2264,7 +2719,21 @@ begin
   begin
     if P.Count<3 then Exit;
     StatusCreate(P[2].Str,Rest(3));
+  end
+
+  else if Sub='POPUP' then
+  begin
+    if P.Count<3 then Exit;
+    PopupCreate(P[2].Str);
+  end
+
+  else if Sub='ITEM' then
+  begin
+    if P.Count<4 then Exit;
+    ItemCreate(P[2].Str,P[3].Str,Rest(4));
   end;
 end;
 
+finalization
+  Later.Free;   // Reforged addition: menu entries still waiting for a menu to close
 end.

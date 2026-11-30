@@ -46,6 +46,7 @@ type
     procedure TestTabsAndPages;
     procedure TestProgressBar;
     procedure TestStatusBar;
+    procedure TestMenus;
     procedure TestComboAndList;
     procedure TestSetChangesState;
     procedure TestShapeSqueezed;
@@ -374,6 +375,33 @@ begin
   AssertEquals('form0', C('sb').Parent.Name);
   AssertEquals('the form''s height: the space above', 150, Doc.Form0.Height);
   AssertTrue('the second is not made', Doc.FindName('again')=nil);
+end;
+
+// Menus: a popup under its form, items under the owner getprop names, their values; a control's
+// popup; one of another form reported and left out; an item whose owner is no menu made nothing.
+procedure TMenuDesignerImportTests.TestMenus;
+begin
+  Load(['menu reforge mode 1.6', 'menu window size 300 150', 'menu button b 10 10 60 25 B',
+    'menu popup pm', 'menu item one pm One', 'menu item game form0 &Game', 'menu item new game New',
+    'menu setprop new checked #true', 'menu item line game -', 'menu setprop one enabled #false',
+    'menu setprop b popup pm', 'menu item bad b Bad',
+    'menu form f2 400 200 200 80 Two', 'menu button b2 5 5 60 25 B2', 'menu setprop b2 popup pm']);
+  AssertEquals('the line that made nothing, and the popup of another window',
+    'noeffect@12 badparent@0', Kinds);
+  AssertTrue('a popup', C('pm').TypeId=mdtPopup);
+  AssertEquals('under its form', 'form0', C('pm').Parent.Name);
+  AssertEquals('its item', 'pm', C('one').Parent.Name);
+  AssertFalse(C('one').Enabled);
+  AssertTrue(C('game').TypeId=mdtItem);
+  AssertEquals('a bar item under its form', 'form0', C('game').Parent.Name);
+  AssertEquals('&Game', C('game').Text);
+  AssertEquals('a sub-item', 'game', C('new').Parent.Name);
+  AssertTrue(C('new').Checked);
+  AssertEquals('-', C('line').Text);
+  AssertEquals('in order', 'new', C('game').Child(0).Name);
+  AssertEquals('pm', C('b').Popup);
+  AssertEquals('another window''s popup is left out', '', C('b2').Popup);
+  AssertEquals('the form''s height stays', 150, Doc.Form0.Height);
 end;
 
 procedure TMenuDesignerImportTests.TestComboAndList;

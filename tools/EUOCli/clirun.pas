@@ -342,6 +342,7 @@ begin
     // ---- the engine ----------------------------------------------------------------------
     CliInterrupted:=False;
     Session:=TRunSession.Create;
+    Session.EndFlag:=@CliInterrupted;   // Ctrl+C closes an open menu too (clisession.pas's header)
     if not Session.Start(Script,Opt,Blocked,A,NoClient) then
     begin
       Output.Add('EUOCli run: '+A);

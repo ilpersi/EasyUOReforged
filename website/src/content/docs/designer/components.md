@@ -78,6 +78,33 @@ a second click on the same form places nothing, and the status line says why.
 - **Parent** moves it to another form, one without a status bar; in the *Structure* tree, drag it onto
   that form.
 
+## Item
+
+An item of a form's menu bar, of a popup, or under another item: [`menu Item`](/commands/menu/item/),
+Reforged only. Items are not on the palette. Select the form and press **…** on its *Menu bar* row, or select
+a popup and press **…** on its *Items* row. That opens the Items dialog:
+- a tree of the items with their sub-items;
+- **Add item**, **Add sub-item**, **Add separator**, **Delete**, **Up** and **Down**;
+- the selected item's **Name**, **Text** (`&` before a letter makes it the item's Alt key, `-` alone is a
+  separator), **Checked** and **Enabled**.
+
+OK puts it all in as one step, which **Undo** takes back; it refuses a name that something else has.
+
+The canvas draws the form's menu bar under its title bar, and the form's inside starts below it, as in the
+window. Like the window, it underlines an item's Alt key only when Windows' "underline access keys"
+setting is on. A click on an item there selects it. An item has no position or size, and it is never dragged.
+Selected in the *Structure* tree or on the bar, it has Text, Checked, Enabled and Visible rows.
+
+## Popup
+
+A popup menu: [`menu Popup`](/commands/menu/popup/), Reforged only. Pick *popup* in the palette and click
+the form: it belongs to that form, and the *Structure* tree lists it with its items. It is not on the
+canvas. Its *Items* row opens the Items dialog.
+
+To attach it, pick it on the *Popup* row of a control or of the form. The list offers only the popups of
+the same form. In the script, the popups and their items come after the form's controls, and the
+attaching lines last.
+
 ## Text
 
 A label: [`menu Text`](/commands/menu/text/). It fits itself to its words, and `$` in its text is a line

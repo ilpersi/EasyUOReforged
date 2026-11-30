@@ -48,7 +48,10 @@ halt
 - **Every control has a name**, chosen when you create it. Names are not case-sensitive. Use a different name
   for each control: [`menu Get`](/commands/menu/get/) reads only the first one with a name.
 - **Clicks** put the button's name in [`#MenuButton`](/variables/menubutton/). Closing the window, with its
-  × or with [`menu Hide`](/commands/menu/hide/), puts `CLOSED` there.
+  × or with [`menu Hide`](/commands/menu/hide/), puts `CLOSED` there. There is no timer to call the script:
+  to do something now and then while you wait for a click, wait with a timeout,
+  [`waitfor`](/commands/waitfor/) `#MenuButton <> N/A 5s` (see
+  [Ask with a window](/guides/patterns/#ask-with-a-window)).
 - **Values** are read with [`menu Get`](/commands/menu/get/) and [`menu GetNum`](/commands/menu/getnum/) into
   [`#MenuRes`](/variables/menures/), and changed with [`menu Set`](/commands/menu/set/).
 - **Positions and sizes** are in pixels, from the top-left corner of the window's inside.
@@ -114,6 +117,7 @@ their `menu` lines for you. It opens existing scripts too.
 | [menu Tabs](/commands/menu/tabs/) / [menu Page](/commands/menu/page/) | A tab control, and its pages that hold controls (Reforged only). |
 | [menu Progress](/commands/menu/progress/) | A progress bar (Reforged only). |
 | [menu Status](/commands/menu/status/) | A status bar at the bottom of a window (Reforged only). |
+| [menu Item](/commands/menu/item/) / [menu Popup](/commands/menu/popup/) | A window's menu bar and its items, and popup menus that open on a right-click (Reforged only). |
 | [menu Radio](/commands/menu/radio/) | A radio button. |
 | [menu GetProp](/commands/menu/getprop/) / [menu SetProp](/commands/menu/setprop/) | Reads or changes any property of a control or window. |
 | [menu GetDef](/commands/menu/getdef/) / [menu SetDef](/commands/menu/setdef/) | Reads or changes what new controls are created with, and where they go. |

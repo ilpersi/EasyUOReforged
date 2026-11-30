@@ -86,6 +86,7 @@ type
     BarPos       : Integer;
     BarColor     : Integer;        // progress bar: its filled part, a Delphi 7 number
     Smooth       : Boolean;        // progress bar: one solid bar instead of blocks
+    Popup        : String;         // a control or a form: the popup a right-click opens ('': none), one of its form's
     constructor Create(AType : TMdType);
     destructor  Destroy; override;
     function    Row : TMdTypeRow;
@@ -126,6 +127,8 @@ type
     function    Add(AType : TMdType; AParent : TMdComponent; X, Y : Integer;
                   const AName : String = '') : TMdComponent;
     procedure   Remove(C : TMdComponent);
+    procedure   RenameRefs(const OldName, NewName : String);
+    procedure   PopupsOf(F : TMdComponent; List : TStrings);
     procedure   MoveForm(C : TMdComponent; Index : Integer);
     function    CanMoveTo(C, NewParent : TMdComponent) : Boolean;
     procedure   MoveTo(C, NewParent : TMdComponent; Index : Integer = -1);
@@ -276,6 +279,7 @@ begin
   BarPos:=Src.BarPos;
   BarColor:=Src.BarColor;
   Smooth:=Src.Smooth;
+  Popup:=Src.Popup;
 end;
 
 // A tab control's page the canvas shows (ShownPage, kept in range); nil with no pages or for
@@ -501,6 +505,8 @@ end;
 procedure TMdDocument.Remove(C : TMdComponent);
 var
   T, A, S : TMdComponent;
+  Gone    : TList;
+  Cnt     : Integer;
 begin
   if C.IsForm0 then Exit;
   T:=nil;
@@ -509,10 +515,46 @@ begin
     T:=C.Parent;
     PagesOf(T,A,S);
   end;
+  // the popups that go with it leave the controls that name them
+  Gone:=TList.Create;
+  try
+    Collect(C,Gone);
+    for Cnt:=0 to Gone.Count-1 do
+      if TMdComponent(Gone[Cnt]).TypeId=mdtPopup then RenameRefs(TMdComponent(Gone[Cnt]).Name,'');
+  finally
+    Gone.Free;
+  end;
   if C.Parent=nil then FForms.Remove(C)
   else C.Parent.Children.Remove(C);
   C.Free;
   if T<>nil then KeepPages(T,A,S);
+end;
+
+// Every control and form that names the popup OldName names NewName ('': none) instead.
+procedure TMdDocument.RenameRefs(const OldName, NewName : String);
+var
+  L   : TList;
+  Cnt : Integer;
+begin
+  L:=TList.Create;
+  try
+    AllComponents(L);
+    for Cnt:=0 to L.Count-1 do
+      if SameText(TMdComponent(L[Cnt]).Popup,OldName) then TMdComponent(L[Cnt]).Popup:=NewName;
+  finally
+    L.Free;
+  end;
+end;
+
+// The popups of F, in their order.
+procedure TMdDocument.PopupsOf(F : TMdComponent; List : TStrings);
+var
+  Cnt : Integer;
+begin
+  List.Clear;
+  if F=nil then Exit;
+  for Cnt:=0 to F.ChildCount-1 do
+    if F.Child(Cnt).TypeId=mdtPopup then List.Add(F.Child(Cnt).Name);
 end;
 
 // Forms after form0 can change places; form0 stays first.
@@ -526,13 +568,14 @@ end;
 
 // A component can go into a container, but not into itself or one of its own children; a page
 // only into a tab control, and into a tab control only a page; a status bar only onto a form
-// that has no other.
+// that has no other; a popup or a menu item never.
 function TMdDocument.CanMoveTo(C, NewParent : TMdComponent) : Boolean;
 var
   Up : TMdComponent;
 begin
   Result:=False;
   if C.IsForm or (NewParent=nil) or not NewParent.IsContainer then Exit;
+  if C.Row.NonVisual then Exit;   // a popup or a menu item: edited in the Items dialog
   if C.Row.OnTabs<>NewParent.Row.PagesOnly then Exit;
   if C.Row.Docked then
   begin
@@ -669,6 +712,7 @@ begin
         Op.Color,BoolStr(Op.Fill),Op.PenWidth,Quoted(Op.FileName)]);
     end;
   end;
+  if MdTypeHasProp(C.TypeId,'popup') then Result:=Result+' popup='+Quoted(C.Popup);
   if C.IsForm0 then Result:=Result+' transparency='+IntToStr(C.Transparency);
 end;
 

@@ -21,10 +21,13 @@ sidebar:
   [Texts that cannot be written](/designer/inspector/#texts-that-cannot-be-written).
 - **Sizes that come from fonts** (a text's size, an edit's and a combo box's height) are measured on your
   Windows, at your display scaling. On another machine they can differ by a few pixels.
-- **A memo, a group box, a tab control with its pages, a progress bar and a status bar are Reforged
-  only.** Real EasyUO 1.6 ignores [`menu Memo`](/commands/menu/memo/), [`menu Group`](/commands/menu/group/),
-  [`menu Tabs`](/commands/menu/tabs/), [`menu Page`](/commands/menu/page/),
-  [`menu Progress`](/commands/menu/progress/) and [`menu Status`](/commands/menu/status/).
+- **A memo, a group box, a tab control with its pages, a progress bar, a status bar, menus and popups
+  are Reforged only.** Real EasyUO 1.6 ignores [`menu Memo`](/commands/menu/memo/),
+  [`menu Group`](/commands/menu/group/), [`menu Tabs`](/commands/menu/tabs/), [`menu Page`](/commands/menu/page/),
+  [`menu Progress`](/commands/menu/progress/), [`menu Status`](/commands/menu/status/),
+  [`menu Item`](/commands/menu/item/) and [`menu Popup`](/commands/menu/popup/).
+- **A control takes a popup of its own form only.** A script that attaches another window's popup loads
+  without that attachment, and the load report says so.
 - **One component at a time in the inspector**, no copy and paste of components, no freehand drawing on an
   image: a drawing is a list of [`menu Image`](/commands/menu/image/line/) operations.
 - **A picture file needs a name without spaces.** A name without a folder is looked for in the folder the

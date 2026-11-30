@@ -18,6 +18,12 @@ window is closed, with its × or with [`menu Hide`](/commands/menu/hide/), it be
 It keeps the last value until the next click, so set it to something else before waiting for a click.
 Comparisons ignore case.
 
+Under the 1.6 logic, a click on a [menu item](/commands/menu/item/) (Reforged only) puts the item's name
+in it too. An item that opens a sub-menu writes nothing.
+
+To wait for a click, or give up after a while,
+[`waitfor`](/commands/waitfor/) `#MenuButton <> N/A 30s` waits until either happens.
+
 ## Example
 
 ```euo
