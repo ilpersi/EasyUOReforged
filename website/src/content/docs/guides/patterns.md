@@ -97,6 +97,67 @@ if #FindCnt > 0
 halt
 ```
 
+## Read a value from a tooltip
+
+[`prop`](/commands/prop/) gives the values of a tooltip line without cutting them out of `#Property`: here a
+tool's uses left and its durability. A line is found by its cliloc number, the same in every client language
+([Common property lines](/commands/prop/#common-property-lines) lists the usual ones). Cutting the value out of
+`#Property` with `str pos` and a fixed number of characters breaks on another wording, another language or a
+three-digit number. `prop` is new in EasyUO Reforged.
+
+```euo
+set %tool ABCDEFG                   ; the ID of your tool
+prop get %tool 1060584 1            ; uses remaining
+if #PropRes < 5
+  event sysmessage Only #PropRes uses left
+prop get %tool 1060639 1            ; durability now
+set %now #PropRes
+prop get %tool 1060639 2            ; durability most
+if %now <> N/A
+  log Durability %now of #PropRes
+halt
+```
+
+To add up a property over many items, read it from each one. This sums the lower reagent cost of everything
+you wear:
+
+```euo
+finditem * C_ , #CharID
+set %lrc 0
+if #FindCnt > 0
+{
+  for #FindIndex 1 #FindCnt
+  {
+    prop get #FindID 1060434 1      ; lower reagent cost
+    if #PropRes <> N/A
+      set %lrc %lrc + #PropRes
+  }
+}
+log Lower reagent cost from your equipment: %lrc
+halt
+```
+
+## Find items by their properties
+
+`prop filter` keeps only the items of the last `finditem` whose properties pass a condition, written as an `if`
+condition in which `@` and a cliloc number is that line's value (`@1060639:2` its second value). Then
+`#FindCnt` and `#FindIndex` walk only those, and `#FindProp` shows their tooltips. An item without the line
+doesn't pass: its `@` value is `N/A`.
+
+```euo
+finditem * C_ , #BackpackID
+prop filter @1060433 >= 10 && @1060412 >= 1     ; lower mana cost 10+, faster cast recovery 1+
+if #FindCnt > 0
+{
+  for #FindIndex 1 #FindCnt
+    log #FindID #FindProp
+}
+halt
+```
+
+A condition can also come from a variable, built while the script runs; inside a filter a space is written `_`.
+See [Filtering found items](/commands/prop/#filtering-found-items).
+
 ## Target something
 
 Wait for the target cursor with [`target`](/commands/target/), check that it came, say what to target and run

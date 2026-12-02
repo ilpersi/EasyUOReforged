@@ -1,0 +1,55 @@
+; prop-hand-test-1-lines.euo -- hand test 1 of PROP (EasyUO Reforged): an item's lines against #FindProp.
+; Client: any, selected in the editor. It only reads: nothing is moved, used or said. An item the client has
+; no tooltip for yet is asked for from the shard, as scanprops and hovering over it do.
+; Run it in the editor; the Output panel shows the result. For each of the first 10 items in the backpack it
+; puts the prop lines back together and compares them with #FindProp (same text expected), then shows the
+; item's line count, the cliloc of its name, and its weight and durability values when it has them.
+
+set %pass 0
+set %fail 0
+finditem * C_ , #BackpackID
+set %n #FindCnt
+log Items in the backpack: %n
+if %n < 1
+{
+  log No item in the backpack: put a few in it and run again.
+  halt
+}
+if %n > 10
+  set %n 10
+scanprops
+for #FindIndex 1 %n
+{
+  set %id #FindID
+  set %fp #FindProp
+  prop count %id
+  set %c #PropRes
+  prop get %id 1
+  set %join #PropRes , $
+  if %c > 1
+  {
+    for %i 2 %c
+    {
+      prop get %id %i
+      set %join %join , #PropRes , $
+    }
+  }
+  if %join = %fp
+    set %pass %pass + 1
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %id prop: %join
+    log FAIL %id findprop: %fp
+  }
+  prop cliloc %id 1
+  set %cl #PropRes
+  prop get %id weight 1
+  set %w #PropRes
+  prop get %id 1060639 1
+  set %d1 #PropRes
+  prop get %id 1060639 2
+  log %id lines %c name-cliloc %cl weight %w durability %d1 / #PropRes
+}
+log Lines equal to findprop: %pass of %n - different: %fail
+halt

@@ -49,6 +49,7 @@ type
     procedure TestNeedsClientNote;
     procedure TestLineAndColumn;
     procedure TestContinuationLines;
+    procedure TestPropFilter;
   end;
 
 implementation
@@ -230,6 +231,9 @@ begin
   AssertEquals('unknown-subcommand@1',Warn(['sql select 1','halt']));
   AssertEquals('event sleep is not implemented','unknown-subcommand@1',Warn(['event sleep 100','halt']));
   AssertEquals('unknown-subcommand@1',Warn(['list frob loot x','halt']));
+  AssertEquals('unknown-subcommand@1',Warn(['prop gett %id 1','halt']));
+  AssertEquals('',Warn(['prop count %id','prop get %id 1060639 2','prop find %id resist 3','prop cliloc %id 2',
+    'prop filter @1060433 >= 10','halt']));
   AssertEquals('',Warn(['list add loot a b','list merge all loot more keepduplicates','list sort loot down',
     'list subtract left loot more','halt']));
   AssertEquals('',Warn(['event Macro 17 0','exevent drag %id 1','str len abc','namespace push',
@@ -500,6 +504,25 @@ begin
   AssertEquals('',Warn(['set %a 1','+2','if %a = 12','+ && #true','  set %b 1','halt']));
   AssertEquals('what a + line adds is checked with its line','unknown-variable@1',
     Warn(['set %a 1 +','+ #nosuch','halt']));
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// PROP FILTER's condition: an '@' value is needed (or something that may bring one at run time), @%x reads
+// no variable, and an '@' value glued to its operator is looked for as a line.
+procedure TEuoLintTests.TestPropFilter;
+begin
+  AssertEquals('',Warn(['prop filter @1060433 >= 10 && @1060412 >= 1','prop filter @lower_mana_cost >= %min',
+    'prop filter %cond','prop filter @ , %cl >= 1','prop filter @ . %cl >= 1','prop filter ( @1 <> N/A )',
+    'halt']));
+  AssertEquals('prop-filter-no-value@1',Warn(['prop filter 1 = 1','halt']));
+  AssertEquals('prop-filter-no-value@1',Warn(['prop filter','halt']));
+  AssertEquals('prop-filter-variable@1',Warn(['prop filter @%cl >= 10','halt']));
+  AssertEquals('@%cl',Find('prop-filter-variable').Word);
+  AssertTrue('the hint shows the glue',Pos('@ , %x',Find('prop-filter-variable').Hint)>0);
+  AssertEquals('prop-filter-variable@1',Warn(['prop filter @!cl:2 >= 10','halt']));
+  AssertEquals('glued-words@1',Warn(['prop filter @1060433>=10','halt']));
+  AssertEquals('glued-words@1',Warn(['prop filter @1060433 >=10','halt']));
+  AssertEquals('other verbs are not expressions','',Warn(['prop get %id weight:','halt']));
 end;
 
 initialization

@@ -1,0 +1,262 @@
+; prop-hand-test-3-modernuo.euo -- hand test 3 of PROP (EasyUO Reforged): values on the local test shard.
+; ONLY on the local ModernUO test shard, with a GameMaster (or higher) character: it speaks staff commands.
+; It adds tinker tools, a small and a large smith bulk order to your backpack ([self addtopack), reads them with
+; prop right away (a new item's tooltip may not be there yet: prop asks for it and waits), changes the tools'
+; uses with [serial ... set UsesRemaining and reads them again (the shard sends the changed tooltip), and
+; filters the backpack for small bulk orders. Every check logs PASS or FAIL; the last line gives the totals.
+; Since PROP keeps what it read (26.12.02), two steps check that a change still shows at once: the tools' uses
+; and an iron ingot stack's amount (as a split leaves it) change after a few reads, then prop reads in a loop
+; with no wait until the new value shows (a stale copy would never show it).
+; The four items stay in the backpack: delete them by hand afterwards if you like.
+; It opens the backpack so you can watch, and reads it with finditem CA_ (items of a closed gump too).
+
+set %pass 0
+set %fail 0
+set %alpha ABCDEFGHIJKLMNOPQRSTUVWXYZ
+
+event macro 8 7                     ; open the backpack
+wait 20
+finditem * CA_ , #BackpackID
+log The backpack holds #FindCnt items
+
+; ---- tinker tools: uses remaining -----------------------------------------------------------------
+gosub newitem TinkerTools
+set %tools %new
+if %tools = N/A
+{
+  log FAIL no tinker tools appeared: is this the ModernUO test shard, with a staff character?
+  halt
+}
+prop get %tools 1060584 1
+set %uses #PropRes
+set %c %uses >= 1
+gosub check tools_uses_remaining_is_a_number:_ , %uses
+prop get %tools uses_remaining 1
+set %c #PropRes = %uses
+gosub check the_same_by_text
+
+gosub id2ser %tools
+set %j #JIndex
+msg [serial , #spc , %ser , #spc , set , #spc , UsesRemaining , #spc , 7 , $
+findjournal %j * 3s Property_has_been_set
+set %c #JFound > 0
+gosub check the_shard_set_UsesRemaining_7
+; the shard sends the changed tooltip on its own time: read again until it shows, 5 s at most
+timer start uses 5s
+repeat
+  prop get %tools 1060584 1
+  set %now #PropRes
+  if %now <> 7
+    wait 2
+  timer due uses
+until %now = 7 || #TimerRes = #true
+timer elapsed uses
+set %c %now = 7
+gosub check prop_sees_the_new_uses_7_after_ , #TimerRes , _ms
+
+; ---- a change shows at once, read after read with no wait -------------------------------------------
+; the tools' tooltip has been read, so PROP keeps it; the uses change again and prop reads with no wait
+for %i 1 3
+{
+  prop get %tools 1060584 1
+}
+set %c #PropRes = 7
+gosub check three_reads_in_a_row_give_7
+msg [serial , #spc , %ser , #spc , set , #spc , UsesRemaining , #spc , 5 , $
+set %reads 0
+timer start fresh 5s
+repeat
+  prop get %tools 1060584 1
+  set %now #PropRes
+  set %reads %reads + 1
+  timer due fresh
+until %now = 5 || #TimerRes = #true
+timer elapsed fresh
+set %c %now = 5
+gosub check prop_sees_uses_5_after_ , #TimerRes , _ms_and_ , %reads , _reads_with_no_wait
+
+; a stack whose amount changes: its name line's first value
+gosub newitem IronIngot
+set %ingots %new
+if %ingots <> N/A
+{
+  gosub id2ser %ingots
+  msg [serial , #spc , %ser , #spc , set , #spc , Amount , #spc , 20 , $
+  timer start fresh 5s
+  repeat
+    prop get %ingots 1 1
+    set %now #PropRes
+    if %now <> 20
+      wait 2
+    timer due fresh
+  until %now = 20 || #TimerRes = #true
+  set %c %now = 20
+  gosub check the_stack_reads_20
+  for %i 1 3
+  {
+    prop get %ingots 1 1
+  }
+  msg [serial , #spc , %ser , #spc , set , #spc , Amount , #spc , 12 , $
+  set %reads 0
+  timer start fresh 5s
+  repeat
+    prop get %ingots 1 1
+    set %now #PropRes
+    set %reads %reads + 1
+    timer due fresh
+  until %now = 12 || #TimerRes = #true
+  timer elapsed fresh
+  set %c %now = 12
+  gosub check the_stack_reads_12_after_ , #TimerRes , _ms_and_ , %reads , _reads_with_no_wait
+}
+else
+  gosub check an_iron_ingot_stack_appeared
+
+; ---- a small smith bulk order ------------------------------------------------------------------
+gosub newitem SmallSmithBOD
+set %sbod %new
+if %sbod <> N/A
+{
+  prop find %sbod 1060654
+  set %c #PropRes > 0
+  gosub check small_bod_has_the_small_bulk_order_line_at_ , #PropRes
+  prop get %sbod 1060656 1
+  set %amount #PropRes
+  set %c ( %amount = 10 ) || ( %amount = 15 ) || ( %amount = 20 )
+  gosub check amount_to_make_is_10_15_or_20:_ , %amount
+  prop get %sbod 1060658 1
+  set %item #PropRes
+  prop get %sbod 1060658 2
+  set %done #PropRes
+  set %c ( %item <> N/A ) && ( %done = 0 )
+  gosub check its_item_line:_ , %item , _done_ , %done
+  prop find %sbod 1045141
+  log small bod: exceptional line at #PropRes (0 = not asked)
+}
+else
+  gosub check a_small_bod_appeared
+
+; ---- a large smith bulk order ------------------------------------------------------------------
+gosub newitem LargeSmithBOD
+set %lbod %new
+if %lbod <> N/A
+{
+  prop find %lbod 1060655
+  set %c #PropRes > 0
+  gosub check large_bod_has_the_large_bulk_order_line
+  prop count %lbod
+  set %n #PropRes
+  set %items 0
+  for %i 1 %n
+  {
+    prop cliloc %lbod %i
+    if ( #PropRes >= 1060658 ) && ( #PropRes <= 1060663 )
+    {
+      set %items %items + 1
+      prop get %lbod %i 1
+      log large bod item %items : #PropRes
+    }
+  }
+  set %c %items >= 2
+  gosub check large_bod_has_an_item_line_each:_ , %items
+}
+else
+  gosub check a_large_bod_appeared
+
+; ---- prop filter: the small bulk orders of the backpack -------------------------------------------------
+finditem * CA_ , #BackpackID
+prop filter @1060654 <> N/A
+set %kept #PropRes
+set %hasS 0
+set %hasL 0
+if #FindCnt > 0
+{
+  for #FindIndex 1 #FindCnt
+  {
+    if #FindID = %sbod
+      set %hasS 1
+    if #FindID = %lbod
+      set %hasL 1
+  }
+}
+set %c ( %kept >= 1 ) && ( %hasS = 1 ) && ( %hasL = 0 )
+gosub check filter_keeps_the_small_bod_not_the_large:_kept_ , %kept
+
+log PASS %pass FAIL %fail
+halt
+
+; %c (-1 true) -> PASS or FAIL with the words given
+sub check
+  set %what %1
+  if %c = #true
+  {
+    set %pass %pass + 1
+    log PASS %what
+  }
+  else
+  {
+    set %fail %fail + 1
+    log FAIL %what
+  }
+return
+
+; [self addtopack %1, then the one backpack item that wasn't there before -> %new (N/A after 5 s)
+sub newitem
+  set %new N/A
+  list clear before
+  finditem * CA_ , #BackpackID
+  if #FindCnt > 0
+  {
+    for #FindIndex 1 #FindCnt
+      list add before #FindID
+  }
+  msg [self , #spc , addtopack , #spc , %1 , $
+  timer start newitem 5s
+  repeat
+    wait 5
+    list clear after
+    finditem * CA_ , #BackpackID
+    if #FindCnt > 0
+    {
+      for #FindIndex 1 #FindCnt
+        list add after #FindID
+    }
+    list subtract fresh after before
+    if #ListRes > 0
+    {
+      list get fresh 1
+      set %new #ListRes
+    }
+    timer due newitem
+  until %new <> N/A || #TimerRes = #true
+  log added %1 : %new (the shard said: #SysMsg )
+return
+
+; %1, an EasyUO ID -> %ser, the shard's serial in decimal: ((n xor 69) + 7) in base 26, A = 0, lowest first
+sub id2ser
+  set %ser 0
+  str len %1
+  set %len #StrRes
+  for %k %len 1
+  {
+    str mid %1 %k 1
+    str pos %alpha #StrRes
+    set %ser %ser * 26 + #StrRes - 1
+  }
+  set %ser %ser - 7
+  set %b ( %ser / 1 ) % 2
+  if %b = 1
+    set %ser %ser - 1
+  else
+    set %ser %ser + 1
+  set %b ( %ser / 4 ) % 2
+  if %b = 1
+    set %ser %ser - 4
+  else
+    set %ser %ser + 4
+  set %b ( %ser / 64 ) % 2
+  if %b = 1
+    set %ser %ser - 64
+  else
+    set %ser %ser + 64
+return

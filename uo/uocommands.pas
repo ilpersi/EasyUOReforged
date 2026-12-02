@@ -77,6 +77,19 @@ unit uocommands;
   ScanItems reads. Unlike ScanItems it keeps items in containers that have no gump, skips no
   IgnoreItem entry, and leaves ItemList, FilterList and ItemRes (a script's FINDITEM results) alone.
 
+  Port addition (PROP FILTER): KeepItems narrows the last FilterItems' results (FilterList, ItemCnt) to the
+  items whose ID is in a list, in their order, so #FindCnt and #FindIndex then walk only those. Nothing
+  else changes: the filter settings, ItemList and ItemRes are the caller's (the interpreter selects the
+  first item afterwards, as FINDITEM does).
+
+  Port addition (PROP speed, 2026-12-02): TUOCmd owns PropCache (uoprops.TPropCache: cliloc templates and
+  formatted tooltips kept across PROP / SCANPROPS lines), valid while PropCacheKey is the same (the selected
+  client and its cliloc table). Fewer reads for the same values: StlFind reads each tree node once (its
+  children, key and value together, where it read the key and the child apart) and gives the value too
+  (StlFindEx); ReadPropEntry reads the entry's list head and state byte together, and while it walks an
+  entry's lines it reads whole heap pages (PropRead), dropped when the walk ends. Every call still reads the
+  client's memory as it is then. docs/property-cache-analysis.md section 12.8.
+
   Port change: GetCont reads #ContHP at B_STATNAME+$26 on the relocated ("modern") builds, where the
   status gump keeps its hits $90 further on than the original's fixed B_CONTNEXT+$92. Both point at
   the status gump's current hits word (the one #Hits reads in the same object): on every fixed-base
@@ -191,6 +204,10 @@ type
     FilterGnd   : Cardinal;
     FilterAllC  : Boolean;
     FilterAllG  : Boolean;
+    PropPaging  : Boolean;           // port addition (PROP speed): PropRead keeps the pages it reads
+    PropPageCnt : Integer;
+    PropPageAt  : array[0..15] of Cardinal;
+    PropPages   : array of Byte;     // Length(PropPageAt) pages of 4 KB
     function    GetVK(KeyStr : String) : Cardinal;
     procedure   ClearFilter;
     procedure   RefreshFilter;
@@ -199,6 +216,8 @@ type
     function    ReadWideText(Addr : Cardinal; MaxChars : Integer) : UnicodeString;
     function    FindGumpByName(const GumpName : String) : Cardinal;
     function    StlFind(Head : Cardinal; Key : Integer; KeyOff : Cardinal) : Cardinal;
+    function    StlFindEx(Head : Cardinal; Key : Integer; KeyOff : Cardinal; out Value : Cardinal) : Cardinal;
+    procedure   PropRead(Addr : Cardinal; Buf : Pointer; Len : Cardinal);
     function    BuffTimerLeft(TimerID : Integer) : Integer;
     function    BuffSupported : Boolean;
     function    ReadBarHeader(out VecB : Cardinal; out Count : Integer) : Boolean;
@@ -263,6 +282,7 @@ type
     PathDifs    : Boolean;              // read the dif files (path set difs)
     PathLive    : TLiveOverlay;         // the world model plus what the client holds (PathSource)
     PathWalker  : TPathWalker;
+    PropCache   : TPropCache;           // port addition (PROP speed): uoprops' templates and tooltips
     constructor Create(UOSelector : TUOSel; UOVariables : TUOVar; DFunc : TDelayFunc);
     procedure   Free;
     procedure   Key(KeyStr : String; Ctrl,Alt,Shift : Boolean);
@@ -318,9 +338,12 @@ type
     // ItemRes and the filter are untouched. ReadPropEntry: what the client's tooltip cache holds for
     // an item. ClilocRaw: a cliloc's text as the client keeps it (0 none, 1 no text, 2 Text).
     function    FilterIDs : TPropIDs;
+    procedure   KeepItems(const IDs : TPropIDs);
     function    PropSupported : Boolean;
     function    ReadPropEntry(ID : Cardinal; out Lines : TPropLines) : TPropEntryState;
     function    ClilocRaw(ID : Integer; out Text : RawByteString) : Integer;
+    // Port addition (PROP speed): what PropCache stays valid for; False when the cache can't be read.
+    function    PropCacheKey(out Key : TPropCacheKey) : Boolean;
     function    BuffTimeNow : Integer;
     function    BuffAvailable : Boolean;
     function    BuffBarOpen : Boolean;
@@ -385,6 +408,10 @@ var
     (Name: 'TINK'; Code: 037), (Name: 'TRAC'; Code: 038),
     (Name: 'VETE'; Code: 039), (Name: 'WRES'; Code: 043));
 
+// Port addition (PROP FILTER): drops from List (of PItemRes) every item whose ID is not in IDs; the others
+// keep their order. TUOCmd.KeepItems runs it on FilterList; on its own for the tests.
+procedure KeepItemsIn(List : TList; const IDs : TPropIDs);
+
 implementation
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -400,6 +427,10 @@ begin
   PathDifs:=False;
   PathLive:=TLiveOverlay.Create;
   PathWalker:=TPathWalker.Create(PathPlanner,PathLive);
+  PropCache:=TPropCache.Create;
+  PropPaging:=False;
+  PropPageCnt:=0;
+  SetLength(PropPages,Length(PropPageAt)*$1000);
   Delay:=DFunc;
   JournalList:=TStringList.Create;
   IgnoreIDs:=TStringList.Create;
@@ -482,6 +513,7 @@ begin
   PathLive.Free;
   WalkMap.Free;
   PathPlanner.Free;
+  PropCache.Free;
   inherited Free;
 end;
 
@@ -919,28 +951,74 @@ end;
 // Exact lookup in an MSVC std::map<int,...> red-black tree: Head is the sentinel node (its
 // +4 is the root; every leaf points back at it), nodes keep left at +0, right at +8 and the int
 // key at KeyOff. Returns the node, or 0.
+// Port change (PROP speed): StlFindEx reads each node once, from +0 to the value after the key (inside
+// the node: every map read here keeps its value there), and checks the last key from that read; the
+// key and the child were two reads, and the last key a third. The same node is found.
 function TUOCmd.StlFind(Head : Cardinal; Key : Integer; KeyOff : Cardinal) : Cardinal;
 var
-  Node  : Cardinal;
-  Best  : Cardinal;
-  Guard : Integer;
+  Value : Cardinal;
+begin
+  Result:=StlFindEx(Head,Key,KeyOff,Value);
+end;
+
+// StlFind that also gives the node's value (the 4 bytes after the key); Value is 0 when nothing is found.
+function TUOCmd.StlFindEx(Head : Cardinal; Key : Integer; KeyOff : Cardinal; out Value : Cardinal) : Cardinal;
+var
+  Node    : Cardinal;
+  Best    : Cardinal;
+  BestKey : Integer;
+  BestVal : Cardinal;
+  Guard   : Integer;
+  Buf     : array[0..63] of Byte;
 begin
   Result:=0;
+  Value:=0;
   if Head=0 then Exit;
+  if KeyOff+8>SizeOf(Buf) then
+  begin
+    Node:=ReadU32(Head+4);                       // the reads as they were
+    Best:=Head;
+    Guard:=0;
+    while (Node<>0) and (Node<>Head) and (Guard<256) do
+    begin
+      if Integer(ReadU32(Node+KeyOff))<Key then Node:=ReadU32(Node+8)
+      else
+      begin
+        Best:=Node;
+        Node:=ReadU32(Node);
+      end;
+      Inc(Guard);
+    end;
+    if (Best<>Head) and (Integer(ReadU32(Best+KeyOff))=Key) then
+    begin
+      Result:=Best;
+      Value:=ReadU32(Best+KeyOff+4);
+    end;
+    Exit;
+  end;
   Node:=ReadU32(Head+4);
   Best:=Head;
+  BestKey:=0;
+  BestVal:=0;
   Guard:=0;
   while (Node<>0) and (Node<>Head) and (Guard<256) do
   begin
-    if Integer(ReadU32(Node+KeyOff))<Key then Node:=ReadU32(Node+8)
+    RWV(Read,Node,@Buf[0],KeyOff+8);
+    if PInteger(@Buf[KeyOff])^<Key then Node:=PCardinal(@Buf[8])^
     else
     begin
       Best:=Node;
-      Node:=ReadU32(Node);
+      BestKey:=PInteger(@Buf[KeyOff])^;
+      BestVal:=PCardinal(@Buf[KeyOff+4])^;
+      Node:=PCardinal(@Buf[0])^;
     end;
     Inc(Guard);
   end;
-  if (Best<>Head) and (Integer(ReadU32(Best+KeyOff))=Key) then Result:=Best;
+  if (Best<>Head) and (BestKey=Key) then
+  begin
+    Result:=Best;
+    Value:=BestVal;
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -990,7 +1068,7 @@ begin
     Chunk:=Integer(($1000-(Addr and $FFF)) div 2);
     if Chunk>Length(Buf) then Chunk:=Length(Buf);
     if Chunk<1 then Chunk:=1;                  // a character across a page end
-    RWV(Read,Addr,@Buf[0],Chunk*2);
+    PropRead(Addr,@Buf[0],Chunk*2);            // port change (PROP speed): RWV unless ReadPropEntry walks
     I:=0;
     while (I<Chunk) and (Buf[I]<>#0) do Inc(I);
     if I>0 then
@@ -1014,12 +1092,39 @@ begin
     Result[I]:=TItemRes(FilterList[I]^).ItemID;
 end;
 
+procedure KeepItemsIn(List : TList; const IDs : TPropIDs);
+var
+  I, J : Integer;
+  Keep : Boolean;
+begin
+  for I:=List.Count-1 downto 0 do
+  begin
+    Keep:=False;
+    for J:=0 to High(IDs) do
+      if IDs[J]=TItemRes(List[I]^).ItemID then
+      begin
+        Keep:=True;
+        Break;
+      end;
+    if not Keep then List.Delete(I);
+  end;
+end;
+
+procedure TUOCmd.KeepItems(const IDs : TPropIDs);
+begin
+  KeepItemsIn(FilterList,IDs);
+  ItemCnt:=FilterList.Count;
+end;
+
 function TUOCmd.PropSupported : Boolean;
 begin
   Result:=ClientAttached and (Cst.PROPCACHE<>0) and (Cst.CLILOC<>0) and (Cst.BCLILOCKEY<>0) and
           (Cst.BPROPSTATE<>0);
 end;
 
+// Port change (PROP speed): the node's value comes with the tree walk (StlFindEx); the state byte and the list
+// head are one read of the entry's start; the walk's reads go through PropRead's pages. The same bytes are
+// read, in fewer ReadProcessMemory calls.
 function TUOCmd.ReadPropEntry(ID : Cardinal; out Lines : TPropLines) : TPropEntryState;
 var
   Node  : Cardinal;
@@ -1029,45 +1134,106 @@ var
   St    : Byte;
   Link  : array[0..2] of Cardinal;     // next, previous, line
   Line  : array[0..1] of Cardinal;     // cliloc, arguments
+  Hdr   : array[0..31] of Byte;        // the entry from +0: list head at B_PROPLIST, state at B_PROPSTATE
+  OffSt : Cardinal;
+  OffLs : Cardinal;
+  HLen  : Cardinal;
   N     : Integer;
 begin
   Result:=pesNone;
   SetLength(Lines,0);
   if not PropSupported then Exit;
-  Node:=StlFind(ReadU32(Cst.PROPCACHE+Cst.BSTLHEAD),Integer(ID),Cst.BCLILOCKEY);
+  Node:=StlFindEx(ReadU32(Cst.PROPCACHE+Cst.BSTLHEAD),Integer(ID),Cst.BCLILOCKEY,Ent);
   if Node=0 then Exit;
-  Ent:=ReadU32(Node+Cst.BCLILOCKEY+4);
   if Ent=0 then Exit;                          // the fixed-base clients' lookups leave empty nodes
+  OffSt:=Cst.BPROPSTATE;
+  OffLs:=Cst.BPROPLIST;
   St:=0;
-  RWV(Read,Ent+Cst.BPROPSTATE,@St,1);
-  Head:=ReadU32(Ent+Cst.BPROPLIST);
+  Head:=0;
   N:=0;
-  if Head<>0 then
-  begin
-    Nd:=ReadU32(Head);
-    while Nd<>Head do
+  PropPaging:=True;
+  PropPageCnt:=0;
+  try
+    HLen:=OffSt+1;
+    if HLen<OffLs+4 then HLen:=OffLs+4;
+    if HLen<=SizeOf(Hdr) then
     begin
-      if (Nd=0) or (N>=PROP_MAX_LINES) then
-      begin
-        SetLength(Lines,0);
-        Exit;
-      end;
-      RWV(Read,Nd,@Link[0],SizeOf(Link));
-      if Link[2]=0 then
-      begin
-        SetLength(Lines,0);
-        Exit;
-      end;
-      RWV(Read,Link[2],@Line[0],SizeOf(Line));
-      SetLength(Lines,N+1);
-      Lines[N].Cl:=Integer(Line[0]);
-      Lines[N].Args:=ReadWideText(Line[1],PROP_ARGS_MAX);
-      Inc(N);
-      Nd:=Link[0];
+      PropRead(Ent,@Hdr[0],HLen);
+      St:=Hdr[OffSt];
+      Head:=PCardinal(@Hdr[OffLs])^;
+    end
+    else begin
+      PropRead(Ent+OffSt,@St,1);
+      PropRead(Ent+OffLs,@Head,4);
     end;
+    if Head<>0 then
+    begin
+      Nd:=0;
+      PropRead(Head,@Nd,4);
+      while Nd<>Head do
+      begin
+        if (Nd=0) or (N>=PROP_MAX_LINES) then
+        begin
+          SetLength(Lines,0);
+          Exit;
+        end;
+        PropRead(Nd,@Link[0],SizeOf(Link));
+        if Link[2]=0 then
+        begin
+          SetLength(Lines,0);
+          Exit;
+        end;
+        PropRead(Link[2],@Line[0],SizeOf(Line));
+        SetLength(Lines,N+1);
+        Lines[N].Cl:=Integer(Line[0]);
+        Lines[N].Args:=ReadWideText(Line[1],PROP_ARGS_MAX);
+        Inc(N);
+        Nd:=Link[0];
+      end;
+    end;
+  finally
+    PropPaging:=False;
+    PropPageCnt:=0;
   end;
   if St=4 then Result:=pesAnnounced          // the lines (if any) are the previous tooltip's
   else if N>0 then Result:=pesFetched;
+end;
+
+// Port addition (PROP speed): a read of ReadPropEntry's walk. A tooltip's list nodes, lines and argument texts
+// sit on a few heap pages (at most 10 for 15 lines on the live beta, docs section 12.8), so while PropPaging
+// is on the first read on a page fetches the whole page (one ReadProcessMemory of 4 KB costs about twice a
+// small one) and the walk's later reads on it are served from that copy. The copies go when the walk ends:
+// nothing is kept from one ReadPropEntry to the next. Otherwise, across a page end, or with every page slot
+// used, it is RWV as before (a page that can't be read gives zeros, as RWV does).
+procedure TUOCmd.PropRead(Addr : Cardinal; Buf : Pointer; Len : Cardinal);
+var
+  Pg  : Cardinal;
+  Off : Cardinal;
+  I   : Integer;
+begin
+  Off:=Addr and $FFF;
+  if (not PropPaging) or (Len=0) or (Off+Len>$1000) then
+  begin
+    RWV(Read,Addr,PChar(Buf),Len);
+    Exit;
+  end;
+  Pg:=Addr-Off;
+  for I:=0 to PropPageCnt-1 do
+    if PropPageAt[I]=Pg then
+    begin
+      System.Move(PropPages[I*$1000+Integer(Off)],Buf^,Len);
+      Exit;
+    end;
+  if PropPageCnt>=Length(PropPageAt) then
+  begin
+    RWV(Read,Addr,PChar(Buf),Len);
+    Exit;
+  end;
+  I:=PropPageCnt;
+  Inc(PropPageCnt);
+  PropPageAt[I]:=Pg;
+  RWV(Read,Pg,PChar(@PropPages[I*$1000]),$1000);
+  System.Move(PropPages[I*$1000+Integer(Off)],Buf^,Len);
 end;
 
 function TUOCmd.ClilocRaw(ID : Integer; out Text : RawByteString) : Integer;
@@ -1081,9 +1247,8 @@ begin
   if (Cst.CLILOC=0) or (Cst.BCLILOCKEY=0) then Exit;
   Mgr:=ReadU32(Cst.CLILOC);
   if Mgr=0 then Exit;
-  Node:=StlFind(ReadU32(Mgr+Cst.BSTLHEAD),ID,Cst.BCLILOCKEY);
+  Node:=StlFindEx(ReadU32(Mgr+Cst.BSTLHEAD),ID,Cst.BCLILOCKEY,P);   // port change (PROP speed): P with it
   if Node=0 then Exit;
-  P:=ReadU32(Node+Cst.BCLILOCKEY+4);
   if P=0 then
   begin
     Result:=1;
@@ -1091,6 +1256,40 @@ begin
   end;
   Text:=ReadText(P,$10000);
   Result:=2;
+end;
+
+// Port addition (PROP speed): the selected client (its number, window, process handle and ID, the cache and
+// cliloc addresses of its build, its coin step) and its cliloc table (the manager, and the map's head node
+// and size read together: the size follows the head on both layouts, docs section 2). A client switch,
+// restart or detach, or a cliloc table read again, gives another key.
+function TUOCmd.PropCacheKey(out Key : TPropCacheKey) : Boolean;
+var
+  Mgr : Cardinal;
+  Map : array[0..1] of Cardinal;       // head node, size
+  PID : Cardinal;
+begin
+  FillChar(Key,SizeOf(Key),0);
+  Result:=False;
+  if not PropSupported then Exit;
+  Mgr:=ReadU32(Cst.CLILOC);
+  if Mgr=0 then Exit;
+  Map[0]:=0;
+  Map[1]:=0;
+  RWV(Read,Mgr+Cst.BSTLHEAD,@Map[0],SizeOf(Map));
+  if Map[0]=0 then Exit;
+  PID:=0;
+  if UOSel.HWnd<>0 then GetWindowThreadProcessId(UOSel.HWnd,@PID);
+  Key[0]:=UOSel.Nr;
+  Key[1]:=UOSel.HWnd;
+  Key[2]:=UOSel.HProc;
+  Key[3]:=PID;
+  Key[4]:=Cst.CLILOC;
+  Key[5]:=Cst.PROPCACHE;
+  Key[6]:=Mgr;
+  Key[7]:=Map[0];
+  Key[8]:=Map[1];
+  Key[9]:=Cst.FPROPFAST;
+  Result:=True;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

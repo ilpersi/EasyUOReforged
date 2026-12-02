@@ -208,6 +208,7 @@ var
    '#MOVERES'#13#10+
    '#PIXCOL'#13#10+
    '#PROPERTY'#13#10+
+   '#PROPRES'#13#10+
    '#RESULT'#13#10+
    '#SENDCODE'#13#10+
    '#SENDREPLY'#13#10+

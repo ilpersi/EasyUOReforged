@@ -30,11 +30,16 @@ unit EuoLint;
   The rules, by id (TEuoFinding.Rule):
     unknown-command       the first word is not a command, a label, a brace or a '+' line
     unknown-variable      a #name the interpreter does not have (it reads N/A)
-    unknown-subcommand    EVENT/EXEVENT/MENU/NAMESPACE/STR/SQL/PATH/LOGFILE/SEND/TIMER/LIST and a word that is
+    unknown-subcommand    EVENT/EXEVENT/MENU/NAMESPACE/STR/SQL/PATH/LOGFILE/SEND/TIMER/LIST/PROP and a word that is
                           not one of its sub-commands (first level only: the level
                           tests\tools\CheckDocsCoverage.ps1 verifies against the interpreter); for
                           SEND any word containing HTTPPOST is one, as the interpreter has it
-    glued-words           in the expression of a command that calculates: (%a  1)  %a=1  !%a
+    glued-words           in the expression of a command that calculates: (%a  1)  %a=1  !%a; in a PROP
+                          FILTER condition also an '@' value glued to its operator: @1060433>=10
+    prop-filter-no-value  a PROP FILTER condition with no '@' value and nothing that could give one at run
+                          time (a variable, a word glued with ',' or '.'): the line changes nothing
+    prop-filter-variable  an '@' value written @%x, @!x, @*x or @#x: the name is taken as written, as %%x
+                          reads no variable, so it matches no line
     brace-on-header-line  an opening brace at the end of an IF, FOR, ... line: it is a parameter
                           there, not a block
     stray-brace           an opening-brace line that does not directly follow its command
@@ -137,8 +142,8 @@ const
   HarmlessWords : array[0..0] of String = ('INITEVENTS');
   // The commands whose sub-commands are checked: the families whose first level
   // tests\tools\CheckDocsCoverage.ps1 compares with the interpreter.
-  Families : array[0..10] of String = ('EVENT','EXEVENT','MENU','NAMESPACE','STR','SQL','PATH','LOGFILE','SEND',
-                                       'TIMER','LIST');
+  Families : array[0..11] of String = ('EVENT','EXEVENT','MENU','NAMESPACE','STR','SQL','PATH','LOGFILE','SEND',
+                                       'TIMER','LIST','PROP');
   // The commands that open a block or govern the next line (EuoBlocks.EuoBlockStep), and SUB.
   Headers : array[0..6] of String = ('IF','ELSE','FOR','WHILE','ONHOTKEY','CMPPIX','SUB');
   // What ends the main part of a script on purpose. EXIT restarts a main script, but who
@@ -454,6 +459,7 @@ var
   First, Sub, Hint : String;
   NeedsClient      : Boolean;
   Known            : Boolean;
+  HasValue         : Boolean;
   k, ExprFrom      : Integer;
   After, Before    : TStringList;
 
@@ -537,6 +543,46 @@ begin
           '"'+Words[k]+'" is one word to the interpreter: nothing in it is replaced or worked out.',
           'Put a space around every operator and parenthesis: ( %a > 1 ), %b + 1.');
     end;
+
+  // ---- PROP FILTER's condition -----------------------------------------------------------------
+  // The condition is an IF expression whose '@' words are the item's values (EuoPropLines). A word
+  // that is or touches a variable, ',' or '.' may bring an '@' value at run time.
+  if (First='PROP') and (Words.Count>1) and (UpperCase(Words[1])='FILTER') then
+  begin
+    HasValue:=False;
+    for k:=2 to Words.Count-1 do
+    begin
+      if (Length(Words[k])>=2) and (Words[k][1]='@') then
+      begin
+        HasValue:=True;
+        if Words[k][2] in ['%','!','*','#'] then
+          Add('prop-filter-variable',lsWarning,LineIdx+1,Col(k),Words[k],
+            '"'+Words[k]+'" reads no variable: after @ the name is taken as written, as %%x reads none, '+
+            'so it matches no property line.',
+            'Glue the @ to the variable: @ , %x (and @ , %x , :2 for its second argument).')
+        else if (Pos('=',Words[k])>0) or (Pos('<',Words[k])>0) or (Pos('>',Words[k])>0) then
+          Add('glued-words',lsWarning,LineIdx+1,Col(k),Words[k],
+            '"'+Words[k]+'" is one word to the filter: it is looked for as a property line, not compared.',
+            'Put a space around every operator and parenthesis: @1060433 >= 10.');
+        Continue;
+      end;
+      if IsVar(Words[k]) or (Words[k]=',') or (Words[k]='.') then
+      begin
+        HasValue:=True;
+        Continue;
+      end;
+      if (k+1<Words.Count) and ((Words[k+1]=',') or (Words[k+1]='.')) then Continue;
+      if (k>0) and ((Words[k-1]=',') or (Words[k-1]='.')) then Continue;
+      if IsGlued(Words[k]) then
+        Add('glued-words',lsWarning,LineIdx+1,Col(k),Words[k],
+          '"'+Words[k]+'" is one word to the interpreter: nothing in it is replaced or worked out.',
+          'Put a space around every operator and parenthesis: ( %a > 1 ), %b + 1.');
+    end;
+    if not HasValue then
+      Add('prop-filter-no-value',lsWarning,LineIdx+1,Col(1),Words[1],
+        'This prop filter has no @ value: it changes nothing, and #PropRes reads N/A.',
+        'Name a property line with @: prop filter @1060433 >= 10 (cliloc), @2 (position), @weight (text).');
+  end;
 
   // ---- where it jumps ----------------------------------------------------------------------------
   if (Words.Count>1) and not IsDynamic(Words,1) then

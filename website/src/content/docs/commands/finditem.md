@@ -7,7 +7,7 @@ syntax: finditem {type|id}[_{type|id}...] [index] [G|G_{range}|C|C_{container}|A
 needsClient: true
 sets: ['#FindID', '#FindType', '#FindX', '#FindY', '#FindZ', '#FindDist', '#FindKind', '#FindStack', '#FindBagID', '#FindLayer', '#FindRep', '#FindCol', '#FindIndex', '#FindCnt']
 changed: true
-related: ['IgnoreItem', '#FindIndex', '#FindMod', 'event Drag', 'dll:ScanItems']
+related: ['IgnoreItem', '#FindIndex', '#FindMod', 'event Drag', 'Prop', 'dll:ScanItems']
 dll: ScanItems
 aliases: ['find item', 'search item', 'scan items', 'find object']
 source: wiki

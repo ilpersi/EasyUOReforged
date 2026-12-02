@@ -90,8 +90,10 @@ may be meant. A note is information about the whole script.
 |---|---|
 | `unknown-command` | A line whose first word is not a [command](/commands/), a label or a brace. EasyUO skips the line. |
 | `unknown-variable` | A `#name` that is not a [variable](/variables/). It reads `N/A`. |
-| `unknown-subcommand` | `event`, `exevent`, `menu`, `namespace`, `str`, `sql`, `path`, `logfile`, `send`, `timer` or `list` followed by a word that is not one of its sub-commands. The line does nothing. |
-| `glued-words` | In a command that calculates (`set`, `if`, `while`, `until`, `return`, `waitfor`): words with no space between them, such as `(%a`, `1)`, `%a=1`, `%b+1`, `!%a`. |
+| `unknown-subcommand` | `event`, `exevent`, `menu`, `namespace`, `str`, `sql`, `path`, `logfile`, `send`, `timer`, `list` or `prop` followed by a word that is not one of its sub-commands. The line does nothing. |
+| `glued-words` | In a command that calculates (`set`, `if`, `while`, `until`, `return`, `waitfor`, and the condition of `prop filter`): words with no space between them, such as `(%a`, `1)`, `%a=1`, `%b+1`, `!%a`, `@1060433>=10`. |
+| `prop-filter-no-value` | A [`prop filter`](/commands/prop/#filtering-found-items) whose condition has no `@` value, and no variable that could bring one. It changes nothing. |
+| `prop-filter-variable` | An `@` value written `@%x` (or `@!x`, `@*x`, `@#x`): it reads no variable, as `%%x` reads none, so it matches no line. Write `@ , %x`. |
 | `brace-on-header-line` | A `{` at the end of an `if`, `for`, `while` or `sub` line. It is read as a parameter, not as a block. |
 | `stray-brace` | A `{` line that doesn't directly follow its command, for example after a blank line. Its block always runs. |
 | `unbalanced-braces` | A `}` with no `{` before it, or a `{` that is never closed. |

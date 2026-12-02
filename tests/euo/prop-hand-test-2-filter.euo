@@ -1,0 +1,54 @@
+; prop-hand-test-2-filter.euo -- hand test 2 of PROP (EasyUO Reforged): prop filter on the backpack.
+; Client: any, selected in the editor. It only reads: nothing is moved, used or said.
+; Run it in the editor; the Output panel shows the result. It counts with a prop get loop the backpack items
+; that weigh 2 stones or more, then lets prop filter keep them, written three ways (a cliloc-free text key, a
+; condition held in a variable, two weight clilocs with ||): the three counts must equal the loop's. Then it
+; lists what the cliloc filter kept, so you can compare with the items in the game. Last, a filter on two
+; casting mods (faster cast recovery and faster casting, 1 or more each) lists what it kept.
+
+finditem * C_ , #BackpackID
+set %all #FindCnt
+log Items in the backpack: %all
+if %all < 1
+{
+  log No item in the backpack: put a few in it and run again.
+  halt
+}
+set %exp 0
+for #FindIndex 1 %all
+{
+  prop get #FindID weight 1
+  if #PropRes >= 2
+    set %exp %exp + 1
+}
+log Loop: %exp items weigh 2 stones or more
+
+finditem * C_ , #BackpackID
+prop filter @weight >= 2
+log Filter by text: kept #PropRes and findcnt is #FindCnt
+
+set %min 2
+set %cond @weight , #spc , >= , #spc , %min
+finditem * C_ , #BackpackID
+prop filter %cond
+log Filter from a variable ( %cond ): kept #PropRes
+
+finditem * C_ , #BackpackID
+prop filter @1072788 >= 2 || @1072789 >= 2
+log Filter by cliloc: kept #PropRes
+if #FindCnt > 0
+{
+  for #FindIndex 1 #FindCnt
+    log kept #FindID #FindProp
+}
+
+; casting mods, as in a suit search: faster cast recovery 1 or more and faster casting 1 or more
+finditem * C_ , #BackpackID
+prop filter @1060412 >= 1 && @1060413 >= 1
+log Filter by casting mods: kept #PropRes
+if #FindCnt > 0
+{
+  for #FindIndex 1 #FindCnt
+    log kept #FindID #FindProp
+}
+halt

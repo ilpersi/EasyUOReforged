@@ -38,6 +38,7 @@ type
     procedure TestMountAndLayerAnswerZeroWithoutAClient;
     procedure TestGumpMethodsWithoutAClient;
     procedure TestScanPropsWithoutAClient;
+    procedure TestPropLinesWithoutAClient;
     procedure TestGetGumpPushesNilForWhatAScriptReadsNA;
   end;
 
@@ -268,6 +269,23 @@ begin
   AssertEquals('still eleven values', 11, W.Stack.GetTop);
   AssertEquals('ScanJournal still found', RES_OK, Call('ScanJournal', [0]));
   AssertEquals('ScanItems still found', RES_OK, Call('ScanItems', []));
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// ScanPropLines (072) takes an item ID and returns how many lines it read: 0 without a client, after which
+// GetPropLine (073) has no line to give (nil). Both take exactly one number.
+procedure TUoWrapPathTests.TestPropLinesWithoutAClient;
+begin
+  AssertEquals('ScanPropLines', RES_OK, Call('ScanPropLines', [$40000001]));
+  AssertEquals('one value', 1, W.Stack.GetTop);
+  AssertEquals('no lines', 0, W.Stack.GetInteger(1));
+  AssertEquals('GetPropLine', RES_OK, Call('GetPropLine', [0]));
+  AssertEquals('one value', 1, W.Stack.GetTop);
+  AssertEquals('nil', T_NIL, W.Stack.GetType(1));
+  AssertEquals('ScanPropLines takes an ID', ERR_WRONGPAR, Call('ScanPropLines', []));
+  AssertEquals('GetPropLine takes an index', ERR_WRONGPAR, Call('GetPropLine', []));
+  AssertEquals('ScanProps still found', RES_OK, Call('ScanProps', []));
+  AssertEquals('GetPix still found', RES_OK, Call('GetPix', [0, 0]));
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -3,7 +3,9 @@ unit UoPropsTests;
 { Tests for uo\uoprops.pas (scanprops): the port of the client's tooltip formatter on a fake cliloc
   table, GetFormStr's rules, #Property's joining, and PropScan's ask-wait-fall-back logic against a fake
   source with its own clock (no sleeping). The cases come from what the client was seen to do on
-  client.exe 7.0.118.46, the beta 7.0.119.0 and a live shard's 7.0.108.0 (docs\property-cache-analysis.md). }
+  client.exe 7.0.118.46, the beta 7.0.119.0 and a live shard's 7.0.108.0 (docs\property-cache-analysis.md).
+  The cache across reads (prop speed, section 12.8): how often the fake source's Lookup and ReadEntry run when
+  the same item is read again, and that a changed entry or another key is seen on the next read. }
 
 {$mode delphi}{$H+}
 
@@ -44,6 +46,9 @@ type
     Pauses     : Integer;
     StopAfter  : Integer;      // Pause answers False after this many (-1: never)
     Coins      : Boolean;
+    HasKey     : Boolean;      // CacheKey answers TheKey (prop speed)
+    TheKey     : TPropCacheKey;
+    EntryReads : Integer;      // ReadEntry calls
     constructor Create;
     destructor Destroy; override;
     procedure Put(ID : Cardinal; St : TPropEntryState; const L : TPropLines; ArriveAt : QWord = 0);
@@ -56,6 +61,7 @@ type
     function  CoinPlural : Boolean; override;
     function  NowMs : QWord; override;
     function  Pause(Ms : Cardinal) : Boolean; override;
+    function  CacheKey(out Key : TPropCacheKey) : Boolean; override;
   end;
 
   TUoPropsTests = class(TTestCase)
@@ -65,6 +71,8 @@ type
     function Line(C : Integer; const A : UnicodeString = '') : TPropLine;
     function Lines(const A : array of TPropLine) : TPropLines;
     function Text(const A : array of TPropLine) : String;
+    function CachedSource : TFakePropSource;
+    procedure AssertSameView(const Msg : String; const A, B : TPropView);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -103,6 +111,22 @@ type
     procedure TestScanStopsWhenTheScriptStops;
     procedure TestScanUnsupportedSourceUsesTheFallbackForAll;
     procedure TestScanReadsEachIdOnceAndClearsTheStore;
+    // the lines one by one (prop)
+    procedure TestViewLinesClilocsAndArguments;
+    procedure TestViewTextsArePropertyTextsPieces;
+    procedure TestViewOfAnEmptyNameHasNoLines;
+    procedure TestViewFromText;
+    procedure TestScanGivesViewsWhenAsked;
+    // the cache across reads (prop speed)
+    procedure TestTextAndViewEqualPropertyTextAndView;
+    procedure TestCachedReadLooksClilocsUpOnce;
+    procedure TestCachedReadSeesAChangedEntryAtOnce;
+    procedure TestCacheIsEmptiedWhenTheKeyChanges;
+    procedure TestCacheIsEmptiedWhenTheCoinStepChanges;
+    procedure TestNoCacheKeyMeansNothingIsCached;
+    procedure TestReadViewOfOtherStatesGoesThroughTheScan;
+    procedure TestScanWithACacheGivesTheSameResults;
+    procedure TestCacheIsBounded;
   end;
 
 implementation
@@ -186,6 +210,7 @@ function TFakePropSource.ReadEntry(ID : Cardinal; out Lines : TPropLines) : TPro
 var
   E : TFakeEntry;
 begin
+  Inc(EntryReads);
   SetLength(Lines,0);
   if not Entries.TryGetValue(ID,E) then Exit(pesNone);
   if (E.ArriveAt>0) and (Clock>=E.ArriveAt) then
@@ -235,6 +260,12 @@ begin
   Result:=(StopAfter<0) or (Pauses<=StopAfter);
 end;
 
+function TFakePropSource.CacheKey(out Key : TPropCacheKey) : Boolean;
+begin
+  Key:=TheKey;
+  Result:=HasKey;
+end;
+
 ////////////////////////////////////////////////////////////////////////////////
 procedure TUoPropsTests.SetUp;
 begin
@@ -282,6 +313,34 @@ end;
 function TUoPropsTests.Text(const A : array of TPropLine) : String;
 begin
   Result:=Fmt.PropertyText(Lines(A));
+end;
+
+// A source with a cache key and one fetched item: three clilocs, one of them a '#id' argument.
+function TUoPropsTests.CachedSource : TFakePropSource;
+begin
+  Result:=TFakePropSource.Create;
+  Result.HasKey:=True;
+  Result.TheKey[0]:=1;
+  Result.Cliloc.Texts.Add(1020000,'ewer');
+  Result.Cliloc.Texts.Add(1072789,'weight: ~1_WEIGHT~ stones');
+  Result.Cliloc.Texts.Add(1060636,'exceptional');
+  Result.Put($40000001,pesFetched,Lines([Line(1020000),Line(1072789,'#1060636')]));
+end;
+
+procedure TUoPropsTests.AssertSameView(const Msg : String; const A, B : TPropView);
+var
+  I, J : Integer;
+begin
+  AssertEquals(Msg+': lines', Length(A), Length(B));
+  for I:=0 to High(A) do
+  begin
+    AssertEquals(Msg+': cliloc', A[I].Cl, B[I].Cl);
+    AssertEquals(Msg+': text', A[I].Text, B[I].Text);
+    AssertEquals(Msg+': raw', A[I].RawArgs, B[I].RawArgs);
+    AssertEquals(Msg+': has args', A[I].HasArgs, B[I].HasArgs);
+    AssertEquals(Msg+': args', Length(A[I].Args), Length(B[I].Args));
+    for J:=0 to High(A[I].Args) do AssertEquals(Msg+': arg', A[I].Args[J], B[I].Args[J]);
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -685,6 +744,368 @@ begin
     AssertEquals('an empty finditem empties it', 0, Store.Count);
   finally
     Store.Free;
+    Src.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+procedure TUoPropsTests.TestViewLinesClilocsAndArguments;
+var
+  V : TPropView;
+begin
+  V:=Fmt.View(Lines([Line(1020000),Line(1060636),Line(1072789,'6'),Line(1061837,'20'#9'25'),
+    Line(1076226,'1060450'#9'25'),Line(1072789,'#1020000')]));
+  AssertEquals(6, Length(V));
+  AssertEquals('Ewer', V[0].Text);
+  AssertEquals(1020000, V[0].Cl);
+  AssertEquals('Exceptional', V[1].Text);
+  AssertTrue('a line without arguments has one empty one', V[1].HasArgs and (Length(V[1].Args)=1) and (V[1].Args[0]=''));
+  AssertEquals('Weight: 6 Stones', V[2].Text);
+  AssertEquals('6', V[2].Args[0]);
+  AssertEquals(2, Length(V[3].Args));
+  AssertEquals('25', V[3].Args[1]);
+  AssertEquals('20'#9'25', V[3].RawArgs);
+  AssertEquals('1076226 counts as the cliloc it names', 1060450, V[4].Cl);
+  AssertEquals('Mage Weapon -25 Skill', V[4].Text);
+  AssertEquals('a #id argument is that cliloc''s text, not title-cased', 'ewer', V[5].Args[0]);
+  AssertEquals('as sent', '#1020000', V[5].RawArgs);
+end;
+
+procedure TUoPropsTests.TestViewTextsArePropertyTextsPieces;
+var
+  Sets : array[0..3] of TPropLines;
+  I, J : Integer;
+  V    : TPropView;
+  S    : String;
+begin
+  Sets[0]:=Lines([Line(1020000),Line(1060636),Line(1072789,'6'),Line(1061837,'20'#9'20')]);
+  Sets[1]:=Lines([Line(1020000),Line(1062613,'crafted by bob'),Line(1076226,'1060450'#9'25')]);
+  Sets[2]:=Lines([Line(1050039,'3'#9'#1020654'),Line(1164872),Line(1000002,'x')]);
+  Sets[3]:=Lines([Line(1000006,#9'#1020000'#9#9)]);
+  for I:=0 to High(Sets) do
+  begin
+    V:=Fmt.View(Sets[I]);
+    S:='';
+    for J:=0 to High(V) do S:=S+V[J].Text+'$';
+    AssertEquals('set '+IntToStr(I), Fmt.PropertyText(Sets[I]), S);
+  end;
+end;
+
+procedure TUoPropsTests.TestViewOfAnEmptyNameHasNoLines;
+begin
+  Cl.Texts.Add(1000005,'');
+  AssertEquals('as #Property shows only $', 0, Length(Fmt.View(Lines([Line(1000005),Line(1060636)]))));
+  AssertEquals(0, Length(Fmt.View(nil)));
+end;
+
+procedure TUoPropsTests.TestViewFromText;
+var
+  V : TPropView;
+begin
+  V:=PropViewFromText('Fallback 40000001$Line 2$');
+  AssertEquals(2, Length(V));
+  AssertEquals('Line 2', V[1].Text);
+  AssertEquals(0, V[1].Cl);
+  AssertFalse(V[1].HasArgs);
+  AssertEquals(0, Length(PropViewFromText('$')));
+  AssertEquals(0, Length(PropViewFromText('')));
+end;
+
+procedure TUoPropsTests.TestScanGivesViewsWhenAsked;
+var
+  Src   : TFakePropSource;
+  Store : TPropStore;
+  Views : TPropViewStore;
+begin
+  Src:=TFakePropSource.Create;
+  Store:=TPropStore.Create;
+  Views:=TPropViewStore.Create;
+  try
+    Src.Cliloc.Texts.Add(1020000,'ewer');
+    Src.Cliloc.Texts.Add(1072789,'weight: ~1_WEIGHT~ stones');
+    Src.Put($40000001,pesFetched,Lines([Line(1020000),Line(1072789,'6')]));
+    Src.Put($40000002,pesAnnounced,nil);
+    Views.Add($12345678,nil);
+    Src.FallbackOK:=True;
+    PropScan(Src,[$40000001,$40000002,$40000003],Store,Views);
+    AssertFalse('cleared first', Views.ContainsKey($12345678));
+    AssertEquals(3, Views.Count);
+    AssertEquals(2, Length(Views[$40000001]));
+    AssertEquals(1072789, Views[$40000001][1].Cl);
+    AssertEquals('6', Views[$40000001][1].Args[0]);
+    AssertEquals('Ewer$Weight: 6 Stones$', Store[$40000001]);
+    AssertEquals('announced and never fetched: $, no lines', 0, Length(Views[$40000002]));
+    AssertEquals('the fallback''s text, text only', 1, Length(Views[$40000003]));
+    AssertEquals('Fallback 40000003', Views[$40000003][0].Text);
+    AssertFalse(Views[$40000003][0].HasArgs);
+    PropScan(Src,[$40000001],Store);
+    AssertEquals('without views as before', 1, Store.Count);
+  finally
+    Views.Free;
+    Store.Free;
+    Src.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// The cache across reads (prop speed).
+procedure TUoPropsTests.TestTextAndViewEqualPropertyTextAndView;
+var
+  Sets : array[0..5] of TPropLines;
+  I    : Integer;
+  T    : String;
+  V    : TPropView;
+begin
+  Cl.Texts.Add(1000005,'');
+  Sets[0]:=Lines([Line(1020000),Line(1060636),Line(1072789,'6'),Line(1061837,'20'#9'20')]);
+  Sets[1]:=Lines([Line(1020000),Line(1062613,'crafted by bob'),Line(1076226,'1060450'#9'25')]);
+  Sets[2]:=Lines([Line(1050039,'3'#9'#1020654'),Line(1164872),Line(1000002,'x')]);
+  Sets[3]:=Lines([Line(1000006,#9'#1020000'#9#9)]);
+  Sets[4]:=Lines([Line(1000005),Line(1060636)]);          // an empty name: '$' and no lines
+  Sets[5]:=nil;
+  Fmt.CoinPlural:=True;
+  for I:=0 to High(Sets) do
+  begin
+    Fmt.TextAndView(Sets[I],True,T,V);
+    AssertEquals('text of set '+IntToStr(I), Fmt.PropertyText(Sets[I]), T);
+    AssertSameView('view of set '+IntToStr(I), Fmt.View(Sets[I]), V);
+    Fmt.TextAndView(Sets[I],False,T,V);
+    AssertEquals('text alone, set '+IntToStr(I), Fmt.PropertyText(Sets[I]), T);
+    AssertEquals('no view asked', 0, Length(V));
+  end;
+end;
+
+procedure TUoPropsTests.TestCachedReadLooksClilocsUpOnce;
+var
+  Src    : TFakePropSource;
+  Cache  : TPropCache;
+  V1, V2 : TPropView;
+begin
+  Src:=CachedSource;
+  Cache:=TPropCache.Create;
+  try
+    V1:=PropReadView(Src,$40000001,Cache);
+    AssertEquals('first read: the three clilocs', 3, Src.Cliloc.Calls);
+    AssertEquals(1, Src.EntryReads);
+    V2:=PropReadView(Src,$40000001,Cache);
+    AssertEquals('second read: no lookup', 3, Src.Cliloc.Calls);
+    AssertEquals('...but the entry is read again', 2, Src.EntryReads);
+    AssertTrue('the same view', Pointer(V1)=Pointer(V2));
+    AssertEquals('Weight: Exceptional Stones', V2[1].Text);
+    AssertEquals('exceptional', V2[1].Args[0]);
+    AssertEquals('#1060636', V2[1].RawArgs);
+    AssertEquals('nothing asked for', 0, Src.Requests);
+    AssertSameView('as without a cache', PropReadView(Src,$40000001), V2);
+  finally
+    Cache.Free;
+    Src.Free;
+  end;
+end;
+
+procedure TUoPropsTests.TestCachedReadSeesAChangedEntryAtOnce;
+var
+  Src    : TFakePropSource;
+  Cache  : TPropCache;
+  V1, V2 : TPropView;
+begin
+  Src:=CachedSource;
+  Cache:=TPropCache.Create;
+  try
+    V1:=PropReadView(Src,$40000001,Cache);
+    AssertEquals(3, Src.Cliloc.Calls);
+    Src.Put($40000001,pesFetched,Lines([Line(1020000),Line(1072789,'7')]));   // a value changes
+    V2:=PropReadView(Src,$40000001,Cache);
+    AssertTrue('a new view', Pointer(V1)<>Pointer(V2));
+    AssertEquals('Weight: 7 Stones', V2[1].Text);
+    AssertEquals('7', V2[1].Args[0]);
+    AssertEquals('the templates stay: no lookup', 3, Src.Cliloc.Calls);
+    AssertSameView('as without a cache', PropReadView(Src,$40000001), V2);
+    Src.Put($40000001,pesFetched,Lines([Line(1020000),Line(1072789,'7'),Line(1060636)]));   // a line more
+    V2:=PropReadView(Src,$40000001,Cache);
+    AssertEquals(3, Length(V2));
+    AssertEquals('Exceptional', V2[2].Text);
+    Src.Put($40000001,pesFetched,Lines([Line(1020000),Line(1060636),Line(1072789,'7')]));   // the same, reordered
+    V2:=PropReadView(Src,$40000001,Cache);
+    AssertEquals('Exceptional', V2[1].Text);
+    AssertEquals('Weight: 7 Stones', V2[2].Text);
+  finally
+    Cache.Free;
+    Src.Free;
+  end;
+end;
+
+procedure TUoPropsTests.TestCacheIsEmptiedWhenTheKeyChanges;
+var
+  Src    : TFakePropSource;
+  Cache  : TPropCache;
+  V1, V2 : TPropView;
+begin
+  Src:=CachedSource;
+  Cache:=TPropCache.Create;
+  try
+    V1:=PropReadView(Src,$40000001,Cache);
+    Src.TheKey[7]:=$1234;                              // e.g. another client, or the cliloc table read again
+    Src.Cliloc.Texts.AddOrSetValue(1060636,'rare');
+    V2:=PropReadView(Src,$40000001,Cache);
+    AssertEquals('looked up again', 6, Src.Cliloc.Calls);
+    AssertTrue(Pointer(V1)<>Pointer(V2));
+    AssertEquals('Weight: Rare Stones', V2[1].Text);
+    AssertEquals(1, Cache.ItemCount);
+  finally
+    Cache.Free;
+    Src.Free;
+  end;
+end;
+
+procedure TUoPropsTests.TestCacheIsEmptiedWhenTheCoinStepChanges;
+var
+  Src   : TFakePropSource;
+  Cache : TPropCache;
+  V     : TPropView;
+begin
+  Src:=CachedSource;
+  Cache:=TPropCache.Create;
+  try
+    Src.Cliloc.Texts.Add(1050039,'~1_NUMBER~ ~2_ITEMNAME~');
+    Src.Cliloc.Texts.Add(1020654,'gold coin');
+    Src.Cliloc.Texts.Add(1020655,'gold coins (2-5)');
+    Src.Put($40000009,pesFetched,Lines([Line(1050039,'3'#9'#1020654')]));
+    V:=PropReadView(Src,$40000009,Cache);
+    AssertEquals('3 Gold Coin', V[0].Text);
+    Src.Coins:=True;
+    V:=PropReadView(Src,$40000009,Cache);
+    AssertEquals('3 Gold Coins (2-5)', V[0].Text);
+  finally
+    Cache.Free;
+    Src.Free;
+  end;
+end;
+
+procedure TUoPropsTests.TestNoCacheKeyMeansNothingIsCached;
+var
+  Src    : TFakePropSource;
+  Cache  : TPropCache;
+  V1, V2 : TPropView;
+begin
+  Src:=CachedSource;
+  Cache:=TPropCache.Create;
+  try
+    V1:=PropReadView(Src,$40000001,Cache);
+    AssertEquals(1, Cache.ItemCount);
+    Src.HasKey:=False;                                 // e.g. the client went away
+    V2:=PropReadView(Src,$40000001,Cache);
+    AssertEquals('emptied', 0, Cache.ItemCount);
+    AssertEquals('no templates kept', 0, Cache.Templates.Count);
+    AssertEquals('looked up again', 6, Src.Cliloc.Calls);
+    V2:=PropReadView(Src,$40000001,Cache);
+    AssertEquals('and every time', 9, Src.Cliloc.Calls);
+    AssertSameView('the same lines', V1, V2);
+  finally
+    Cache.Free;
+    Src.Free;
+  end;
+end;
+
+procedure TUoPropsTests.TestReadViewOfOtherStatesGoesThroughTheScan;
+var
+  Src   : TFakePropSource;
+  Cache : TPropCache;
+  V     : TPropView;
+begin
+  Src:=CachedSource;
+  Cache:=TPropCache.Create;
+  try
+    Src.PutLater($40000002,pesAnnounced,Src.Clock+120,Lines([Line(1020000)]));
+    V:=PropReadView(Src,$40000002,Cache);
+    AssertEquals('asked for', 1, Src.Requests);
+    AssertTrue('and waited for', Src.Pauses>0);
+    AssertEquals(1, Length(V));
+    AssertEquals('Ewer', V[0].Text);
+    V:=PropReadView(Src,$40000003,Cache);              // no entry, never answered
+    AssertEquals('the fallback', 1, Src.Fallbacks.Count);
+    AssertEquals(1, Length(V));
+    AssertEquals('Fallback 40000003', V[0].Text);
+    AssertFalse(V[0].HasArgs);
+    Src.IsSupported:=False;
+    V:=PropReadView(Src,$40000001,Cache);
+    AssertEquals('unsupported: the fallback', 2, Src.Fallbacks.Count);
+    AssertEquals('Fallback 40000001', V[0].Text);
+  finally
+    Cache.Free;
+    Src.Free;
+  end;
+end;
+
+procedure TUoPropsTests.TestScanWithACacheGivesTheSameResults;
+var
+  IDs            : TPropIDs;
+  Src            : TFakePropSource;
+  Cache          : TPropCache;
+  S1, S2         : TPropStore;
+  V1, V2         : TPropViewStore;
+  I, Calls       : Integer;
+  V              : TPropView;
+begin
+  Src:=CachedSource;
+  Cache:=TPropCache.Create;
+  S1:=TPropStore.Create;
+  S2:=TPropStore.Create;
+  V1:=TPropViewStore.Create;
+  V2:=TPropViewStore.Create;
+  try
+    IDs:=[$40000001, $40000005, $40000006, $40000007];
+    Src.Put($40000005,pesFetched,Lines([Line(1020000),Line(1060636)]));
+    Src.Put($40000006,pesAnnounced,Lines([Line(1020000),Line(1072789,'2')]));   // its old lines stay
+    // $40000007: no entry (fallback)
+    PropScan(Src,IDs,S1,V1);
+    PropScan(Src,IDs,S2,V2,Cache);
+    Calls:=Src.Cliloc.Calls;
+    PropScan(Src,IDs,S2,V2,Cache);
+    AssertEquals('the second scan looks nothing up', Calls, Src.Cliloc.Calls);
+    for I:=0 to High(IDs) do
+    begin
+      AssertEquals('text '+IntToHex(IDs[I],8), S1[IDs[I]], S2[IDs[I]]);
+      AssertSameView('view '+IntToHex(IDs[I],8), V1[IDs[I]], V2[IDs[I]]);
+    end;
+    // a scan without views (scanprops) stores the text only; a later read makes the view
+    Cache.Clear;
+    PropScan(Src,IDs,S2,nil,Cache);
+    AssertEquals(S1[$40000005], S2[$40000005]);
+    V:=PropReadView(Src,$40000005,Cache);
+    AssertSameView('the view after a text-only scan', V1[$40000005], V);
+  finally
+    V2.Free;
+    V1.Free;
+    S2.Free;
+    S1.Free;
+    Cache.Free;
+    Src.Free;
+  end;
+end;
+
+procedure TUoPropsTests.TestCacheIsBounded;
+var
+  Src   : TFakePropSource;
+  Cache : TPropCache;
+  V     : TPropView;
+  I     : Integer;
+begin
+  Src:=CachedSource;
+  Cache:=TPropCache.Create;
+  try
+    for I:=0 to PROP_CACHE_ITEMS+2 do
+      Src.Put($41000000+Cardinal(I),pesFetched,Lines([Line(1020000),Line(1072789,UnicodeString(IntToStr(I)))]));
+    for I:=0 to PROP_CACHE_ITEMS+2 do
+    begin
+      V:=PropReadView(Src,$41000000+Cardinal(I),Cache);
+      AssertEquals('Weight: '+IntToStr(I)+' Stones', V[1].Text);
+    end;
+    AssertTrue('bounded', Cache.ItemCount<=PROP_CACHE_ITEMS);
+    V:=PropReadView(Src,$41000000,Cache);
+    AssertEquals('Weight: 0 Stones', V[1].Text);
+    AssertEquals('the templates stay', 2, Src.Cliloc.Calls);
+  finally
+    Cache.Free;
     Src.Free;
   end;
 end;

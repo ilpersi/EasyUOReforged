@@ -98,3 +98,37 @@ scanjournal 1
 display ok Text: #Journal $Colour: #JColor
 halt
 ```
+
+## A property line's cliloc number
+
+[`prop`](/commands/prop/) finds a line of an item's tooltip best by its cliloc number, which is the same in every
+client language. [Common property lines](/commands/prop/#common-property-lines) lists the usual ones. To read
+them off any item, run this probe and click the item: the Output panel shows each line's position, cliloc number
+and text, then its first two values.
+
+```euo
+event sysmessage Click the item.
+set #TargCurs 1
+while #TargCurs = 1
+  wait 1
+set %item #LTargetID
+prop count %item
+set %n #PropRes
+if %n > 0
+{
+  for %i 1 %n
+  {
+    prop cliloc %item %i
+    set %cl #PropRes
+    prop get %item %i
+    set %text #PropRes
+    prop get %item %i 1
+    set %v1 #PropRes
+    prop get %item %i 2
+    log %i %cl %text | values: %v1 | #PropRes
+  }
+}
+halt
+```
+
+A value shown as `N/A` is one the line doesn't have. `prop` is new in EasyUO Reforged.

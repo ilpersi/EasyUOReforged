@@ -24,6 +24,7 @@ type
   TFakeClientCmd = class(TUOCmd)
   public
     FakeHandle : Cardinal;
+    Reads      : Integer;        // RWV reads so far (prop speed: what one entry read costs)
   protected
     procedure RWV(RW : Cardinal; MemPos : Cardinal; Buf : PChar; Length : Cardinal); override;
     function  ClientAttached : Boolean; override;
@@ -187,6 +188,7 @@ procedure TFakeClientCmd.RWV(RW : Cardinal; MemPos : Cardinal; Buf : PChar; Leng
 begin
   if RW=Read then
   begin
+    Inc(Reads);
     ZeroMemory(Buf, Length);
     ReadMem(FakeHandle, MemPos, Buf, Length);
   end
@@ -1187,6 +1189,7 @@ end;
 
 // The cache read the way the beta keeps it: map object -> head; entries with a line list at +0 and the
 // state byte at +$C. Fetched, announced, a list that doesn't lead back, an empty node, a missing item.
+// Prop speed: how many reads an entry costs, an argument text across a page end, and the cache key.
 procedure TCstDbModernBuildTests.TestPropCacheEntriesAreReadFromTheClientsMemory;
 const
   Heap  = $02000000;                 // Heap, declared further down
@@ -1195,10 +1198,12 @@ const
   EntA  = Heap + $9200;
   EntB  = Heap + $9300;
   EntC  = Heap + $9400;
+  EntE  = Heap + $9500;
 var
-  L    : TPropLines;
-  Raw  : RawByteString;
-  Fmt  : TPropFormatter;
+  L      : TPropLines;
+  Raw    : RawByteString;
+  Fmt    : TPropFormatter;
+  K1, K2 : TPropCacheKey;
 begin
   if not Ready then Ignore(Why);
   // the scan finds the map at G (written before OpenBuffWorld's Update)
@@ -1213,7 +1218,8 @@ begin
   PutNode(Heap + $9100, Heap + $9120, Heap + $9140, $40000002, EntB);
   PutNode(Heap + $9120, PH, PH, $40000001, EntA);
   PutNode(Heap + $9140, PH, Heap + $9160, $40000003, EntC);
-  PutNode(Heap + $9160, PH, PH, $40000004, 0);                       // a node with no entry
+  PutNode(Heap + $9160, PH, Heap + $9180, $40000004, 0);             // a node with no entry
+  PutNode(Heap + $9180, PH, PH, $40000005, EntE);
   // A: fetched, two lines (Bless; its description with three arguments)
   PutDWord(EntA, EntA + $40);                                            // list head node
   PutDWord(EntA + $40, EntA + $50);                                      // -> first line node
@@ -1234,6 +1240,14 @@ begin
   PutDWord(EntC + $40, EntC + $50);
   PutDWord(EntC + $50, 0);
   PutDWord(EntC + $50 + 8, EntA + $80);
+  // E: one line whose argument text starts 6 bytes before a page end
+  PutDWord(EntE, EntE + $40);
+  PutDWord(EntE + $40, EntE + $50);
+  PutDWord(EntE + $50, EntE + $40);
+  PutDWord(EntE + $50 + 8, EntE + $80);
+  PutDWord(EntE + $80, 1075848);
+  PutDWord(EntE + $84, Heap + $9FFA);
+  PutWide(Heap + $9FFA, 'abcdef');
 
   AssertTrue('A fetched', Cmd.ReadPropEntry($40000001, L)=pesFetched);
   Eq('A: two lines', 2, Length(L));
@@ -1250,6 +1264,29 @@ begin
   Eq('cliloc text found', 2, Cmd.ClilocRaw(1075847, Raw));
   AssertEquals('...its bytes', 'Bless', String(Raw));
   Eq('no such cliloc', 0, Cmd.ClilocRaw(1, Raw));
+
+  AssertTrue('E fetched', Cmd.ReadPropEntry($40000005, L)=pesFetched);
+  AssertTrue('E: the text across the page end', L[0].Args='abcdef');
+  // A's reads: the map's head, the root, one per node on the way (2), then one page: the entry, its list
+  // nodes, lines and argument texts all lie on it here (they were 1 + 6 + 2 + 3 per line).
+  Cmd.Reads:=0;
+  Cmd.ReadPropEntry($40000001, L);
+  Eq('reads for A', 5, Cmd.Reads);
+  Eq('A: still two lines', 2, Length(L));
+  AssertTrue('A: still its arguments', L[1].Args='11'#9'12'#9'13');
+  // the cache key follows the cliloc table: its head node and its size (the manager is at Heap + $6000)
+  AssertTrue('a key', Cmd.PropCacheKey(K1));
+  AssertTrue('the same key', Cmd.PropCacheKey(K2) and CompareMem(@K1[0], @K2[0], SizeOf(K1)));
+  PutDWord(Heap + $6004, 7);
+  Cmd.PropCacheKey(K2);
+  AssertFalse('another size, another key', CompareMem(@K1[0], @K2[0], SizeOf(K1)));
+  PutDWord(Heap + $6004, 0);
+  PutDWord(Heap + $6000, Heap + $6180);
+  Cmd.PropCacheKey(K2);
+  AssertFalse('another head, another key', CompareMem(@K1[0], @K2[0], SizeOf(K1)));
+  PutDWord(Heap + $6000, Heap + $6100);
+  Cmd.PropCacheKey(K2);
+  AssertTrue('back to the same key', CompareMem(@K1[0], @K2[0], SizeOf(K1)));
 
   Cmd.ReadPropEntry($40000001, L);
   Fmt:=TPropFormatter.Create(@Cmd.ClilocRaw, False);

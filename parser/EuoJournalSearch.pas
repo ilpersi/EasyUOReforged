@@ -38,6 +38,10 @@ type
 function JournalWindow(Since : Int64; JIndex, Hidden : Cardinal) : Cardinal;
 function JournalSearch(Since : Int64; JIndex, Hidden : Cardinal; Entry : TJournalEntryFunc;
                        ColorAny : Boolean; Color : Int64; const Texts : array of String) : Cardinal;
+// Whether Line contains any of Texts: the IN test on what #Journal would read (spaces as '_', both sides
+// upper-cased); a text of exactly '*' matches any line. Public since PROP (EuoPropLines) matches tooltip
+// lines the same way.
+function HasAnyText(const Line : String; const Texts : array of String) : Boolean;
 
 implementation
 

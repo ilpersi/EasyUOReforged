@@ -1,0 +1,254 @@
+; ==================================================================
+; prop-bench.euo - how long PROP takes on cached tooltips
+;
+; Run it on a live client, standing still, with the character wearing
+; its usual equipment. It reads only: nothing is moved or used.
+; Run it before and after a change to PROP and compare the log lines
+; that start with "BENCH". Every phase is timed with timer start /
+; timer elapsed, in milliseconds.
+;
+;   1 scan     scanprops on the worn items (fills the client cache)
+;   2 text     the old way: the same items parsed from #FindProp text
+;   3 pattern  equip_summary.euo's access pattern (readItem /
+;              readLine / parseValues), %rounds times
+;   4 get      %reps times "prop get {item} 2 1" on one item
+;   5 count    %reps times "prop count {item}" on the same item
+;   6 empty    the loop of phases 4/5 with a set in place of the prop
+;              line, to subtract
+;
+; The "sig" numbers (lines read, N/A answers, total length of all
+; answers) must be the same before and after a change, on the same
+; character with the same equipment: they show the answers did not
+; change, only their speed.
+;
+;
+; Change %target to read someone else's worn items (an ID on screen).
+;
+; This copy (tests/euo) differs from the first version in how it
+; times phases 3 to 6, so they show PROP's own cost: the script engine
+; sleeps 50 ms after every #LPC lines, so at #LPC 1000 every line
+; costs at least 50 us of waiting. Phases 3 to 6 run at #LPC 100000,
+; phases 4 to 6 repeat 2000 times, and phase 6's loop has as many
+; lines as those of phases 4 and 5 (a set in the prop line's place).
+; Phases 1 and 2 run at #LPC 1000, as equip_summary.euo does.
+; ==================================================================
+
+set #LPC 1000
+set %target #CharID
+set %rounds 3                       ; times phase 3 runs
+set %reps 2000                      ; prop lines in phases 4 and 5
+
+; Worn layers that count (as equip_summary.euo): no hair, face,
+; backpack, mount, vendor or bank layers.
+list clear layers
+list add layers 1 2 3 4 5 6 7 8 9 10 12 13 14 17 18 19 20 22 23 24
+
+; ------------------------------------------------------------------
+; Phase 1: find the worn items and scan their tooltips once.
+; ------------------------------------------------------------------
+finditem * CA_ , %target
+set %found #FindCnt
+if %found < 1
+{
+  log BENCH no items found on %target
+  halt
+}
+list clear ids
+list clear texts
+for #FindIndex 1 %found
+{
+  list indexof layers #FindLayer
+  if #ListRes > 0
+    list add ids #FindID
+}
+list count ids
+set %nitems #ListRes
+if %nitems < 1
+{
+  log BENCH %target wears nothing that counts
+  halt
+}
+timer start bench
+scanprops
+timer elapsed bench
+set %t_scan #TimerRes
+for #FindIndex 1 %found
+{
+  list indexof layers #FindLayer
+  if #ListRes > 0
+    list add texts #FindProp
+}
+
+; ------------------------------------------------------------------
+; Phase 2: the old way, every line cut out of the #FindProp text.
+; ------------------------------------------------------------------
+set %tlines 0
+timer start bench
+for %ii 1 %nitems
+{
+  list get texts %ii
+  set %ftxt #ListRes
+  list split plines %ftxt $
+  set %nl #ListRes
+  for %li 1 %nl
+  {
+    list get plines %li
+    str replace #ListRes #spc _
+    set %pline #StrRes
+    str count %pline _
+    set %nw #StrRes + 1
+    str part %pline _ %nw
+    set %last #StrRes
+    set %tlines %tlines + 1
+  }
+}
+timer elapsed bench
+set %t_text #TimerRes
+
+; ------------------------------------------------------------------
+; Phase 3: equip_summary.euo's pattern, %rounds times.
+; ------------------------------------------------------------------
+set #LPC 100000                     ; phases 3 to 6: no 50 ms wait inside them
+set %calls 0
+set %siglines 0
+set %signa 0
+set %siglen 0
+timer start bench
+for %round 1 %rounds
+{
+  for %ii 1 %nitems
+  {
+    list get ids %ii
+    set %iid #ListRes
+    gosub readItem
+  }
+}
+timer elapsed bench
+set %t_pat #TimerRes
+
+; ------------------------------------------------------------------
+; Phases 4 to 6: one call repeated, on the first worn item.
+; ------------------------------------------------------------------
+list get ids 1
+set %iid #ListRes
+
+timer start bench
+for %r 1 %reps
+{
+  prop get %iid 2 1
+  set %x #PropRes
+}
+timer elapsed bench
+set %t_get #TimerRes
+
+timer start bench
+for %r 1 %reps
+{
+  prop count %iid
+  set %x #PropRes
+}
+timer elapsed bench
+set %t_cnt #TimerRes
+
+timer start bench
+for %r 1 %reps
+{
+  set %y %iid                       ; in the prop line's place
+  set %x #PropRes
+}
+timer elapsed bench
+set %t_empty #TimerRes
+
+; ------------------------------------------------------------------
+; Report.
+; ------------------------------------------------------------------
+set %us_pat 0
+if %calls > 0
+  set %us_pat %t_pat * 1000 / %calls
+set %us_get %t_get - %t_empty
+set %us_get %us_get * 1000 / %reps
+set %us_cnt %t_cnt - %t_empty
+set %us_cnt %us_cnt * 1000 / %reps
+set %per_round %t_pat / %rounds
+
+log BENCH #ReforgedVer target %target , : , #spc , %nitems worn items, %tlines tooltip lines
+log BENCH 1 scan: %t_scan ms (scanprops)
+log BENCH 2 text: %t_text ms (old way, tooltip text parsed)
+log BENCH 3 pattern: %t_pat ms for %rounds rounds = %per_round ms per round, %calls prop calls, %us_pat us per call (loop included)
+log BENCH 4 get: %t_get ms for %reps calls, %us_get us per call (empty loop taken off)
+log BENCH 5 count: %t_cnt ms for %reps calls, %us_cnt us per call (empty loop taken off)
+log BENCH 6 empty: %t_empty ms for %reps loop turns
+log BENCH sig: %siglines lines, %signa N/A answers, %siglen characters
+event sysmessage prop-bench: done, see the log lines starting with BENCH
+halt
+
+; ------------------------------------------------------------------
+; As equip_summary.euo's readItem: the name, the line count, then
+; every line's text and values. %iid is the item.
+; ------------------------------------------------------------------
+sub readItem
+  prop get %iid 1
+  gosub sig
+  prop count %iid
+  gosub sig
+  set %nlines #PropRes
+  if %nlines = N/A
+    return
+  if %nlines < 2
+    return
+  for %li 2 %nlines
+  {
+    prop get %iid %li
+    gosub sig
+    set %raw #PropRes
+    if %raw <> N/A
+    {
+      str replace %raw #spc _
+      set %pline #StrRes
+      set %siglines %siglines + 1
+      gosub readLine
+    }
+  }
+return
+
+; ------------------------------------------------------------------
+; As readLine + parseValues: value 1, value 2, and value 3 when value
+; 1 starts the line (a skill line: Magery +15).
+; ------------------------------------------------------------------
+sub readLine
+  prop get %iid %li 1
+  gosub sig
+  set %v1 #PropRes
+  if %v1 = N/A
+    return
+  str len %v1
+  if #StrRes = 0
+    return
+  str replace %v1 #spc _
+  str pos %pline #StrRes
+  set %vp #StrRes
+  prop get %iid %li 2
+  gosub sig
+  if #PropRes <> N/A
+  {
+    if %vp = 1
+    {
+      prop get %iid %li 3
+      gosub sig
+    }
+  }
+return
+
+; ------------------------------------------------------------------
+; Counts the call and adds #PropRes to the signature.
+; ------------------------------------------------------------------
+sub sig
+  set %calls %calls + 1
+  if #PropRes = N/A
+  {
+    set %signa %signa + 1
+    return
+  }
+  str len #PropRes
+  set %siglen %siglen + #StrRes
+return

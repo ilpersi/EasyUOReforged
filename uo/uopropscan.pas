@@ -8,7 +8,16 @@ unit uopropscan;
   itself); on the relocated builds `event property` would only ask the server again and give `$` after
   3 s, so the scan stores `$` at once. When the cache can't be read at all (no C_PROPCACHE, or
   C_CLILOC missing) every item gets one `event property`, as a script would do by hand.
-  docs/property-cache-analysis.md. }
+  docs/property-cache-analysis.md.
+
+  Port addition (prop, 2026-12-01): ReadItemView and ScanItemViews give the same scan's lines one by one
+  (uoprops.TPropView), for the PROP command and uo.dll's ScanPropLines; ScanItemViews stores the texts as
+  ScanItemProps does, so #FindProp follows a PROP FILTER too. docs/property-cache-analysis.md section 12.
+
+  Port addition (prop speed, 2026-12-02): all three pass the TUOCmd's PropCache (uoprops.TPropCache), valid
+  while TUOCmd.PropCacheKey holds, so cliloc texts are looked up once per client and an unchanged tooltip is not
+  formatted again; ReadItemView is uoprops.PropReadView (no scan dictionaries for a fetched entry). The answers
+  are the same; the entry is still read on every call. Section 12.8. }
 
 {$mode delphi}{$H+}
 
@@ -32,10 +41,16 @@ type
     function  Lookup(ID : Integer; out Text : RawByteString) : Integer; override;
     function  CoinPlural : Boolean; override;
     function  Pause(Ms : Cardinal) : Boolean; override;
+    function  CacheKey(out Key : TPropCacheKey) : Boolean; override;
   end;
 
 // Every item the last FilterItems (finditem) kept, into Store.
 procedure ScanItemProps(Cmd : TUOCmd; Ev : TUOEvent; Cst : TCstDB; DFunc : TDelayFunc; Store : TPropStore);
+// The same into Store, and each item's lines into Views.
+procedure ScanItemViews(Cmd : TUOCmd; Ev : TUOEvent; Cst : TCstDB; DFunc : TDelayFunc; Store : TPropStore;
+                        Views : TPropViewStore);
+// One item's lines, read now: from the cache, or asked for and waited for as ScanItemProps does.
+function  ReadItemView(Cmd : TUOCmd; Ev : TUOEvent; Cst : TCstDB; DFunc : TDelayFunc; ID : Cardinal) : TPropView;
 
 implementation
 
@@ -101,6 +116,11 @@ begin
   else Result:=inherited Pause(Ms);
 end;
 
+function TUOPropSource.CacheKey(out Key : TPropCacheKey) : Boolean;
+begin
+  Result:=FCmd.PropCacheKey(Key);
+end;
+
 ////////////////////////////////////////////////////////////////////////////////
 procedure ScanItemProps(Cmd : TUOCmd; Ev : TUOEvent; Cst : TCstDB; DFunc : TDelayFunc; Store : TPropStore);
 var
@@ -108,7 +128,35 @@ var
 begin
   Src:=TUOPropSource.Create(Cmd,Ev,Cst,DFunc);
   try
-    PropScan(Src,Cmd.FilterIDs,Store);
+    PropScan(Src,Cmd.FilterIDs,Store,nil,Cmd.PropCache);
+  finally
+    Src.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+procedure ScanItemViews(Cmd : TUOCmd; Ev : TUOEvent; Cst : TCstDB; DFunc : TDelayFunc; Store : TPropStore;
+                        Views : TPropViewStore);
+var
+  Src : TUOPropSource;
+begin
+  Src:=TUOPropSource.Create(Cmd,Ev,Cst,DFunc);
+  try
+    PropScan(Src,Cmd.FilterIDs,Store,Views,Cmd.PropCache);
+  finally
+    Src.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Port change (prop speed): PropReadView, the same lines as PropScan on this one ID gave in Views.
+function ReadItemView(Cmd : TUOCmd; Ev : TUOEvent; Cst : TCstDB; DFunc : TDelayFunc; ID : Cardinal) : TPropView;
+var
+  Src : TUOPropSource;
+begin
+  Src:=TUOPropSource.Create(Cmd,Ev,Cst,DFunc);
+  try
+    Result:=PropReadView(Src,ID,Cmd.PropCache);
   finally
     Src.Free;
   end;

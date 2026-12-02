@@ -76,6 +76,7 @@
       <word value="NEXTCPOS"/>
       <word value="ONHOTKEY"/>
       <word value="PAUSE"/>
+      <word value="PROP"/>
       <word value="REPEAT"/>
       <word value="RETURN"/>
       <word value="SAVEPIX"/>
@@ -233,6 +234,7 @@
       <word value="#PIXCOL"/>
       <word value="#PR"/>
       <word value="#PROPERTY"/>
+      <word value="#PROPRES"/>
       <word value="#RANDOM"/>
       <word value="#RESULT"/>
       <word value="#RHANDID"/>

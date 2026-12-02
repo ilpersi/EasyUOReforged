@@ -18,6 +18,7 @@
 #   logfile X           commands\logfile\x.md
 #   str X               mentioned on commands\str.md (one page documents every str operation)
 #   timer / list X      mentioned on commands\timer.md, commands\list.md (one page each)
+#   prop X              mentioned on commands\prop.md (one page documents every verb)
 #   uo.dll members      dll\name.md - checked only once the dll\ section exists
 #
 # Every ```euo example on the site must be a whole script that runs as pasted: see "The examples" below.
@@ -100,6 +101,8 @@ $timerText = if (Test-Page 'commands/timer') { $pages['commands/timer'].Text } e
 foreach ($e in $names.Timer)     { Need "timer $e"     ($timerText -match "(?i)\btimer\s+$e\b") }
 $listText = if (Test-Page 'commands/list') { $pages['commands/list'].Text } else { '' }
 foreach ($e in $names.List)      { Need "list $e"      ($listText -match "(?i)\blist\s+$e\b") }
+$propText = if (Test-Page 'commands/prop') { $pages['commands/prop'].Text } else { '' }
+foreach ($e in $names.Prop)      { Need "prop $e"      ($propText -match "(?i)\bprop\s+$e\b") }
 $sendText = if (Test-Page 'commands/send') { $pages['commands/send'].Text } else { '' }
 foreach ($e in $names.Send)      { Need "send $e"      ($sendText -match "(?i)\bsend\s+(?:\[debug\])?$e\b") }
 $dllOn = Test-Path (Join-Path $Docs 'dll')
@@ -290,7 +293,7 @@ if ($hlOnly.Count -gt 0) { Write-Host "Warning: highlighted, but the interpreter
 $complFamilies = [ordered]@{
   EVENT = $names.Events; EXEVENT = $names.ExEvents; MENU = $names.Menu
   NAMESPACE = $names.NameSpace; STR = $names.Str; SQL = $names.Sql; PATH = $names.Path
-  LOGFILE = $names.LogFile; SEND = $names.Send; TIMER = $names.Timer; LIST = $names.List
+  LOGFILE = $names.LogFile; SEND = $names.Send; TIMER = $names.Timer; LIST = $names.List; PROP = $names.Prop
 }
 $notOffered = @(); $offeredOnly = @()
 foreach ($cmd in $complFamilies.Keys) {

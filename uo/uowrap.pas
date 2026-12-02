@@ -53,6 +53,15 @@ unit uowrap;
   GetItem pushes a 12th value for an item it stored, the text in #Property's format ('name$line$...$',
   one byte per letter as Property's strings); a caller that never calls ScanProps gets the 11 values it
   always did.
+
+  Port addition (not in the original): UOTbl's methods 072 / 073, ScanPropLines and GetPropLine, the lines
+  the script's PROP reads, for external programs, as a Scan + Get pair like ScanBuffs / GetBuff.
+  ScanPropLines(id) reads one item's tooltip now (uopropscan.ReadItemView: from the client's tooltip cache,
+  or asked for and waited for as ScanProps does) and returns how many lines it has, 0 without a client;
+  GetPropLine(index, 0-based) pushes that line's cliloc number, its text (#Property's format, one byte per
+  letter as Property's strings) and its arguments tab separated as the shard sent them ('#id' kept), or a
+  single nil when there is no such line. A line known only from the text (old clients, objects the cache has
+  nothing for) has cliloc 0 and no arguments.
 }
 
 {$mode delphi}{$H+}
@@ -75,6 +84,7 @@ type
     ReplyCnt    : Cardinal;          // answers sent through this handle
     HookSeen    : Int64;             // the hook's count when LastReply was taken from it
     Props       : TPropStore;        // port addition (ScanProps): tooltip texts by item ID
+    PropLines   : TPropView;         // port addition (ScanPropLines): the last item's lines
     function    HookRefresh(Install : Boolean; out Count : Cardinal) : Boolean;
     function    MGet(Name : String) : Integer;
     function    MSet(Name : String) : Integer;
@@ -137,7 +147,7 @@ const
 ////////////////////////////////////////////////////////////////////////////////
 
 var
-  UOTbl : array[0..179] of TItem = (
+  UOTbl : array[0..181] of TItem = (
     (N: 'AR'          ;T: RO ;C: 206 ;P: 'n'        ),
     (N: 'BackpackID'  ;T: RO ;C: 224 ;P: 'n'        ),
     (N: 'BlockInfo'   ;T: ME ;C: 041 ;P: 'nnnnn'    ),
@@ -210,6 +220,7 @@ var
      (N: 'GetPath'    ;T: ME ;C: 057 ;P: 'nnn'      ),
      (N: 'GetPath'    ;T: ME ;C: 057 ;P: 'nn'       ),
     (N: 'GetPix'      ;T: ME ;C: 008 ;P: 'nn'       ),
+    (N: 'GetPropLine' ;T: ME ;C: 073 ;P: 'n'        ),    // port addition (PROP)
     (N: 'GetShop'     ;T: ME ;C: 034 ;P: ''         ),
     (N: 'GetSkill'    ;T: ME ;C: 007 ;P: 's'        ),
     (N: 'Gold'        ;T: RO ;C: 242 ;P: 'n'        ),
@@ -297,6 +308,7 @@ var
     (N: 'ScanItems'   ;T: ME ;C: 023 ;P: 'b'        ),
      (N:'ScanItems'   ;T: ME ;C: 044 ;P: ''         ),
     (N: 'ScanJournal' ;T: ME ;C: 026 ;P: 'n'        ),
+    (N: 'ScanPropLines';T: ME ;C: 072 ;P: 'n'       ),    // port addition (PROP)
     (N: 'ScanProps'   ;T: ME ;C: 071 ;P: ''         ),    // port addition (SCANPROPS)
     (N: 'SetShop'     ;T: ME ;C: 035 ;P: 'nn'       ),
     (N: 'Sex'         ;T: RO ;C: 243 ;P: 'n'        ),
@@ -812,6 +824,25 @@ begin
            else PushNil;
          end;
     071: ScanItemProps(Self.UOCmd,Self.UOEvent,Self.UOSel.CstDB,MDelay,Self.Props);   // ScanProps
+    // Property lines (port addition, PROP). ScanPropLines(id) -> count; GetPropLine(index, 0-based) ->
+    // cliloc, text, arguments as sent (tab separated); nil when there is no such line.
+    072: begin
+           if UOSel.Nr>0 then
+             Self.PropLines:=ReadItemView(Self.UOCmd,Self.UOEvent,Self.UOSel.CstDB,MDelay,
+               Cardinal(GetInteger(3)))
+           else SetLength(Self.PropLines,0);
+           PushInteger(Length(Self.PropLines));
+         end;
+    073: begin
+           i:=GetInteger(3);
+           if (i>=0) and (i<Length(Self.PropLines)) then
+           begin
+             PushInteger(Self.PropLines[i].Cl);
+             PushStrVal(PChar(Self.PropLines[i].Text));
+             PushStrVal(PChar(Self.PropLines[i].RawArgs));
+           end
+           else PushNil;
+         end;
     -01: Result:=ERR_NOTFOUND;
     -02: Result:=ERR_WRONGPAR;
     else Result:=ERR_GENERIC;

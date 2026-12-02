@@ -15,6 +15,15 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
 
 ## New commands and variables
 
+- **[`Prop`](/commands/prop/)**: an item's property lines one by one, found by cliloc number (the same in every
+  client language), position or text. `prop get %tool 1060584 1` gives a tool's uses left and
+  `prop get #FindID 1060639 2` an item's maximum durability, without cutting text out of `#Property`;
+  `prop count`, `prop find` and `prop cliloc` show what an item has. After a `finditem`,
+  `prop filter @1060433 >= 10 && @1060412 >= 1` keeps only the items whose properties pass an `if`-style
+  condition, which can be built in a variable at run time; `#FindCnt` and `#FindIndex` then walk only those.
+  Tooltips not fetched yet are asked for and waited for, as `scanprops` does. The answers are in
+  [`#PropRes`](/variables/propres/). uo.dll has the lines as [`ScanPropLines`](/dll/scanproplines/) and
+  [`GetPropLine`](/dll/getpropline/).
 - **[`ScanProps`](/commands/scanprops/)**: the property tooltips of every item a `finditem` found, read in one
   go from the client's own tooltip cache. Then [`#FindProp`](/variables/findprop/) follows `#FindIndex` like
   `#FindID`, in `#Property`'s format. Items whose tooltip the client hasn't fetched yet are asked for all at once
@@ -193,6 +202,8 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
   [`PathSet`](/dll/pathset/), [`PathBlock`](/dll/pathblock/), [`PathUnblock`](/dll/pathunblock/),
   [`PathAvoid`](/dll/pathavoid/), [`PathLink`](/dll/pathlink/) and [`PathClear`](/dll/pathclear/) set its
   options and rules. They plan; they don't walk.
+- [`ScanPropLines`](/dll/scanproplines/) and [`GetPropLine`](/dll/getpropline/) give an item's property lines,
+  as the script's `prop` reads them: each line's cliloc number, text and values as the shard sent them.
 - [`ScanGumps`](/dll/scangumps/) and [`GetGump`](/dll/getgump/) list the open gump windows, as `scangumps`;
   a value a script reads as `N/A` is nil in its slot. [`GumpReply`](/dll/gumpreply/) answers a server gump and
   [`GetGumpReply`](/dll/getgumpreply/) returns the last answer; [`GumpReplyCnt`](/dll/gumpreplycnt/) counts them.

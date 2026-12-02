@@ -15,7 +15,7 @@
         <CompilerPath Value="$(CompPath)"/>
       </Other>
     </CompilerOptions>
-    <Files Count="34">
+    <Files Count="35">
       <Item1>
         <Filename Value="EuoConversion.pas"/>
         <UnitName Value="EuoConversion"/>
@@ -152,6 +152,10 @@
         <Filename Value="EuoTextEncoding.pas"/>
         <UnitName Value="EuoTextEncoding"/>
       </Item34>
+      <Item35>
+        <Filename Value="EuoPropLines.pas"/>
+        <UnitName Value="EuoPropLines"/>
+      </Item35>
     </Files>
     <i18n>
       <EnableI18N LFM="False"/>

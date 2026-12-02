@@ -54,7 +54,7 @@
 ; ============================================================================
 menu Reforge Mode 1.6
 ; this file's revision, in the report header: raise it with every change, so a report shows which copy ran
-set %st_rev 2026.11.27.1
+set %st_rev 2026.12.01.1
 
 ; ---------------------------------------------------------------------------
 ;  DEVELOPER SWITCHES (no game values here: the script finds or asks for them)
@@ -293,7 +293,7 @@ sub st_counts
   set %st_cnt3 9
   set %st_cnt4 18
   set %st_cnt5 26
-  set %st_cnt6 20
+  set %st_cnt6 21
   set %st_cnt7 15
   set %st_cnt8 6
   set %st_cnt9 3
@@ -4445,6 +4445,7 @@ sub st_s6
   gosub st_c618
   gosub st_c619
   gosub st_c620
+  gosub st_c621
 return
 
 ; scanprops on the test weapon: #FindProp is event Property's text
@@ -4470,6 +4471,60 @@ sub st_c620
   set %st_a %st_fp
   set %st_e #Property
   gosub st_eq 6.20.same FindProp_of_the_test_weapon_equals_event_Property %fx_scanprops
+return
+
+; prop on the test weapon: its durability line read by cliloc number gives two values that make up the line's
+; text, that text is a line of #Property, and prop filter keeps the weapon for a condition it passes (also one
+; held in a variable) and drops it for one it fails
+sub st_c621
+  gosub st_case 6.21 prop_on_a_test_item
+  if %st_run = 0
+    return
+  gosub st_ensure_dagger
+  if %st_dagger = N/A
+  {
+    gosub st_skip 6.21 prop no_test_weapon
+    return
+  }
+  finditem %st_dagger
+  if #FindCnt < 1
+  {
+    gosub st_skip 6.21 prop the_test_weapon_is_not_found
+    return
+  }
+  prop count %st_dagger
+  set %st_a #PropRes
+  set %st_e more_than_1
+  set %st_c %st_a > 1
+  gosub st_ok 6.21.count prop_count_gives_the_test_weapon's_lines %fx_scanprops
+  prop get %st_dagger 1060639 1
+  set %st_now #PropRes
+  prop get %st_dagger 1060639 2
+  set %st_max #PropRes
+  prop get %st_dagger 1060639
+  set %st_a #PropRes
+  set %st_e Durability , #spc , %st_now , #spc , / , #spc , %st_max
+  gosub st_eq 6.21.values prop_get_gives_the_durability_line_and_its_two_values %fx_scanprops
+  event property %st_dagger
+  set %st_c %st_a in #Property
+  set %st_e a_line_of_#Property
+  gosub st_ok 6.21.text prop_get's_text_is_a_line_of_#Property %fx_scanprops
+  finditem %st_dagger
+  prop filter @1060639:2 >= 1 && @1060639:1 <= @1060639:2
+  set %st_a #FindCnt , _ , #PropRes , _ , #FindID
+  set %st_e 1_1_ , %st_dagger
+  gosub st_eq 6.21.keep prop_filter_keeps_the_weapon_for_a_condition_it_passes %fx_scanprops
+  finditem %st_dagger
+  prop filter @1060639:2 < 0
+  set %st_a #FindCnt , _ , #PropRes
+  set %st_e 0_0
+  gosub st_eq 6.21.drop prop_filter_drops_it_for_one_it_fails %fx_scanprops
+  set %st_cond @1060639 , #spc , >= , #spc , 0
+  finditem %st_dagger
+  prop filter %st_cond
+  set %st_a #FindCnt
+  set %st_e 1
+  gosub st_eq 6.21.var prop_filter_takes_a_condition_from_a_variable %fx_scanprops
 return
 
 ; target returns at once with a cursor up and waits its timeout without; macros 13 and 14 use a skill

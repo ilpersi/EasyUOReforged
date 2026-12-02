@@ -159,6 +159,13 @@ METHODS = {
         'the walker of `path go` does the same.'),
     'GetPix': ([('nn', 'x y')], [('colour', 'number', 'In `$BBGGRR` order.')], 'Reads the colour of a pixel of the client window.',
         ['SavePix', '#PixCol'], 'The client window has to be visible.'),
+    'GetPropLine': ([('n', 'index')], [('cliloc', 'number', "The line's cliloc number; 0 for a line known only from "
+        "its text."), ('text', 'string', 'The line as `#Property` shows it.'), ('values', 'string', 'Its values as the shard '
+        'sent them, separated by tabs; a value that is a cliloc is `#` and its number.')],
+        'Reads one line of the item the last `ScanPropLines` read, counting from 0 (the name). Returns nil (nothing) '
+        'when there is no such line.', ['Prop', '#PropRes', 'dll:ScanPropLines'],
+        "Texts are one byte per letter, like `Property`'s strings. The script's `prop get` gives a `#` value as that "
+        "cliloc's text; here it stays a number, the same in every client language. See [`prop`](/commands/prop/#values)."),
     'GetShop': ([('', '')], [('found', 'boolean', 'False, with nothing after it, when no shop gump is open.'),
         ('position', 'number', 'Position of the entry, counting from 1.'), ('count', 'number', 'Number of entries.'),
         ('id', 'number', 'Item ID, for `SetShop`.'), ('type', 'number', 'Item type.'), ('available', 'number', 'How many the vendor has.'),
@@ -235,6 +242,13 @@ METHODS = {
         'Lists the open gump windows, front to back, like `scangumps`. `filter` is the same text the script takes, for '
         "example `'T_JHEIIPI'` or `'A_YE'`. Read them with `GetGump`.",
         ['ScanGumps', 'dll:GetGump'], None),
+    'ScanPropLines': ([('n', 'id')], [('count', 'number', 'How many lines the tooltip has; 0 when it has none, or '
+        'without a client.')],
+        "Reads one item's property tooltip now, line by line, like the script's `prop`: from the client's tooltip cache, "
+        "or asked for and waited for when the client doesn't have it yet. Read the lines with `GetPropLine`.",
+        ['Prop', '#PropRes', 'dll:GetPropLine', 'dll:Property'],
+        "On a client where the tooltip cache can't be read, the lines come from `Property`'s text: cliloc 0, no "
+        'values. [`prop`](/commands/prop/#common-property-lines) lists the common cliloc numbers.'),
     'ScanProps': ([('', '')], [],
         'Reads the property tooltip of every item of the filtered list (what `ScanItems` and `FilterItems` left), like '
         "`scanprops` after `finditem`, from the client's tooltip cache in one go. Items the cache has no tooltip for "

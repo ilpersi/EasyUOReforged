@@ -169,6 +169,7 @@ Never run: `event macro 20` (quit game), anything that logs out, closes or start
 | 6.18 | exevent PopUp |
 | 6.19 | moveitem |
 | 6.20 | scanprops on the test weapon: #FindProp equals event Property |
+| 6.21 | prop on the test weapon: durability values and text by cliloc number, prop filter keeps it, drops it, and takes a condition from a variable |
 | 7.01 | Macro 6: war and peace |
 | 7.02 | Macro 14: last skill |
 | 7.03 | Macros 15 and 16: spells |

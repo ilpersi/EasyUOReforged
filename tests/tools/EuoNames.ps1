@@ -29,6 +29,7 @@
 #   LogFile     'logfile <command>' sub-commands, the same in LogFileProc
 #   Timer       'timer <command>' sub-commands, the same in TimerProc
 #   List        'list <command>' sub-commands, the same in ListProc
+#   Prop        'prop <verb>' verbs: Verb='...' in PropProc (FILTER) and in EuoPropLines' PropVerbValid
 #   Send        'send <form>' words: the Sub='...' tests in SendHttpProc, and HTTPPOST from SendProc's Pos test
 #   DllMembers  uo.dll names (properties, methods), from UOTbl in uo\uowrap.pas
 #   DllCalls    uo.dll generic calls (Call, Get, Set, ...), from Commands in uo\uowrap.pas
@@ -98,9 +99,14 @@ function Get-EuoNames {
   $synFile    = Join-Path $EuoRoot 'easyuo\eusyntax.pas'
   $complFile  = Join-Path $EuoRoot 'parser\EuoVocabulary.pas'
   $menu16File = Join-Path $EuoRoot 'parser\EuoMenu16.pas'
+  $propFile   = Join-Path $EuoRoot 'parser\EuoPropLines.pas'
   $mdFile     = Join-Path $EuoRoot 'tools\EUOMenuDesigner\mdtypes.pas'
   $interp = Get-Content $interpFile -Raw
   $menu16 = Get-Content $menu16File -Raw
+  $propLines = Get-Content $propFile -Raw
+  # the implementation (begin follows the heading), not the declaration in the interface
+  $propValid = [regex]::Match($propLines, "function PropVerbValid\([^)]*\)\s*:\s*Boolean;\r?\nbegin(.*?)\r?\nend;", 'Singleline')
+  if (-not $propValid.Success) { throw "Could not find PropVerbValid in $propFile" }
   $wrap   = Get-Content $wrapFile -Raw
   $syn    = Get-Content $synFile -Raw
   $compl  = (Get-Content $complFile -Raw) -replace "'\s*\+\s*'", ''   # join 'a ' + 'b' literals
@@ -177,6 +183,7 @@ function Get-EuoNames {
     LogFile     = @(& $subTypes (Get-EuoProcBody $interp 'LogFileProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'")
     Timer       = @(& $subTypes (Get-EuoProcBody $interp 'TimerProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'")
     List        = @(& $subTypes (Get-EuoProcBody $interp 'ListProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'")
+    Prop        = @(& $subTypes ((Get-EuoProcBody $interp 'PropProc' $interpFile) + $propValid.Value) "Verb\s*=\s*'([A-Z]+)'")
     # SEND: the new forms' words, plus the word the original form looks for inside its first word.
     Send        = @(@(& $subTypes (Get-EuoProcBody $interp 'SendHttpProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'") +
                     @(& $subTypes (Get-EuoProcBody $interp 'SendProc' $interpFile) "Pos\('([A-Z]+)'") | Sort-Object -Unique)

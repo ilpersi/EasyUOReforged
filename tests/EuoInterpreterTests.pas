@@ -42,6 +42,8 @@ type
     procedure TestScanBuffsIsASilentNoOpWithNoClient;
     procedure TestScanGumpsIsASilentNoOpWithNoClient;
     procedure TestScanPropsIsASilentNoOpWithNoClient;
+    procedure TestPropIsASilentNoOpWithNoClient;
+    procedure TestSubAndLabelNamedPropStillWork;
     procedure TestGumpVariablesReadNAWithNoClient;
     procedure TestGumpReplyIsASilentNoOpWithNoClient;
     procedure TestInstallGumpHookWithNoClientDoesNothing;
@@ -366,6 +368,48 @@ begin
   AssertEquals('#FindProp', 'N/A', Interp.GetVar('#FindProp'));
   AssertEquals('#FindCnt', 'N/A', Interp.GetVar('#FindCnt'));
   AssertEquals('#ListRes is still the name before it', 'N/A', Interp.GetVar('#ListRes'));
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// PROP is a port addition: client-gated like SCANPROPS, a silent no-op without a client, every verb.
+// #PropRes reads N/A, and FINDITEM's results and #FindProp are not touched. What it answers is in
+// EuoPropLinesTests (the rules) and UoPropsTests (the lines).
+procedure TEuoInterpreterTests.TestPropIsASilentNoOpWithNoClient;
+begin
+  AssertEquals('#PropRes before any PROP', 'N/A', Interp.GetVar('#PropRes'));
+  PlayScript(
+    'FINDITEM *' + #13#10 +
+    'prop count #BackpackID' + #13#10 +
+    'prop get #BackpackID 1060639 2' + #13#10 +
+    'PROP FIND #BackpackID resist 2' + #13#10 +
+    'prop cliloc #BackpackID 1' + #13#10 +
+    'prop filter @1060433 >= 10 && @1060412 >= 1' + #13#10 +
+    'prop frob' + #13#10 +
+    'SET %x reached' + #13#10 +
+    'HALT');
+  AssertEquals('reached', Interp.GetVar('%x'));
+  AssertEquals('#PropRes', 'N/A', Interp.GetVar('#PropRes'));
+  AssertEquals('#FindCnt', 'N/A', Interp.GetVar('#FindCnt'));
+  AssertEquals('#FindProp', 'N/A', Interp.GetVar('#FindProp'));
+end;
+
+procedure TEuoInterpreterTests.TestSubAndLabelNamedPropStillWork;
+begin
+  PlayScript(
+    'gosub prop 7' + #13#10 +
+    'set %res #result' + #13#10 +
+    'goto prop' + #13#10 +
+    'set %skipped yes' + #13#10 +
+    'prop:' + #13#10 +
+    'set %label reached' + #13#10 +
+    'HALT' + #13#10 +
+    'sub prop' + #13#10 +
+    '  set %sub %1' + #13#10 +
+    'return done');
+  AssertEquals('7', Interp.GetVar('%sub'));
+  AssertEquals('done', Interp.GetVar('%res'));
+  AssertEquals('N/A', Interp.GetVar('%skipped'));
+  AssertEquals('reached', Interp.GetVar('%label'));
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

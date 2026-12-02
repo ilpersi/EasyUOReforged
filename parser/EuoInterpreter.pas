@@ -155,6 +155,16 @@ unit EuoInterpreter;
   kept by item ID; #FindProp shows the stored text of the current #FindID in #Property's format (N/A when
   that ID was not scanned). A line starting with it was a silent no-op before. #Property, #FindIndex and
   the #Find... values are untouched. Clear forgets the stored texts.
+  Likewise the PROP command plus the read-only #PropRes (index 153): an item's property lines as cliloc
+  numbers, texts and arguments, read from the same cache (EuoPropLines.pas has the rules, uopropscan's
+  ReadItemView / ScanItemViews the reading). COUNT, GET, FIND and CLILOC read one item now; FILTER reads every
+  item of the last FINDITEM, stores their texts for #FindProp as SCANPROPS does, and narrows FINDITEM's results
+  to those for which an IF condition with '@' values holds (TUOCmd.KeepItems), then selects the first as
+  FINDITEM does; FindItemProc itself is untouched. A line starting with it was a silent no-op before, and a sub
+  or label called "prop" keeps working.
+  Port addition (PROP speed, 2026-12-02): an item whose tooltip did not change comes back from the reader as the
+  same view (uoprops.TPropCache), so PROP keeps its UTF-8 copy of the last one (FPropRaw / FPropUtf8,
+  EuoPropLines.PropViewUtf8Keep) instead of converting every line again. Same answers.
 }
 
 {$mode delphi}{$H+}
@@ -168,7 +178,7 @@ uses
   uotypes, access, ReforgedVersion, uoselector, uovariables, uocommands, uoevents, EuoLock,
   EuoSql, walkrules, walkmap, pathplan, walklive, pathwalk, EuoJournalSearch, EuoStrOps, EuoItemMove,
   EuoGumps, uogumpreply, EuoLogFile, EuoHttp, EuoSearchPath, EuoTimers, EuoLists, EuoTextEncoding,
-  uoprops, uopropscan;
+  uoprops, uopropscan, EuoPropLines;
 
 const
   RES_OK    = 0;
@@ -269,6 +279,9 @@ type
     FLists       : TEuoLists;          // port addition (LIST)
     ListRes      : String;             //   #ListRes
     FProps       : TPropStore;         // port addition (SCANPROPS): #FindProp texts by item ID
+    PropRes      : String;             // port addition (PROP): #PropRes
+    FPropRaw     : TPropView;          // port addition (PROP speed): the last view read, and
+    FPropUtf8    : TPropView;          //   its UTF-8 copy (PropViewUtf8Keep)
 
     procedure    LogProc;
     procedure    QueueLog(const Text : String; Line : Integer);
@@ -377,6 +390,7 @@ type
     procedure    ScanBuffsProc;
     procedure    ScanGumpsProc;
     procedure    ScanPropsProc;
+    procedure    PropProc;
     procedure    NextCPosProc;
     procedure    ChooseSkillProc;
     procedure    ContPosProc;
@@ -662,7 +676,7 @@ end;
 ////////////////////////////////////////////////////////////////////////////////
 
 const
-  VarNamesR : Array[0..152] of String = (
+  VarNamesR : Array[0..153] of String = (
     'CliCnt','CliNr','Time','Date','SysTime','Random','OSVer','CharPosX',
     'CharPosY','CharPosZ','CharID','CharGhost','CharStatus','CharDir',
     'CharName','Sex','Str','MaxWeight','Dex','Int','Hits','MaxHits',
@@ -708,7 +722,9 @@ const
     // Port addition (LIST): index 151.
     'ListRes',
     // Port addition (SCANPROPS): index 152.
-    'FindProp');
+    'FindProp',
+    // Port addition (PROP): index 153.
+    'PropRes');
 
   VarNamesRW : Array[0..34] of String = (
     'SCnt','SCnt2','LShard','ContPosX','ContPosY','NextCPosX','NextCPosY',
@@ -812,6 +828,7 @@ begin
   TimerRes:='N/A';
   FLists:=TEuoLists.Create;     // port addition (LIST)
   FProps:=TPropStore.Create;    // port addition (SCANPROPS)
+  PropRes:='N/A';               // port addition (PROP)
   ListRes:='N/A';
   Restarts:=0;
   BlockedCmd:='';
@@ -899,6 +916,7 @@ begin
   FLists.Clear;     // port addition (LIST): and with no lists
   ListRes:='N/A';
   FProps.Clear;     // port addition (SCANPROPS): and with no stored tooltip texts
+  PropRes:='N/A';   // port addition (PROP)
   Restarts:=0;      // port additions for hosts: a new run has not restarted or been blocked.
   BlockedCmd:='';   // (What LOG queued stays: the host has not read it yet.)
   BlockedLine:=-1;
@@ -1506,6 +1524,8 @@ begin
     // scanned. Stored as #Property is read (one byte per letter), so it comes in as UTF-8 the same way.
     152: if Self.FProps.TryGetValue(ItemRes.ItemID,PropTxt) then Result:=Latin1ToUtf8(PropTxt)
          else VarRes:=False;
+    // Port addition (PROP): already UTF-8 (EuoPropLines converts the client's texts).
+    153: Result:=            PropRes       ;
     502: Result:=IntToStr   (LShard       );
     503: Result:=IntToStr   (ContPosX     );
     504: Result:=IntToStr   (ContPosY     );
@@ -1767,6 +1787,7 @@ begin
   CmdRegistry.Register('ScanBuffs',ScanBuffsProc,True);   // port addition
   CmdRegistry.Register('ScanGumps',ScanGumpsProc,True);   // port addition
   CmdRegistry.Register('ScanProps',ScanPropsProc,True);   // port addition
+  CmdRegistry.Register('Prop',PropProc,True);             // port addition
   CmdRegistry.Register('DeleteJournal',DeleteJournalProc,True);
   CmdRegistry.Register('HideItem',HideItemProc,True);
   CmdRegistry.Register('SetUOTitle',SetUOTitleProc,True);
@@ -5383,6 +5404,67 @@ end;
 procedure TEuoInterpreter.ScanPropsProc;
 begin
   ScanItemProps(UOCmd,EventObj,UOSel.CstDB,Delay,FProps);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Port addition. PROP {verb} ...: an item's property lines (EuoPropLines has the rules, the site's
+// commands/prop.md the reference). COUNT / GET / FIND / CLILOC {item} ... read the item now
+// (uopropscan.ReadItemView: from the client's tooltip cache, or asked for and waited for as SCANPROPS does)
+// and answer in #PropRes. FILTER {condition} reads every item of the last FINDITEM in one go, storing their
+// texts for #FindProp as SCANPROPS does, keeps those for which the condition holds and selects the first, as
+// FINDITEM ends (the same lines as FindItemProc's end, which stays as it is). The condition's words are the
+// rest of the line after variables and glue, cut again at spaces (GetParStr, as EXEVENT GUMPREPLY re-splits).
+// A broken line reads nothing and answers N/A; a FILTER without an '@' word changes nothing.
+procedure TEuoInterpreter.PropProc;
+var
+  Verb   : String;
+  Params : array of String;
+  I      : Integer;
+  Words  : TPropWords;
+  Views  : TPropViewStore;
+  V      : TPropView;
+  IDs    : TPropIDs;
+  Keep   : TPropIDs;
+begin
+  PropRes:='N/A';
+  if ParList.Count<2 then Exit;
+  Verb:=ParList[1].StrU;
+  if Verb='FILTER' then
+  begin
+    Words:=PropFilterWords(GetParStr(2));
+    if not PropFilterHasValue(Words) then Exit;
+    IDs:=UOCmd.FilterIDs;
+    SetLength(Keep,0);
+    Views:=TPropViewStore.Create;
+    try
+      ScanItemViews(UOCmd,EventObj,UOSel.CstDB,Delay,FProps,Views);
+      for I:=0 to High(IDs) do
+        if Views.TryGetValue(IDs[I],V) and PropFilterHolds(PropViewUtf8(V),Words) then
+        begin
+          SetLength(Keep,Length(Keep)+1);
+          Keep[High(Keep)]:=IDs[I];
+        end;
+    finally
+      Views.Free;
+    end;
+    UOCmd.KeepItems(Keep);
+    FindInd:=1;
+    UOCmd.GetItem(0);
+    if UOCmd.ItemRes.ItemKind=-1 then
+    begin
+      UOCmd.ItemRes.ItemID:=85;
+      UOCmd.ItemRes.ItemType:=85;
+    end;
+    if UOCmd.ItemRes.ContID=0 then
+      UOCmd.ItemRes.ContID:=85;
+    PropRes:=IntToStr(UOCmd.ItemCnt);
+    Exit;
+  end;
+  if not PropVerbValid(Verb,ParList.Count-2) then Exit;
+  SetLength(Params,ParList.Count-3);
+  for I:=3 to ParList.Count-1 do Params[I-3]:=ParList[I].Str;
+  V:=ReadItemView(UOCmd,EventObj,UOSel.CstDB,Delay,Sys26ToCard(ParList[2].Str));
+  PropRes:=PropAnswer(PropViewUtf8Keep(V,FPropRaw,FPropUtf8),Verb,Params);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

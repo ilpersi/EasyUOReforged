@@ -72,19 +72,19 @@ uses
 // vocabulary -- see this unit's header comment -- no reason to also risk a
 // second, independent copy for completion).
 const
-  CommandKeywords : array[0..66] of String = (
+  CommandKeywords : array[0..67] of String = (
     'BREAK', 'CALL', 'CHOOSESKILL', 'CLICK', 'CMPPIX', 'CONTINUE', 'CONTPOS',
     'DELETEJOURNAL', 'DELETEVAR', 'DISPLAY', 'ELSE', 'EVENT', 'EXECUTE',
     'EXEVENT', 'EXIT', 'FINDITEM', 'FINDJOURNAL', 'FOR', 'GETSHOPINFO', 'GETUOTITLE',
     'GOSUB', 'GOTO', 'HALT', 'HIDEITEM', 'IF', 'IGNORECONT', 'IGNOREITEM',
     'KEY', 'LIST', 'LOG', 'LOGFILE', 'MENU', 'MOVE', 'MOVEITEM', 'MSG', 'NAMESPACE', 'NEXTCPOS', 'ONHOTKEY',
-    'PATH', 'PAUSE', 'REPEAT', 'RETURN', 'SAVEPIX', 'SCANBUFFS', 'SCANGUMPS', 'SCANJOURNAL', 'SCANPROPS', 'SEND', 'SET',
+    'PATH', 'PAUSE', 'PROP', 'REPEAT', 'RETURN', 'SAVEPIX', 'SCANBUFFS', 'SCANGUMPS', 'SCANJOURNAL', 'SCANPROPS', 'SEND', 'SET',
     'SETSHOPITEM', 'SETUOTITLE', 'SHUTDOWN', 'SLEEP', 'SOUND', 'SQL', 'STOP',
     'STR', 'SUB', 'TARGET', 'TERMINATE', 'TILE', 'TIMER', 'UNTIL', 'UOXL', 'WAIT',
     'WAITFOR', 'WHILE'
   );
 
-  SystemKeywords : array[0..184] of String = (
+  SystemKeywords : array[0..185] of String = (
     '#AR', '#BACKPACKID', '#BUFFBAROPEN', '#BUFFCLILOC', '#BUFFCNT', '#BUFFDESC', '#BUFFID',
     '#BUFFINDEX', '#BUFFNAME', '#BUFFTIME', '#CHARDIR', '#CHARGHOST', '#CHARID', '#CHARNAME',
     '#CHARPOSX', '#CHARPOSY', '#CHARPOSZ', '#CHARSTATUS', '#CLICNT',
@@ -107,7 +107,7 @@ const
     '#MAXSTAM', '#MAXSTATS', '#MENUBUTTON', '#MENURES', '#MINDMG', '#MOUNTID', '#MOUNTTYPE', '#MOVERES',
     '#NEXTCPOSX', '#NEXTCPOSY', '#NSNAME', '#NSTYPE', '#OPTS', '#OSVER',
     '#PATHCNT', '#PATHDIR', '#PATHSTATE', '#PATHX', '#PATHY', '#PATHZ',
-    '#PIXCOL', '#PR', '#PROPERTY', '#RANDOM', '#REFORGEDVER', '#RESULT',
+    '#PIXCOL', '#PR', '#PROPERTY', '#PROPRES', '#RANDOM', '#REFORGEDVER', '#RESULT',
     '#RHANDID',
     '#SCNT', '#SCNT2', '#SENDCODE', '#SENDHEADER', '#SENDREPLY', '#SENDRES', '#SEX', '#SHARD', '#SHOPCNT',
     '#SHOPCURPOS', '#SHOPITEMID', '#SHOPITEMMAX', '#SHOPITEMNAME',

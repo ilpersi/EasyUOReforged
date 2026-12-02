@@ -7,13 +7,13 @@ access: ro
 type: string
 origin: reforged
 needsClient: true
-related: ["ScanProps", "FindItem", "#FindID", "#Property", "event Property", "dll:GetItem"]
+related: ["ScanProps", "Prop", "FindItem", "#FindID", "#Property", "event Property", "dll:GetItem"]
 aliases: ["properties", "property", "tooltip", "item properties"]
 ---
 
 `#FindProp` is the property tooltip of the object [`FindItem`](/commands/finditem/) selected at the
-current [`#FindIndex`](/variables/findindex/), as the last [`ScanProps`](/commands/scanprops/) read
-it. Its format is [`#Property`](/variables/property/)'s: the name, then each tooltip line, each followed
+current [`#FindIndex`](/variables/findindex/), as the last [`ScanProps`](/commands/scanprops/) (or
+[`prop filter`](/commands/prop/#filtering-found-items)) read it. Its format is [`#Property`](/variables/property/)'s: the name, then each tooltip line, each followed
 by `$`.
 
 ```euo
@@ -27,7 +27,7 @@ if #FindCnt > 0
 halt
 ```
 
-It reads `N/A` when the last `ScanProps` didn't read that object: no `ScanProps` yet, nothing found, an
+It reads `N/A` when the last `ScanProps` or `prop filter` didn't read that object: none yet, nothing found, an
 index out of range, a `FindItem` since then that found other objects, and without a client. It reads `$`
 for an object whose tooltip the shard never sent.
 

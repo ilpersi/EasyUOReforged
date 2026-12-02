@@ -7,7 +7,7 @@ syntax: scanprops
 origin: reforged
 needsClient: true
 sets: ['#FindProp']
-related: ['#FindProp', 'FindItem', 'event Property', '#Property', 'dll:ScanProps', 'dll:GetItem']
+related: ['#FindProp', 'FindItem', 'Prop', 'event Property', '#Property', 'dll:ScanProps', 'dll:GetItem']
 dll: ScanProps
 aliases: ['properties', 'property', 'tooltip', 'tooltips', 'item properties', 'many items']
 ---
@@ -107,6 +107,9 @@ scan of new items can take longer than the next one.
 - On a client where `ScanProps` can't find the tooltip cache, every item gets one `event Property`:
   the same text, at the speed of an `event Property` loop.
 - Like `FindItem`, it does nothing without a client: `#FindProp` then reads `N/A`.
+- To read a value out of a tooltip (uses left, durability, a resist), or to keep only the found items whose
+  properties pass a condition, use [`prop`](/commands/prop/): `prop filter` reads the tooltips as `scanprops`
+  does and fills `#FindProp` too.
 
 ## Reforged notes
 
