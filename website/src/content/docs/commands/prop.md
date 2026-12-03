@@ -139,7 +139,15 @@ if #FindCnt > 0
 halt
 ```
 
-The condition is written as an [`if`](/commands/if/) condition with the item's values in it:
+A second `prop filter` narrows what the first one kept, so two filters in a row work like one with `&&`. To
+start again from every item, run `finditem` again.
+
+### How a condition is written
+
+The condition is an [`if`](/commands/if/) condition: the same operators, the same order, the same rules. The
+only new thing is the `@` word, which stands for one of the item's values. For each item, `prop filter` puts the
+item's values in place of the `@` words, works the condition out exactly as `if` would, and keeps the item when
+it is true.
 
 | Word | For each item, it is |
 |---|---|
@@ -147,17 +155,106 @@ The condition is written as an [`if`](/commands/if/) condition with the item's v
 | `@{line}:{n}` | Its `n`-th value. |
 | `@{line}:0` | Its text. |
 
-`{line}` chooses a line as above: `@1060433`, `@3`, `@lower_mana_cost`. When the item doesn't have the line,
-or that value, the word is `N/A`: `@1060433 >= 10` is false for an item without lower mana cost, and
-`@1060636 <> N/A` holds for an item that has the line *exceptional*.
+`{line}` chooses a line as [above](#choosing-a-line): a cliloc number (`@1060433`), a position (`@1` is the name)
+or a piece of the text (`@lower_mana_cost`).
 
-Everything `if` understands works: `&&`, `||`, `!`, parentheses, `in` and `notin`, arithmetic, variables. This
-one keeps the items worn below half their durability:
+Around the `@` words you write what `if` takes:
+
+- **Compare** with `=`, `<>`, `<`, `>`, `<=`, `>=`, and test a text with `in` and `notin` (case is ignored).
+- **Combine** conditions with `&&` (and) and `||` (or), and turn one round with `!` (not).
+- **Group** with parentheses, nested as deep as you need:
+  `( @1060433 >= 10 || @1060434 >= 20 ) && ( @1060412 >= 2 || ( @1060413 >= 1 && @1060483 >= 10 ) )`.
+  The innermost pair is worked out first.
+- **Calculate** with `+`, `-`, `*`, `/`, `%` and `abs`, on whole numbers.
+
+Where there are no parentheses, the [order of operations](/language/operators/#order-of-operations) decides,
+as in `if`: calculations first, then comparisons, then `&&`, then `||`. So
+`@1060433 >= 10 || @1060434 >= 20 && @1060412 >= 2` means
+`@1060433 >= 10 || ( @1060434 >= 20 && @1060412 >= 2 )`, and `!` takes only the word right after it: write
+`! ( @1060636 <> N/A )`, not `! @1060636 <> N/A`. When in doubt, add parentheses.
+
+Every word, operator and parenthesis needs a space on both sides, as in `if`: `@1060433>=10` is one word, a
+line called *1060433>=10* that no item has. [`EUOCli check`](/guide/euocli/) warns about it.
+
+**A value the item doesn't have** is `N/A`, and it behaves as any text does in `if`:
+
+- `<`, `>`, `<=` and `>=` are false: for an item without lower mana cost, `@1060433 >= 10` and `@1060433 < 10`
+  are both false.
+- `=` and `<>` compare it as text: `@1060636 = N/A` holds for an item without the line *exceptional*, and
+  `@1060636 <> N/A` for one that has it.
+- In a calculation it counts as `0`: in `@1060448 + @1060447 >= 30`, an item without a fire resist adds 0.
+  Dividing by 0 gives 0, so `@1060639:1 * 100 / @1060639:2 < 50` would also keep every item that has no
+  durability line (0 is below 50). Test that the line is there first:
+  `@1060639 <> N/A && @1060639:1 * 100 / @1060639:2 < 50`.
+
+A value that is not a whole number (`2.75s`, `1,000,000`) behaves the same way: compare it as text.
+
+### Examples
+
+One condition for each way of filtering. Each goes after `prop filter`, as in the scripts below; `%min`, `%op`,
+`%cl`, `%n` and `%cond` are variables the script sets first.
+
+| To keep the items that | Condition |
+|---|---|
+| have lower mana cost 10 or more (a line by its cliloc number) | `@1060433 >= 10` |
+| the same, the line found by its text | `@lower_mana_cost >= 10` |
+| are a stack of 100 or more (line 1 by position: a stack's name has the amount as its first value) | `@1 >= 100` |
+| have a name that contains *ring* (a line's text, `:0`) | `ring in @1:0` |
+| have a name without *bone* in it | `bone notin @1:0` |
+| have a durability of 200 or more at most (a second value, `:2`) | `@1060639:2 >= 200` |
+| are exceptional (they have the line) | `@1060636 <> N/A` |
+| are not blessed (they don't have the line) | `@1038021 = N/A` |
+| were crafted by Shaka of Virgo (a text value; `_` for each space) | `@1050043 = Shaka_of_Virgo` |
+| were crafted by anyone with *shaka* in the name | `shaka in @1050043` |
+| give +10 or more to Magery (a skill bonus line, found by its skill) | `@magery:2 >= 10` |
+| have both lower mana cost 10+ and faster cast recovery 1+ (and) | `@1060433 >= 10 && @1060412 >= 1` |
+| have a fire or a cold resist of 15 or more (or) | `@1060447 >= 15 \|\| @1060445 >= 15` |
+| are not exceptional (not) | `! ( @1060636 <> N/A )` |
+| have lower mana cost 10+ or lower reagent cost 20+, and also faster cast recovery 2+, or faster casting 1+ with spell damage 10+ (nested parentheses) | `( @1060433 >= 10 \|\| @1060434 >= 20 ) && ( @1060412 >= 2 \|\| ( @1060413 >= 1 && @1060483 >= 10 ) )` |
+| have resists adding up to 70 or more (a calculation; a missing resist adds 0) | `@1060448 + @1060447 + @1060445 + @1060449 + @1060446 >= 70` |
+| are worn below half their durability (a calculation on two values, once the line is there) | `@1060639 <> N/A && @1060639:1 * 100 / @1060639:2 < 50` |
+| have fewer than 10 uses left | `@1060584 < 10` |
+| are small exceptional shadow iron bulk orders for 20 items | `@1060654 <> N/A && @1045141 <> N/A && @1045143 <> N/A && @1060656 = 20` |
+| reach a minimum held in a variable | `@1060433 >= %min` |
+| pass a comparison held in a variable (`%op` is `>=`, say) | `@1060433 %op %min` |
+| have the line whose cliloc number a variable holds | `@ , %cl >= 10` |
+| have that line's `n`-th value, `n` held in a variable | `@ , %cl , : , %n >= 200` |
+| pass a whole condition held in a variable | `%cond` |
+
+This keeps the pieces of jewelry a caster wants, with the nested condition of the table:
 
 ```euo
 finditem * C_ , #BackpackID
-prop filter @1060639:1 * 100 / @1060639:2 < 50
-log #PropRes items are below half their durability
+; (lower mana cost 10+ or lower reagent cost 20+) and
+; (faster cast recovery 2+ or (faster casting 1+ and spell damage increase 10+))
+prop filter ( @1060433 >= 10 || @1060434 >= 20 ) && ( @1060412 >= 2 || ( @1060413 >= 1 && @1060483 >= 10 ) )
+log #PropRes items pass
+if #FindCnt > 0
+{
+  for #FindIndex 1 #FindCnt
+    log #FindID #FindProp
+}
+halt
+```
+
+This one counts the bulk orders a smith can fill with shadow iron, all exceptional, 20 at a time:
+
+```euo
+finditem * C_ , #BackpackID
+prop filter @1060654 <> N/A && @1045141 <> N/A && @1045143 <> N/A && @1060656 = 20
+log #PropRes small exceptional shadow iron bulk orders for 20
+halt
+```
+
+This one keeps what you wear with resists adding up to 70 or more, then the items worn below half their
+durability among them, with a second filter:
+
+```euo
+finditem * C_ , #CharID
+prop filter @1060448 + @1060447 + @1060445 + @1060449 + @1060446 >= 70
+log #PropRes worn items have 70 or more resists in all
+prop filter @1060639 <> N/A && @1060639:1 * 100 / @1060639:2 < 50
+log #PropRes of them are below half their durability
 halt
 ```
 
@@ -175,6 +272,21 @@ if %wantfcr = 1
 finditem * C_ , #BackpackID
 prop filter %cond
 log #PropRes items pass %cond
+halt
+```
+
+Parentheses can be put in a variable too: `set %cond ( , #spc , %cond , #spc , ) , #spc , || , #spc , @1060636 , #spc , <> , #spc , N/A`
+wraps the condition so far in a pair and adds *or exceptional*.
+
+The minimum, the operator and the line can each come from a variable on their own:
+
+```euo
+set %cl 1060433                    ; lower mana cost
+set %op >=
+set %min 10
+finditem * C_ , #BackpackID
+prop filter @ , %cl %op %min
+log #PropRes items have lower mana cost %op %min
 halt
 ```
 

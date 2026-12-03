@@ -55,6 +55,8 @@ type
     procedure TestAtFollowsTheVariableRules;
     procedure TestFilterNeedsAValue;
     procedure TestKeepItemsIn;
+    procedure TestFilterExamplesOfThePropPage;
+    procedure TestFilterConditionsFromSetLines;
   end;
 
 implementation
@@ -537,6 +539,154 @@ begin
   finally
     List.Free;
   end;
+end;
+
+// Every condition of the Examples table on the site's commands/prop.md (and of its scripts), on items whose
+// lines are as a shard sends them: each keeps exactly the items the table says. If the page changes, change
+// this test with it.
+procedure TEuoPropLinesTests.TestFilterExamplesOfThePropPage;
+var
+  RingA, RingB, Book, Mitt, Katana, Plate, Stack, Helm, Robe, Tools, Bod20, Bod15 : TPropView;
+
+  // "K" for each item the condition keeps, "." for the others, in the order above
+  function Keeps(const Cond : String) : String;
+  var
+    All : array[0..11] of TPropView;
+    I   : Integer;
+    W   : TPropWords;
+  begin
+    All[0]:=RingA; All[1]:=RingB; All[2]:=Book; All[3]:=Mitt; All[4]:=Katana; All[5]:=Plate;
+    All[6]:=Stack; All[7]:=Helm; All[8]:=Robe; All[9]:=Tools; All[10]:=Bod20; All[11]:=Bod15;
+    W:=LineWords('prop filter '+Cond);
+    Result:='';
+    for I:=0 to High(All) do
+      if PropFilterHolds(All[I],W) then Result:=Result+'K' else Result:=Result+'.';
+  end;
+
+begin
+  Texts.AddOrSetValue(1000010,'gold ring');
+  Texts.AddOrSetValue(1000011,'spellbook');
+  Texts.AddOrSetValue(1000012,'katana');
+  Texts.AddOrSetValue(1000013,'platemail tunic');
+  Texts.AddOrSetValue(1000014,'bone helm');
+  Texts.AddOrSetValue(1000015,'robe');
+  Texts.AddOrSetValue(1027864,'tool kit');
+  Texts.AddOrSetValue(1060413,'faster casting ~1_val~');
+  Texts.AddOrSetValue(1060483,'spell damage increase ~1_val~%');
+  Texts.AddOrSetValue(1038021,'Blessed');
+  Texts.AddOrSetValue(1044085,'Magery');
+  Texts.AddOrSetValue(1060584,'uses remaining: ~1_val~');
+  Texts.AddOrSetValue(1045151,'a bulk order deed');
+  Texts.AddOrSetValue(1060654,'small bulk order');
+  Texts.AddOrSetValue(1045141,'All items must be exceptional.');
+  Texts.AddOrSetValue(1045143,'All items must be made with shadow iron ingots.');
+  Texts.AddOrSetValue(1060656,'amount to make: ~1_val~');
+  Texts.AddOrSetValue(1060658,'~1_val~: ~2_val~');
+  Texts.AddOrSetValue(1025130,'helmet');
+  RingA:=View([L(1000010),L(1060433,'10'),L(1060412,'1')]);
+  RingB:=View([L(1000010),L(1060434,'20'),L(1060413,'1'),L(1060483,'12')]);
+  Book:=View([L(1000011),L(1038021),L(1060412,'2'),L(1060413,'1')]);
+  Mitt:=Mittens;            // lower reagent cost 30, resists 20 3 20 4 4, durability 157 / 219
+  Katana:=View([L(1000012),L(1060636),L(1050043,'Shaka of Virgo'),L(1060639,'40'#9'225')]);
+  Plate:=View([L(1000013),L(1060448,'25'),L(1060447,'15'),L(1060445,'15'),L(1060449,'10'),L(1060446,'10'),
+    L(1060639,'90'#9'200')]);
+  Stack:=View([L(1050039,'150'#9'#1023613')]);
+  Helm:=View([L(1000014),L(1060448,'4')]);
+  Robe:=View([L(1000015),L(1060451,'#1044085'#9'12')]);
+  Tools:=View([L(1027864),L(1060584,'7')]);
+  Bod20:=View([L(1045151),L(1038021),L(1060654),L(1045141),L(1045143),L(1060656,'20'),L(1060658,'#1025130'#9'0')]);
+  Bod15:=View([L(1045151),L(1038021),L(1060654),L(1045141),L(1045143),L(1060656,'15'),L(1060658,'#1025130'#9'0')]);
+
+  //                                                     RingA RingB Book Mitt Katana Plate Stack Helm Robe Tools Bod20 Bod15
+  AssertEquals('cliloc',      'K...........', Keeps('@1060433 >= 10'));
+  AssertEquals('text',        'K...........', Keeps('@lower_mana_cost >= 10'));
+  AssertEquals('position',    '......K.....', Keeps('@1 >= 100'));
+  AssertEquals(':0 in',       'KK..........', Keeps('ring in @1:0'));
+  AssertEquals(':0 notin',    'KKKKKKK.KKKK', Keeps('bone notin @1:0'));
+  AssertEquals(':2',          '...KKK......', Keeps('@1060639:2 >= 200'));
+  AssertEquals('has',         '....K.......', Keeps('@1060636 <> N/A'));
+  AssertEquals('has not',     'KK.KKKKKKK..', Keeps('@1038021 = N/A'));
+  AssertEquals('text value',  '....K.......', Keeps('@1050043 = Shaka_of_Virgo'));
+  AssertEquals('in a value',  '....K.......', Keeps('shaka in @1050043'));
+  AssertEquals('skill',       '........K...', Keeps('@magery:2 >= 10'));
+  AssertEquals('and',         'K...........', Keeps('@1060433 >= 10 && @1060412 >= 1'));
+  AssertEquals('or',          '...K.K......', Keeps('@1060447 >= 15 || @1060445 >= 15'));
+  AssertEquals('not',         'KKKK.KKKKKKK', Keeps('! ( @1060636 <> N/A )'));
+  AssertEquals('nested',      '.K..........',
+    Keeps('( @1060433 >= 10 || @1060434 >= 20 ) && ( @1060412 >= 2 || ( @1060413 >= 1 && @1060483 >= 10 ) )'));
+  AssertEquals('sum',         '.....K......', Keeps('@1060448 + @1060447 + @1060445 + @1060449 + @1060446 >= 70'));
+  AssertEquals('page: a missing fire resist adds 0', '.....K......', Keeps('@1060448 + @1060447 >= 30'));
+  AssertEquals('the helm (4, no fire resist) adds 0', '...K.K.K....', Keeps('@1060448 + @1060447 >= 4'));
+  AssertEquals('worn',        '....KK......', Keeps('@1060639 <> N/A && @1060639:1 * 100 / @1060639:2 < 50'));
+  // why the page tests the line first: dividing by a missing value (0) gives 0, below 50
+  AssertEquals('worn, unguarded', 'KKK.KKKKKKKK', Keeps('@1060639:1 * 100 / @1060639:2 < 50'));
+  AssertEquals('uses',        '.........K..', Keeps('@1060584 < 10'));
+  AssertEquals('bod',         '..........K.',
+    Keeps('@1060654 <> N/A && @1045141 <> N/A && @1045143 <> N/A && @1060656 = 20'));
+  // N/A in a comparison: false both ways
+  AssertEquals('>= on N/A',   'K...........', Keeps('@1060433 >= 10'));
+  AssertEquals('< on N/A',    '............', Keeps('@1060433 < 10'));
+  // the order of operations: && before ||
+  AssertEquals('&& first', Keeps('@1060433 >= 10 || ( @1060434 >= 20 && @1060412 >= 2 )'),
+    Keeps('@1060433 >= 10 || @1060434 >= 20 && @1060412 >= 2'));
+  // the variable forms
+  Vars.Values['%min']:='10';
+  Vars.Values['%op']:='>=';
+  Vars.Values['%cl']:='1060433';
+  AssertEquals('%min',        'K...........', Keeps('@1060433 >= %min'));
+  AssertEquals('%op',         'K...........', Keeps('@1060433 %op %min'));
+  AssertEquals('@ , %cl',     'K...........', Keeps('@ , %cl >= 10'));
+  AssertEquals('@ , %cl %op', 'K...........', Keeps('@ , %cl %op %min'));
+  Vars.Values['%cl']:='1060639';
+  Vars.Values['%n']:='2';
+  AssertEquals('@ , %cl , : , %n', '...KKK......', Keeps('@ , %cl , : , %n >= 200'));
+  Vars.Values['%cond']:='( @1060433 >= 10 || @1060434 >= 20 ) && ( @1060412 >= 2 || ( @1060413 >= 1 && @1060483 >= 10 ) )';
+  AssertEquals('%cond',       '.K..........', Keeps('%cond'));
+  // two filters in a row narrow twice, like one with &&
+  AssertEquals('second filter on the first one''s items',
+    Keeps('@1060448 + @1060447 + @1060445 + @1060449 + @1060446 >= 70 && @1060639 <> N/A && ' +
+      '@1060639:1 * 100 / @1060639:2 < 50'),
+    '.....K......');
+end;
+
+// The page's run-time conditions are built with SET lines: what SET stores (its words glued as ParseLine glues
+// them, the first one kept) is the condition PROP FILTER then cuts at spaces.
+procedure TEuoPropLinesTests.TestFilterConditionsFromSetLines;
+var
+  V : TPropView;
+
+  procedure SetLine(const Line : String);
+  var
+    Par : TStringList;
+  begin
+    Par:=TStringList.Create;
+    try
+      Par.Delimiter:=' ';
+      Par.StrictDelimiter:=True;
+      Par.DelimitedText:=Line;
+      GlueWords(Par,Subst,True);
+      Vars.Values[Par[1]]:=Par[2];
+    finally
+      Par.Free;
+    end;
+  end;
+
+begin
+  Vars.Values['#spc']:=' ';
+  Vars.Values['%lmc']:='10';
+  SetLine('set %cond @1060433 , #spc , >= , #spc , %lmc');
+  AssertEquals('@1060433 >= 10', Vars.Values['%cond']);
+  SetLine('set %cond %cond , #spc , && , #spc , @1060412 , #spc , >= , #spc , 1');
+  AssertEquals('@1060433 >= 10 && @1060412 >= 1', Vars.Values['%cond']);
+  SetLine('set %cond @1060433 , #spc , >= , #spc , %lmc');
+  SetLine('set %cond ( , #spc , %cond , #spc , ) , #spc , || , #spc , @1060636 , #spc , <> , #spc , N/A');
+  AssertEquals('( @1060433 >= 10 ) || @1060636 <> N/A', Vars.Values['%cond']);
+  V:=View([L(1020000),L(1060636)]);
+  AssertTrue('exceptional passes the wrapped condition', PropFilterHolds(V,LineWords('prop filter %cond')));
+  V:=View([L(1020000),L(1060433,'12')]);
+  AssertTrue('so does lower mana cost 12', PropFilterHolds(V,LineWords('prop filter %cond')));
+  V:=View([L(1020000),L(1060433,'5')]);
+  AssertFalse('lower mana cost 5 does not', PropFilterHolds(V,LineWords('prop filter %cond')));
 end;
 
 initialization
