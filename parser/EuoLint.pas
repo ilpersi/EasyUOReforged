@@ -614,6 +614,7 @@ var
   HasMenu  : Boolean;
   Cnt      : Integer;
   Sub, Why : String;
+  Hint     : String;
 begin
   Words:=TStringList.Create;
   try
@@ -628,24 +629,40 @@ begin
 
     ReadMenuSettings(Lines,Settings);
     Uses16:=UsesMenu16(Lines);
+    Hint:='Nothing to fix. To choose yourself, put "menu Reforge Mode 1.5" or "menu Reforge Mode 1.6" '+
+      'at the top of the script.';
     if Settings.ModeSet then
     begin
       Logic:=Settings.Mode;
-      Why:='the script sets "menu reforge mode '+MenuLogicName[Logic]+'"';
+      Why:='because the script has the line "menu Reforge Mode '+MenuLogicName[Logic]+'"';
+      Hint:='';
     end
     else if Uses16 then
     begin
       Logic:=mlMenu16;
-      Why:='it uses a sub-command only EasyUO 1.6 has';
+      // UsesMenu16 decided; this only finds the line to name, with the same test.
+      Why:='because the script uses a sub-command that exists only in EasyUO 1.6';
+      for Cnt:=0 to Lines.Count-1 do
+      begin
+        SplitScriptLine(Lines[Cnt],Words);
+        if (Words.Count>=2) and (UpperCase(Words[0])='MENU') and IsMenu16Only(UpperCase(Words[1])) then
+        begin
+          Why:='because line '+IntToStr(Cnt+1)+' uses "menu '+Words[1]+'", which exists only in EasyUO 1.6';
+          Break;
+        end;
+      end;
     end
     else begin
       Logic:=mlMenu15;
-      Why:='it uses no sub-command only EasyUO 1.6 has';
-      if Settings.IncludeCall then Why:=Why+' (the files it calls were not read)';
+      Why:='because none of them uses a sub-command that exists only in EasyUO 1.6 '+
+        '(such as menu Form, Panel or SetProp)';
+      if Settings.IncludeCall then
+        Why:=Why+'. The files the script calls were not read: if one of them uses such a sub-command, '+
+          'the run uses EasyUO 1.6 instead';
     end;
     FRes.MenuLogic:=MenuLogicName[Logic];
     Add('menu-logic-chosen',lsNote,0,0,'',
-      'The menu lines run under the EasyUO '+MenuLogicName[Logic]+' MENU logic: '+Why+'.','');
+      'The menu commands will work as in EasyUO '+MenuLogicName[Logic]+', '+Why+'.',Hint);
 
     for Cnt:=0 to Lines.Count-1 do
     begin

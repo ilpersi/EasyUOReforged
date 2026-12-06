@@ -11,6 +11,8 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 
 ### Changed
 
+- **`EUOCli check` says in plain words which `menu` system a script runs under.** The `menu-logic-chosen` note now reads "The menu commands will work as in EasyUO 1.5, because none of them uses a sub-command that exists only in EasyUO 1.6 (such as menu Form, Panel or SetProp)". When 1.6 is chosen it names the line that chose it, and it adds that there is nothing to fix and how to choose with `menu Reforge Mode`. See [MENU: EasyUO 1.5 and 1.6](https://ilpersi.github.io/EasyUOReforged/commands/menu/versions/).
+
 ### Fixed
 
 - **No more crash at startup while an old client is running.** With a client from the 1.26 to 5.0.6 era open (as some private shards still use), `EasyUOReforged.exe`, every `EUOCli.exe` command and loading `uo.dll` ended at once with an access violation, and `EUOUpdtr.exe` crashed when it read that client's version; they now start and read its version as EasyUO 1.5 did.

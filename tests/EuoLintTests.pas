@@ -434,13 +434,21 @@ begin
   AssertEquals('',Warn(['menu clear','menu show','halt']));
   AssertEquals('1.5',Res.MenuLogic);
   AssertTrue('a note says which',Find('menu-logic-chosen')<>nil);
+  AssertTrue('and why',Pos('none of them uses a sub-command that exists only in EasyUO 1.6',
+    Find('menu-logic-chosen').Message)>0);
+  AssertTrue('and how to choose',Pos('menu Reforge Mode',Find('menu-logic-chosen').Hint)>0);
 
-  AssertEquals('',Warn(['menu form f 0 0 100 100 Title','menu show','halt']));
+  AssertEquals('',Warn(['menu clear','menu form f 0 0 100 100 Title','menu show','halt']));
   AssertEquals('1.6',Res.MenuLogic);
+  AssertTrue('the note names the line that chose 1.6',
+    Pos('line 2 uses "menu form"',Find('menu-logic-chosen').Message)>0);
 
   AssertEquals('1.6 only, with 1.5 forced','menu-logic@2',
     Warn(['menu reforge mode 1.5','menu form f 0 0 100 100 Title','halt']));
   AssertEquals('1.5',Res.MenuLogic);
+  AssertTrue('the note names the forcing line',
+    Pos('"menu Reforge Mode 1.5"',Find('menu-logic-chosen').Message)>0);
+  AssertEquals('nothing to choose when the script chose','',Find('menu-logic-chosen').Hint);
 
   AssertEquals('a group box selects 1.6','',Warn(['menu group g 10 10 100 60 Options','halt']));
   AssertEquals('1.6',Res.MenuLogic);
