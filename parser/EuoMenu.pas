@@ -70,6 +70,14 @@ unit EuoMenu;
     the script with an error, and clears the selection for one below -1. The
     combo box needs no guard: LCL's TComboBox already ignores an index outside
     its list, as CB_SETCURSEL did.
+  - Labels (TextCreate, and _Set on a label) have LCL's AutoSize off and are sized by
+    FitLabelText (EuoMenuCommon.pas) each time their text is set. The original relied on VCL's
+    TCustomLabel.AdjustBounds, run on every caption change: it sized the label to its text and
+    kept a right-aligned label's right edge, so TextCreate's Width:=0 made MENU FONT ALIGN RIGHT
+    text end at X. LCL's AutoSize keeps the left edge instead, so right-aligned text started at X
+    and ran over the controls to its right (reported by the user: a script's right-aligned
+    captions drawn on top of their values). LCL's label was also one pixel taller than VCL's.
+    The labels stay TLabel, for the ClassName dispatch below.
   - Port addition, for the LIST command's TOMENU / FROMMENU (TEuoInterpreter.ListProc) and not called
     by the MENU command: HasEntries, MemoFill and ReadEntries. They follow ComboListAdd's rules: a name
     reaches every control so named, by ClassName, and only list boxes, combo boxes and memos count
@@ -351,7 +359,10 @@ begin
     else if Obj.ClassName='TMemo' then
       TMemo(Obj).Text:=ReplaceStr(Str,'$',#13#10)
     else if Obj.ClassName='TLabel' then  // "$" doesn't work here
-      TLabel(Obj).Caption:=Str
+    begin
+      TLabel(Obj).Caption:=Str;
+      FitLabelText(TLabel(Obj));
+    end
     else if Obj.ClassName='TEuoMenuButton' then
       TEuoMenuButton(Obj).Caption:=Str
     else if Obj.ClassName='TCheckBox' then
@@ -382,6 +393,7 @@ var
   NewLabel : TLabel;
 begin
   NewLabel:=TLabel.Create(nil);
+  NewLabel.AutoSize:=False;   // sized by FitLabelText below -- see unit header comment
   NewLabel.Left:=X;
   NewLabel.Top:=Y;
 
@@ -402,6 +414,7 @@ begin
     NewLabel.Font.CharSet:=SYMBOL_CHARSET;
 
   NewLabel.Caption:=RemapForSymbolFont(ReplaceStr(Str,'$',#13#10),FontName);
+  FitLabelText(NewLabel);
   AttachCtrl(NewLabel);
 
   Ctrls.AddObject(UpperCase(sName),NewLabel);

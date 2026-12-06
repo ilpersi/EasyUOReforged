@@ -1027,30 +1027,11 @@ end;
 
 ////////////////////////////////////////////////////////////////////////////////
 // VCL's TCustomLabel.AdjustBounds: the text measured with DrawText on the screen, the label
-// resized to it; a right-aligned label keeps its right edge. An empty text measures as a space.
+// resized to it; a right-aligned label keeps its right edge. Shared with the 1.5 logic
+// (EuoMenuCommon.FitLabelText).
 procedure TMenu16Label.FitText;
-var
-  DC    : HDC;
-  Old   : HGDIOBJ;
-  R     : TRect;
-  S     : UnicodeString;
-  X     : Integer;
-  Flags : Cardinal;
 begin
-  S:=UTF8Decode(Caption);
-  if (S='') or (ShowAccelChar and (S='&')) then S:=S+' ';
-  Flags:=DT_EXPANDTABS or DT_CALCRECT;
-  if WordWrap then Flags:=Flags or DT_WORDBREAK;
-  if not ShowAccelChar then Flags:=Flags or DT_NOPREFIX;
-  R:=Rect(0,0,Width,Height);
-  DC:=GetDC(0);
-  Old:=SelectObject(DC,Font.Reference.Handle);
-  DrawTextW(DC,PWideChar(S),Length(S),R,Flags);
-  SelectObject(DC,Old);
-  ReleaseDC(0,DC);
-  X:=Left;
-  if Alignment=taRightJustify then Inc(X,Width-R.Right);
-  SetBounds(X,Top,R.Right,R.Bottom);
+  FitLabelText(Self);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

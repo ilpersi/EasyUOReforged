@@ -15,6 +15,7 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 
 ### Fixed
 
+- **Right-aligned `menu` labels no longer cover what is beside them.** After `menu Font Align right`, the text of a `menu Text` label now ends at its x, as in EasyUO 1.5, so a column of captions lines up against the values to its right. In scripts that run under the EasyUO 1.5 `menu`, it started at x and was drawn on top of them. `menu Set` keeps the label's right edge when its text changes. See [menu Font Align](https://ilpersi.github.io/EasyUOReforged/commands/menu/font/align/).
 - **No more crash at startup while an old client is running.** With a client from the 1.26 to 5.0.6 era open (as some private shards still use), `EasyUOReforged.exe`, every `EUOCli.exe` command and loading `uo.dll` ended at once with an access violation, and `EUOUpdtr.exe` crashed when it read that client's version; they now start and read its version as EasyUO 1.5 did.
 
 ## v26.11.30 - 2026-11-30

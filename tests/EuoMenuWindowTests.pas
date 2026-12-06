@@ -17,6 +17,9 @@ unit EuoMenuWindowTests;
   repaint a TCustomControl when its text changes, so MENU SET left the old caption on
   screen. Checked by the button having an update region right after the change.
 
+  A right-aligned label (MENU FONT ALIGN RIGHT) under the 1.5 logic must end at its X, as VCL's
+  label sizing made it, not start there and cover the control to its right.
+
   MENU LIST SELECT under the 1.5 logic: an index outside the list must leave the
   selection as it was (LB_SETCURSEL), not stop the script with LCL's out-of-bounds
   error; 0 clears it. These need no shown window.
@@ -48,6 +51,7 @@ type
     procedure TestSetDoesNotStartRepaintHold;
     procedure TestClosingTheWindowSetsClosed;
     procedure TestSetButtonCaptionRepaints;
+    procedure TestRightAlignedLabelEndsAtX;
     procedure TestListSelectPastTheEndKeepsSelection;
     procedure TestListSelectZeroClears;
     procedure TestListSelectBelowZeroKeepsSelection;
@@ -253,6 +257,57 @@ begin
     M._Set('face', 'two');
     AssertEquals('caption changed', 'two', Btn.Caption);
     AssertTrue('the new caption is queued for painting', GetUpdateRect(Btn.Handle, nil, False));
+  finally
+    M.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// MENU FONT ALIGN RIGHT under the 1.5 logic: the label's text ends at its X, as VCL's
+// AdjustBounds made it (TextCreate starts it at Width 0), also after MENU SET changes the text.
+// LCL's AutoSize kept the left edge, so the text started at X and covered the value beside it.
+procedure TEuoMenuWindowTests.TestRightAlignedLabelEndsAtX;
+var
+  M       : TMenuObj;
+  Title   : TLabel;
+  Value   : TLabel;
+  Cnt     : Integer;
+  OldLeft : Integer;
+begin
+  Application.Initialize;
+  M := TMenuObj.Create;
+  try
+    M.FontAlign := taRightJustify;
+    M.TextCreate('title', 85, 10, 'Cartography:');
+    M.FontAlign := taLeftJustify;
+    M.TextCreate('value', 95, 10, 'N/A');
+
+    Title := nil;
+    Value := nil;
+    for Cnt := 0 to M.Form.Surface.ControlCount-1 do
+      if M.Form.Surface.Controls[Cnt] is TLabel then
+        if TLabel(M.Form.Surface.Controls[Cnt]).Caption = 'N/A' then
+          Value := TLabel(M.Form.Surface.Controls[Cnt])
+        else Title := TLabel(M.Form.Surface.Controls[Cnt]);
+    AssertNotNull('the right-aligned label exists', Title);
+    AssertNotNull('the left-aligned label exists', Value);
+
+    AssertTrue('the label is as wide as its text', Title.Width > 20);
+    AssertEquals('a right-aligned label ends at its x', 85, Title.Left + Title.Width);
+    AssertEquals('a left-aligned label starts at its x', 95, Value.Left);
+
+    OldLeft := Title.Left;
+    M._Set('title', 'Cartography skill:');
+    AssertEquals('it keeps its right edge when MENU SET changes the text', 85, Title.Left + Title.Width);
+    AssertTrue('and grows to the left', Title.Left < OldLeft);
+
+    M.Form.Show;
+    Application.ProcessMessages;
+    if M.Form.Showing then
+    begin
+      AssertEquals('still at its x once the window is shown', 85, Title.Left + Title.Width);
+      AssertEquals('the left-aligned label too', 95, Value.Left);
+    end;
   finally
     M.Free;
   end;

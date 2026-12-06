@@ -11,7 +11,8 @@ unit EuoMenuCommon;
   (24 bpp bitmaps, TPicture instead of TOleGraphic); and ColorToVcl/ColorFromVcl, which the 1.6
   logic needs because its properties read and write colours as Delphi 7 numbers. And, for the LIST
   command's TOMENU / FROMMENU (TEuoInterpreter.ListProc), SetMemoValues/MemoValues, so both logics write
-  and read a memo's lines the same way.
+  and read a memo's lines the same way. And FitLabelText, first written for the 1.6 logic
+  (TMenu16Label.FitText), which the 1.5 logic's labels use too (see EuoMenu.pas's header).
 
   The one change made in the move: TEuoMenuForm no longer assigns its own OnClose. What closing
   the window means (#MenuButton becomes CLOSED in 1.5, the form's name in 1.6) belongs to the MENU
@@ -119,6 +120,12 @@ type
 function  IsSymbolFontName(const AFontName : String) : Boolean;
 function  RemapForSymbolFont(const Str, AFontName : String) : String;
 procedure InvalidateImageMask(Img : TImage);
+
+// VCL's TCustomLabel.AdjustBounds, for a label whose LCL AutoSize is off: the text measured with
+// DrawText on the screen, the label resized to it; a right-aligned label keeps its right edge, so
+// one made with Width 0 ends at its Left. An empty text measures as a space. VCL ran it on every
+// text or font change; the MENU logics call it where they make one.
+procedure FitLabelText(L : TLabel);
 
 // MENU IMAGE primitives, the same for both MENU logics (moved out of TMenuObj, which calls
 // them once per control of the name). NewMenuImage is MENU IMAGE CREATE's image before it is
@@ -455,6 +462,32 @@ end;
 procedure InvalidateImageMask(Img : TImage);
 begin
   Img.Picture.Bitmap.MaskHandle:=0;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+procedure FitLabelText(L : TLabel);
+var
+  DC    : HDC;
+  Old   : HGDIOBJ;
+  R     : TRect;
+  S     : UnicodeString;
+  X     : Integer;
+  Flags : Cardinal;
+begin
+  S:=UTF8Decode(L.Caption);
+  if (S='') or (L.ShowAccelChar and (S='&')) then S:=S+' ';
+  Flags:=DT_EXPANDTABS or DT_CALCRECT;
+  if L.WordWrap then Flags:=Flags or DT_WORDBREAK;
+  if not L.ShowAccelChar then Flags:=Flags or DT_NOPREFIX;
+  R:=Rect(0,0,L.Width,L.Height);
+  DC:=GetDC(0);
+  Old:=SelectObject(DC,L.Font.Reference.Handle);
+  DrawTextW(DC,PWideChar(S),Length(S),R,Flags);
+  SelectObject(DC,Old);
+  ReleaseDC(0,DC);
+  X:=L.Left;
+  if L.Alignment=taRightJustify then Inc(X,L.Width-R.Right);
+  L.SetBounds(X,L.Top,R.Right,R.Bottom);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
