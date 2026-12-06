@@ -10,7 +10,9 @@ unit clicheck;
   uo\uoselector.pas's scan. This command makes no use of what that finds.)
 
   Everything is in this unit, arguments in and lines out, so the test suite calls it as the
-  program does (tests\EuoCliCheckTests.pas).
+  program does (tests\EuoCliCheckTests.pas). The checker is set up, and its findings worded, by
+  parser\EuoLintHost.pas (EuoNewLinter, EuoLintPlain), which the editor's Problems panel uses
+  too: its Copy All gives what this command prints.
 
   Exit codes: 0 checked; 1 checked, --strict was given and there is at least one warning;
   2 the command line is wrong or a file cannot be read.
@@ -56,7 +58,7 @@ function CheckScriptJson(const Text, Shown, CurPath, SearchPathLast : String) : 
 implementation
 
 uses
-  EuoInterpreter, EuoLint, EuoSearchPath, scriptfile, ReforgedVersion;
+  EuoInterpreter, EuoLint, EuoLintHost, EuoSearchPath, scriptfile, ReforgedVersion;
 
 ////////////////////////////////////////////////////////////////////////////////
 procedure AddEuoPathArg(const Value : String; var Acc : String);
@@ -103,36 +105,6 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
-function Plural(N : Integer; const One : String) : String;
-begin
-  Result:=IntToStr(N)+' '+One;
-  if N<>1 then Result:=Result+'s';
-end;
-
-////////////////////////////////////////////////////////////////////////////////
-procedure PrintPlain(const FileName : String; Res : TEuoLintResult; Output : TStrings);
-var
-  i     : Integer;
-  F     : TEuoFinding;
-  Where : String;
-begin
-  for i:=0 to Res.Count-1 do
-  begin
-    F:=Res[i];
-    Where:=FileName;
-    if F.Line>0 then
-    begin
-      Where:=Where+':'+IntToStr(F.Line);
-      if F.Column>0 then Where:=Where+':'+IntToStr(F.Column);
-    end;
-    Output.Add(Where+': '+EuoSeverityName[F.Severity]+' ['+F.Rule+'] '+F.Message);
-    if F.Hint<>'' then Output.Add('    '+F.Hint);
-  end;
-  if Res.Count=0 then Output.Add(FileName+': nothing found')
-  else Output.Add(FileName+': '+Plural(Res.Warnings,'warning')+', '+Plural(Res.Notes,'note'));
-end;
-
-////////////////////////////////////////////////////////////////////////////////
 function ToJson(const FileName : String; Res : TEuoLintResult) : TJSONObject;
 var
   i        : Integer;
@@ -175,24 +147,16 @@ end;
 function CheckScriptJson(const Text, Shown, CurPath, SearchPathLast : String) : TJSONObject;
 var
   Interp     : TEuoInterpreter;
-  Cmds, Vars : TStringList;
   Lines      : TStringList;
   Linter     : TEuoLinter;
   Res        : TEuoLintResult;
 begin
-  Cmds:=TStringList.Create;
-  Vars:=TStringList.Create;
   Lines:=TStringList.Create;
   Res:=TEuoLintResult.Create;
   Interp:=TEuoInterpreter.Create(0);
   Linter:=nil;
   try
-    Interp.GetCommandNames(Cmds);
-    Interp.GetVariableNames(Vars);
-    Linter:=TEuoLinter.Create(Cmds,Vars);
-    Linter.CurPath:=CurPath;
-    Linter.SearchPath:=CliSavedSearchPath;
-    Linter.SearchPathLast:=SearchPathLast;
+    Linter:=EuoNewLinter(Interp,CurPath,CliSavedSearchPath,SearchPathLast);
     Lines.Text:=Text;
     Linter.Check(Lines,Res);
     Result:=ToJson(Shown,Res);
@@ -201,8 +165,6 @@ begin
     Interp.Free;
     Res.Free;
     Lines.Free;
-    Vars.Free;
-    Cmds.Free;
   end;
 end;
 
@@ -217,7 +179,6 @@ var
   i           : Integer;
   A           : String;
   Interp      : TEuoInterpreter;
-  Cmds, Vars  : TStringList;
   Linter      : TEuoLinter;
   Res         : TEuoLintResult;
   Lines       : TStringList;
@@ -238,8 +199,6 @@ var
 begin
   Files:=TStringList.Create;
   Lines:=TStringList.Create;
-  Cmds:=TStringList.Create;
-  Vars:=TStringList.Create;
   Root:=nil;
   Interp:=nil;
   Linter:=nil;
@@ -280,12 +239,7 @@ begin
     // The names come from the interpreter itself. It is created and never run: no script is
     // loaded and no client is looked for.
     Interp:=TEuoInterpreter.Create(0);
-    Interp.GetCommandNames(Cmds);
-    Interp.GetVariableNames(Vars);
-    Linter:=TEuoLinter.Create(Cmds,Vars);
-    Linter.CurPath:=CurPath;
-    Linter.SearchPath:=CliSavedSearchPath;
-    Linter.SearchPathLast:=LastPath;
+    Linter:=EuoNewLinter(Interp,CurPath,CliSavedSearchPath,LastPath);
 
     Total:=0;
     TotalNotes:=0;
@@ -320,7 +274,7 @@ begin
         Inc(Total,Res.Warnings);
         Inc(TotalNotes,Res.Notes);
         if Json then FileArr.Add(ToJson(Shown,Res))
-        else PrintPlain(Shown,Res,Output);
+        else EuoLintPlain(Shown,Res,Output);
       finally
         Res.Free;
       end;
@@ -338,8 +292,6 @@ begin
     Root.Free;
     Linter.Free;
     if Interp<>nil then Interp.Free;   // TEuoInterpreter.Free is its own method, not nil-safe
-    Vars.Free;
-    Cmds.Free;
     Lines.Free;
     Files.Free;
   end;

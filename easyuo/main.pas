@@ -63,15 +63,15 @@ uses Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Types,
      SynMacroRecorder, SynEditHighlighter, SynEditKeyCmds, ShellApi,
      Registry, vartree, access, ReforgedVersion, insthandler, mainicons, eufoldsyn,
      eucomplete, eufinddlg, EuoScriptStack, EuoCallStackFormat, EuoBlocks, euoutput,
-     euoutline, euwatch, eulayout;
+     euoutline, euwatch, eulayout, euproblems;
 
 type
   TMainForm = class(TForm)
   private
-    // Port addition: the width share of the call stack (0) and the Watches panel (1) in
-    // BottomPanel, once the user has dragged the splitter right of it (see LayoutBottomPanel).
-    FShares     : array[0..1] of Double;
-    FShareSet   : array[0..1] of Boolean;
+    // Port addition: the width share of the call stack (0), the Watches panel (1) and the Problems
+    // panel (2) in BottomPanel, once the user has dragged the splitter right of it (see LayoutBottomPanel).
+    FShares     : array[0..2] of Double;
+    FShareSet   : array[0..2] of Boolean;
     procedure LayoutBottomPanel;
     function  LayoutWidth : Integer;
     function  LayoutHeight : Integer;
@@ -98,6 +98,10 @@ type
     procedure ShowOutputPanel(AVisible : Boolean);
     procedure ShowOutlinePanel(AVisible : Boolean);
     procedure ShowWatchesPanel(AVisible : Boolean);
+    procedure ShowProblemsPanel(AVisible : Boolean);
+    function  ProblemsShown : String;
+    procedure CheckScript;
+    procedure StatusBarMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure WatchesChanged(Ed : TSynEdit);
     procedure AddWatchAtCaret;
     procedure OutlineJump(Ed : TSynEdit; Line : Integer);
@@ -119,6 +123,7 @@ type
     Cut1,Copy1,Paste1,Delete1,SelectAll1,Find1,Replace1,Undo1,Redo1 : TMenuItem;
     FindNext1,FindPrev1 : TMenuItem;
     FormatScript1,FoldAll1,UnfoldAll1,GoBack1 : TMenuItem;
+    CheckScript1,CheckWhileTyping1,CheckScript2,ProblemsPanel1 : TMenuItem;  // port addition: the script checker
     Start1,Pause1,Stop1,StopAll1,StepOver1,StepInto1,StepOut1 : TMenuItem;
     ToggleBreakpoint1,RunToCursor1,BreakpointCondition1,ClearBreakpoints1 : TMenuItem;
     CallStackPanel1 : TMenuItem;
@@ -152,7 +157,7 @@ type
     TabPopupMenu      : TPopupMenu;
     FindDlg           : TEuoFindDialog;  // created on first use, see FindDialog
     ScrPanel          : TPanel;
-    BottomPanel       : TPanel;     // port addition: holds the call stack, the Watches and the Output panel
+    BottomPanel       : TPanel;     // port addition: holds the call stack, the Watches, the Problems and the Output panel
     BottomSplitter    : TSplitter;  // between the outline/script/variables and BottomPanel
     CallStackListBox  : TListBox;
     OutputSplitter    : TSplitter;  // port addition: right of the call stack
@@ -160,6 +165,9 @@ type
     WatchPanel        : TPanel;     // port addition: the Watches panel, see euwatch.pas
     WatchSplitter     : TSplitter;  // between the Watches panel and the Output panel
     Watches           : TEuoWatchView;
+    ProblemsPanel     : TPanel;     // port addition: the script checker's Problems panel, see euproblems.pas
+    ProblemsSplitter  : TSplitter;  // between the Problems panel and the Output panel
+    Problems          : TEuoProblemsView;
     ToolButton14, ToolButton15, ToolButton16, ToolButton24 : TToolButton;
     ToolButton4, ToolButton7, ToolButton8, ToolButton9      : TToolButton;
     FormatButton      : TToolButton;
@@ -352,6 +360,12 @@ begin
   FormatScript1 := AddMenu(Edit1, 220, 'F&ormat Script', ShortCut(VK_F, [ssCtrl,ssShift]));
   FoldAll1      := AddMenu(Edit1, 221, 'Fo&ld All', ShortCut(VK_1, [ssAlt,ssShift]));
   UnfoldAll1    := AddMenu(Edit1, 222, 'U&nfold All', ShortCut(VK_0, [ssAlt,ssShift]));
+  // Port addition: the script checker in the editor (euproblems.pas). Check Script checks the tab now
+  // and opens the Problems panel; Ctrl+F9 is Delphi's Compile key (F9 is Start), and SynEdit binds no
+  // F-key (syneditkeycmds.pp). Check While Typing is on unless the user switched it off (FormCreate).
+  AddSep(Edit1);
+  CheckScript1      := AddMenu(Edit1, 226, 'Chec&k Script', ShortCut(VK_F9, [ssCtrl]));
+  CheckWhileTyping1 := AddMenu(Edit1, 227, 'Check &While Typing');
   // New addition: back from a Ctrl+click jump to a sub or label (see
   // insthandler.pas's SynMouseUp). SynEdit binds Alt+Shift+Left (column
   // select) but not Alt+Left (checked in syneditkeycmds.pp).
@@ -389,6 +403,9 @@ begin
   // panel. Ctrl+F5 is Delphi's Add Watch key; SynEdit binds no F5 key (syneditkeycmds.pp).
   WatchesPanel1 := AddMenu(Control1, 214, 'Show &Watches');
   AddWatch1     := AddMenu(Control1, 215, 'A&dd Watch', ShortCut(VK_F5, [ssCtrl]));
+  // Port addition: the script checker's Problems panel (euproblems.pas), between the Watches and the
+  // Output panel.
+  ProblemsPanel1 := AddMenu(Control1, 216, 'Show P&roblems');
   // Port addition (the LOG command): the Output panel, where the lines scripts log appear.
   OutputPanel1 := AddMenu(Control1, 211, 'Show &Output');
   ClearOutput1 := AddMenu(Control1, 212, 'Clear Out&put');
@@ -484,7 +501,9 @@ begin
     Add.Width := 70; Items[3].Alignment := taCenter;
     Add.Width := 40; Items[4].Alignment := taCenter;
     Add.Width := 110;   // port addition: the MENU logic of the tab's run (UpdateTimerTimer)
+    Add.Width := 150;   // port addition: the script checker's count; a click opens the Problems panel
   end;
+  StatusBar.OnMouseUp := StatusBarMouseUp;
 
   ////////////////////////////////////////////////////////////////////////////
   TabPopupMenu := TPopupMenu.Create(Self);
@@ -575,7 +594,8 @@ begin
   // the Output panel on the right, with OutputSplitter between them. Either
   // of the two fills it when the other is hidden. LayoutBottomPanel arranges it.
   // The Watches panel (port addition, euwatch.pas) sits between them, with WatchSplitter
-  // right of it; the last of the three that is shown fills the panel.
+  // right of it, and the Problems panel (port addition, euproblems.pas) after it, with
+  // ProblemsSplitter right of it; the last of the four that is shown fills the panel.
 
   BottomPanel := TPanel.Create(Self);
   BottomPanel.Parent := MidPanel;
@@ -616,6 +636,25 @@ begin
   WatchSplitter.Visible := False;
   WatchSplitter.OnMoved := PartSplitterMoved;
 
+  // Port addition: the script checker's Problems panel. The view also draws the underline and the
+  // gutter icon in every editor (insthandler.pas's CreateSyn gives each one EditorShowHint), so it is
+  // made even while the panel is hidden.
+  ProblemsPanel := TPanel.Create(Self);
+  ProblemsPanel.Parent := BottomPanel;
+  ProblemsPanel.Align := alLeft;
+  ProblemsPanel.BevelOuter := bvNone;
+  ProblemsPanel.Visible := False;
+  Problems := TEuoProblemsView.Create(Self, ProblemsPanel);
+  Problems.MarkImages := ImageList;
+  Problems.MarkImageIndex := ProblemIconIndex;
+  Problems.OnJump := OutlineJump;
+
+  ProblemsSplitter := TSplitter.Create(Self);
+  ProblemsSplitter.Parent := BottomPanel;
+  ProblemsSplitter.Align := alLeft;
+  ProblemsSplitter.Visible := False;
+  ProblemsSplitter.OnMoved := PartSplitterMoved;
+
   ////////////////////////////////////////////////////////////////////////////
   // Port addition (the LOG command, docs folder, agent-support.md, phase 3): the Output panel,
   // where the lines scripts log appear. One panel for every tab, to the right of the
@@ -643,6 +682,7 @@ begin
   // New additions -- see the Edit menu's FormatScript1/FoldAll1/UnfoldAll1 above
   MI := TMenuItem.Create(Self); MI.Caption:='-'; SynPopupMenu.Items.Add(MI);
   FormatScript2 := AddMenu(SynPopupMenu.Items, 220, 'F&ormat Script', FormatScript1.ShortCut);
+  CheckScript2  := AddMenu(SynPopupMenu.Items, 226, 'Chec&k Script', CheckScript1.ShortCut); // port addition
   FoldAll2      := AddMenu(SynPopupMenu.Items, 221, 'Fo&ld All', FoldAll1.ShortCut);
   UnfoldAll2    := AddMenu(SynPopupMenu.Items, 222, 'U&nfold All', UnfoldAll1.ShortCut);
   // Port addition: Add Watch for the variable under the caret (see the Control menu's).
@@ -711,7 +751,12 @@ begin
   CallStackPanel1.Checked := Reg.ValueExists('CallStackVisible') and Reg.ReadBool('CallStackVisible');
   // Port addition: the Watches panel's state, shown unless the user hid it (as the outline).
   WatchesPanel1.Checked := not Reg.ValueExists('WatchesVisible') or Reg.ReadBool('WatchesVisible');
-  // Port addition: the Output panel's state, the same way. It lays out the three panels.
+  // Port addition: the Problems panel's state, hidden until the user shows it (or Check Script does).
+  ProblemsPanel1.Checked := Reg.ValueExists('ProblemsVisible') and Reg.ReadBool('ProblemsVisible');
+  // Port addition: Check While Typing, on unless the user switched it off.
+  CheckWhileTyping1.Checked := not Reg.ValueExists('CheckWhileTyping') or Reg.ReadBool('CheckWhileTyping');
+  Problems.CheckWhileTyping := CheckWhileTyping1.Checked;
+  // Port addition: the Output panel's state, the same way. It lays out the four panels.
   ShowOutputPanel(Reg.ValueExists('OutputVisible') and Reg.ReadBool('OutputVisible'));
   // Port addition: the outline, shown unless the user hid it, with its width and order.
   if Reg.ValueExists('OutlineWidth') and (Reg.GetDataType('OutlineWidth')=rdInteger) then
@@ -735,7 +780,8 @@ begin
   // TSynUniSyn it wraps for code folding.
 
   LoadEditorSearchPath;   // port addition: the search folders, which every tab gets (eusearchpath.pas)
-  IH:=TInstHandler.Create;                                 // Create instance handler
+  Problems.SearchPath := EditorSearchPath;   // port addition: the checker looks for CALL files there too
+  IH:=TInstHandler.Create;                                // Create instance handler
   VarTreeFormCreate;                                       // Initialize VarTree
   VarTreeLoad('');                                          //
   UpdateTimer.Enabled:=True;                                // Enable Updatetimer
@@ -997,8 +1043,11 @@ begin
     // Port addition: Tools > Search Folders. Every tab gets the new list; a running script uses it
     // from its next CALL or SQL OPEN.
    231 : if EditSearchFolders(Self) then
+         begin
            for Cnt:=0 to IH.Count-1 do
              IH.Exec[Cnt].Parser.SearchPath:=EditorSearchPath;
+           Problems.SearchPath:=EditorSearchPath; // the checker re-checks each tab when it is shown
+         end;
 
     // New additions (not present in the original app): breakpoint debugging
     // support. Tags deliberately far outside every range the original ever
@@ -1048,6 +1097,10 @@ begin
            Reg.WriteBool('WatchesVisible',WatchesPanel1.Checked);
          end;
    215 : AddWatchAtCaret; // port addition
+   216 : begin // Toggle the Problems panel (port addition)
+           ShowProblemsPanel(not ProblemsPanel1.Checked);
+           Reg.WriteBool('ProblemsVisible',ProblemsPanel1.Checked);
+         end;
 
     // New additions (not present in the original app): Format Script and
     // code folding -- see BuildComponents' Edit menu.
@@ -1061,6 +1114,21 @@ begin
 
     // New addition: Go Back (Alt+Left), after a Ctrl+click on a GOSUB/GOTO name
    225 : JumpBack(CSyn);
+
+    // Port additions: the script checker (euproblems.pas). Check Script checks the tab now and opens
+    // the Problems panel. Check While Typing off checks nothing by itself and clears every tab's
+    // findings; on, the shown tab is checked at once.
+   226 : CheckScript;
+   227 : begin
+           CheckWhileTyping1.Checked := not CheckWhileTyping1.Checked;
+           Reg.WriteBool('CheckWhileTyping',CheckWhileTyping1.Checked);
+           Problems.CheckWhileTyping := CheckWhileTyping1.Checked;
+           if not CheckWhileTyping1.Checked then
+             for Cnt:=0 to IH.Count-1 do
+               Problems.Clear(IH.Syn[Cnt]);
+           Problems.Poll(CSyn,CExec.Parser,ProblemsShown);
+           StatusBar.Panels[6].Text:=Problems.StatusText(CSyn);
+         end;
   end;
 end;
 
@@ -1156,8 +1224,8 @@ end;
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
 
-// Port addition: arranges BottomPanel from three menu items, Show Call Stack, Show Watches and
-// Show Output, left to right in that order. Each one shown but the last takes its share of the
+// Port addition: arranges BottomPanel from four menu items, Show Call Stack, Show Watches, Show
+// Problems and Show Output, left to right in that order. Each one shown but the last takes its share of the
 // width on the left (PartWidth) with its splitter right of it, and the last one fills the rest;
 // with none shown, the panel is hidden.
 // Each splitter is put right next to its panel each time: two controls of the same Align
@@ -1165,19 +1233,21 @@ end;
 // its panel resizes nothing.
 procedure TMainForm.LayoutBottomPanel;
 var
-  Parts  : array[0..2] of TControl;
-  Splits : array[0..1] of TSplitter;
-  Shown  : array[0..2] of Boolean;
+  Parts  : array[0..3] of TControl;
+  Splits : array[0..2] of TSplitter;
+  Shown  : array[0..3] of Boolean;
   Cnt, Last, NShown, X : Integer;
 begin
   Parts[0]:=CallStackListBox;  Shown[0]:=CallStackPanel1.Checked;
   Parts[1]:=WatchPanel;        Shown[1]:=WatchesPanel1.Checked;
-  Parts[2]:=OutputMemo;        Shown[2]:=OutputPanel1.Checked;
+  Parts[2]:=ProblemsPanel;     Shown[2]:=ProblemsPanel1.Checked;
+  Parts[3]:=OutputMemo;        Shown[3]:=OutputPanel1.Checked;
   Splits[0]:=OutputSplitter;   // right of the call stack
   Splits[1]:=WatchSplitter;    // right of the Watches panel
+  Splits[2]:=ProblemsSplitter; // right of the Problems panel
   Last:=-1;
   NShown:=0;
-  for Cnt:=0 to 2 do
+  for Cnt:=0 to 3 do
     if Shown[Cnt] then
     begin
       Last:=Cnt;
@@ -1186,9 +1256,9 @@ begin
 
   BottomPanel.DisableAlign;
   try
-    for Cnt:=0 to 1 do Splits[Cnt].Visible:=False;
+    for Cnt:=0 to 2 do Splits[Cnt].Visible:=False;
     X:=0;
-    for Cnt:=0 to 2 do
+    for Cnt:=0 to 3 do
     begin
       Parts[Cnt].Visible:=Shown[Cnt];
       if not Shown[Cnt] then Continue;
@@ -1214,8 +1284,9 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Port addition: the width of part 0 (call stack) or 1 (Watches) when Shown parts share the
-// panel: the share the user dragged it to, or an equal share (half for two, a third for three).
+// Port addition: the width of part 0 (call stack), 1 (Watches) or 2 (Problems) when Shown parts
+// share the panel: the share the user dragged it to, or an equal share (half for two, a third for
+// three, a quarter for four).
 function TMainForm.PartWidth(Part, Shown : Integer) : Integer;
 var
   Share : Double;
@@ -1233,16 +1304,20 @@ procedure TMainForm.BottomPanelResize(Sender: TObject);
 var
   NShown : Integer;
 begin
-  NShown:=Ord(CallStackPanel1.Checked)+Ord(WatchesPanel1.Checked)+Ord(OutputPanel1.Checked);
+  NShown:=Ord(CallStackPanel1.Checked)+Ord(WatchesPanel1.Checked)+Ord(ProblemsPanel1.Checked)
+          +Ord(OutputPanel1.Checked);
   if OutputSplitter.Visible then
     CallStackListBox.Width:=PartWidth(0,NShown);
   if WatchSplitter.Visible then
     WatchPanel.Width:=PartWidth(1,NShown);
+  if ProblemsSplitter.Visible then
+    ProblemsPanel.Width:=PartWidth(2,NShown);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Port addition: the user dragged the splitter right of the call stack (OutputSplitter) or of
-// the Watches panel (WatchSplitter): that panel's share is the one to keep from now on.
+// Port addition: the user dragged the splitter right of the call stack (OutputSplitter), of the
+// Watches panel (WatchSplitter) or of the Problems panel (ProblemsSplitter): that panel's share is
+// the one to keep from now on.
 procedure TMainForm.PartSplitterMoved(Sender: TObject);
 begin
   if BottomPanel.ClientWidth<=0 then Exit;
@@ -1255,6 +1330,11 @@ begin
   begin
     FShares[1]:=WatchPanel.Width/BottomPanel.ClientWidth;
     FShareSet[1]:=True;
+  end
+  else if Sender=ProblemsSplitter then
+  begin
+    FShares[2]:=ProblemsPanel.Width/BottomPanel.ClientWidth;
+    FShareSet[2]:=True;
   end;
 end;
 
@@ -1299,7 +1379,7 @@ end;
 ////////////////////////////////////////////////////////////////////////////////
 // Port addition: the window opens as SaveLayout left it: its size and place, maximized or not,
 // the variable panel's width, the bottom panel's height and the shares of it the user dragged
-// the call stack and the Watches panel to. FormCreate reads the rest (which panels are shown, the
+// the call stack, the Watches and the Problems panel to. FormCreate reads the rest (which panels are shown, the
 // outline's width and order) as it did before.
 //
 // The saved window is fitted to the work area of the screen it was on (EuoFitWindow), so it opens
@@ -1342,6 +1422,7 @@ begin
     BottomPanel.Height:=EuoClampSize(V,40,LayoutHeight-150);
   if RegInt('CallStackShare',V) then FShareSet[0]:=EuoShareFromInt(V,FShares[0]);
   if RegInt('WatchesShare',V) then FShareSet[1]:=EuoShareFromInt(V,FShares[1]);
+  if RegInt('ProblemsShare',V) then FShareSet[2]:=EuoShareFromInt(V,FShares[2]);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1353,7 +1434,7 @@ end;
 // no restored bounds yet: under 100 pixels, they are not saved.
 procedure TMainForm.SaveLayout;
 const
-  ShareNames : array[0..1] of String = ('CallStackShare','WatchesShare');
+  ShareNames : array[0..2] of String = ('CallStackShare','WatchesShare','ProblemsShare');
 var
   R   : TRect;
   Cnt : Integer;
@@ -1372,6 +1453,7 @@ begin
 
   Reg.WriteBool('CallStackVisible',CallStackPanel1.Checked);
   Reg.WriteBool('WatchesVisible',WatchesPanel1.Checked);
+  Reg.WriteBool('ProblemsVisible',ProblemsPanel1.Checked);
   Reg.WriteBool('OutputVisible',OutputPanel1.Checked);
   Reg.WriteBool('OutlineVisible',OutlinePanel1.Checked);
 
@@ -1379,7 +1461,7 @@ begin
   Reg.WriteInteger('BottomHeight',BottomPanel.Height);
   Reg.WriteInteger('OutlineWidth',OutlinePanel.Width);
   Reg.WriteBool('OutlineSorted',Outline.Sorted);
-  for Cnt:=0 to 1 do
+  for Cnt:=0 to 2 do
     if FShareSet[Cnt] then Reg.WriteInteger(ShareNames[Cnt],EuoShareToInt(FShares[Cnt]))
     else if Reg.ValueExists(ShareNames[Cnt]) then Reg.DeleteValue(ShareNames[Cnt]);
 end;
@@ -1427,6 +1509,50 @@ begin
   WatchesPanel1.Checked := AVisible;
   LayoutBottomPanel;
   if AVisible and Assigned(IH) then Watches.Refresh(CSyn, CExec);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Port addition: shows or hides the Problems panel (euproblems.pas), filled at once when shown.
+procedure TMainForm.ShowProblemsPanel(AVisible : Boolean);
+begin
+  ProblemsPanel1.Checked := AVisible;
+  LayoutBottomPanel;
+  if AVisible and Assigned(IH) then Problems.Poll(CSyn, CExec.Parser, ProblemsShown);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Port addition: the name the checker's copied text gives the tab's script, as EUOCli check prints
+// the path it is given: the file's path, or the tab's caption for a script not saved yet.
+function TMainForm.ProblemsShown : String;
+begin
+  Result := CFN;
+  if Result = '' then Result := TabCtrl.Tabs[IH.Cur];
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Port addition: Edit > Check Script (Ctrl+F9). Checks the tab now, whether Check While Typing is
+// on or not, and opens the Problems panel (and keeps it open).
+procedure TMainForm.CheckScript;
+begin
+  Problems.CheckNow(CSyn, CExec.Parser, ProblemsShown);
+  StatusBar.Panels[6].Text := Problems.StatusText(CSyn);
+  if not ProblemsPanel1.Checked then
+  begin
+    ShowProblemsPanel(True);
+    Reg.WriteBool('ProblemsVisible', True);
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Port addition: a click on the checker's count in the status bar opens the Problems panel.
+procedure TMainForm.StatusBarMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState;
+  X, Y: Integer);
+begin
+  if (Button = mbLeft) and (StatusBar.GetPanelIndexAt(X, Y) = 6) and not ProblemsPanel1.Checked then
+  begin
+    ShowProblemsPanel(True);
+    Reg.WriteBool('ProblemsVisible', True);
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1761,6 +1887,12 @@ begin
     if (UpdateCnt mod 2 = 0) or (Watches.Editor <> CSyn) then
       Watches.Poll(CSyn, CExec);
 
+  (***Check the script***)
+  // Port addition (euproblems.pas): every tick, panel shown or not, as the underline, the gutter
+  // icons and the count follow it too. It checks after 5 quiet ticks, or at once for a tab with no
+  // current result; an idle tick only compares the editor's change stamp.
+  Problems.Poll(CSyn, CExec.Parser, ProblemsShown);
+
   (***Update Statusbar***)
   StatusBar.Panels[0].Text:=IntToStr(CSyn.CaretY)+': '+IntToStr(CSyn.CaretX);
 
@@ -1778,6 +1910,10 @@ begin
     else if MenuForced then
       StatusBar.Panels[5].Text:='MENU '+MenuLogicName[MenuLogic]+' (forced)'
     else StatusBar.Panels[5].Text:='MENU '+MenuLogicName[MenuLogic];
+
+  // Port addition: the script checker's count ('2 warnings, 1 note', 'nothing found'); blank for
+  // an empty script or one not checked.
+  StatusBar.Panels[6].Text:=Problems.StatusText(CSyn);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

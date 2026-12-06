@@ -50,9 +50,14 @@ uses
 function TagToImageIndex(ATag : Integer) : Integer;
 
 // Populates AList with the icons in mainiconsdata.pas, in ImageIndex order: the
-// original 19 slots (0..18), plus this port's Format Script (19) and Discord (20) icons. Safe to
-// call on a freshly-created, empty TImageList only.
+// original 19 slots (0..18), plus this port's Format Script (19), Discord (20) and script checker
+// warning (21, ProblemIconIndex) icons. Safe to call on a freshly-created, empty TImageList only.
 procedure LoadToolbarIcons(AList : TImageList);
+
+const
+  // Port addition: the script checker's warning, Edit > Check Script's menu icon and the icon in
+  // the gutter on each line with a warning (euproblems.pas).
+  ProblemIconIndex = 21;
 
 // The same icons, in the same order, each in one flat grey with its alpha, for
 // TToolBar.DisabledImages. Windows' own disabled draw greys by brightness, which
@@ -102,6 +107,7 @@ begin
     101 : Result := 13; // Go To Website
     220 : Result := 19; // Format Script (new addition)
     230 : Result := 20; // Discord (new addition)
+    226 : Result := ProblemIconIndex; // Check Script (new addition)
     else  Result := -1; // no icon for this Tag in the original DFM either
   end;
 end;
@@ -150,8 +156,8 @@ begin
   end;
   // 0=New 1=Open 2=Save 3=Cut 4=Copy 5=Paste 6=Find 7=Replace 8=Start 9=Pause
   // 10=Stop 11=StopAll 12=Help 13=Website 14=Reopen 15=SaveAll 16=Close
-  // 17=NewClient 18=SwapClient 19=Format (new) 20=Discord (new) -- matches TagToImageIndex
-  // above exactly.
+  // 17=NewClient 18=SwapClient 19=Format (new) 20=Discord (new) 21=Problem (new, ProblemIconIndex)
+  // -- matches TagToImageIndex above exactly.
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

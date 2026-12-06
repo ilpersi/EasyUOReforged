@@ -7,7 +7,8 @@ unit EuoLint;
 
   It never runs anything and touches no client. A pure unit like EuoBlocks.pas and
   EuoJumpTarget.pas: text in, findings out, so it is unit-testable and any tool can use it
-  (EUOCli.exe's "check" does; the editor could). EuoInterpreter.pas is NOT touched by it. The
+  (EUOCli.exe's "check" and euo_check do, and the editor checks while you type: easyuo\euproblems.pas;
+  EuoLintHost.pas sets it up for them). EuoInterpreter.pas is NOT touched by it. The
   script is read with the interpreter's own code wherever that code exists apart from it:
 
   - lines: EuoScriptWords.JoinContinuation ('+' lines) and ScanLineWords (Parameterize's split,
@@ -15,7 +16,8 @@ unit EuoLint;
     ';' ends the line);
   - what is a variable: EuoScriptWords.IsVar, the exact test ParseLine substitutes on;
   - blocks: EuoBlocks.EuoBlockStep, which the editor's folding and Format Script run;
-  - where GOSUB and GOTO lead: EuoJumpTarget.EuoFindSub / EuoFindLabel;
+  - whether GOSUB and GOTO lead anywhere: EuoJumpTarget.EuoCollectJumpNames, the names EuoFindSub /
+    EuoFindLabel can find, collected once per check (a lookup per jump made the check quadratic);
   - which MENU logic a run uses: EuoMenuSelect.ReadMenuSettings / UsesMenu16 / IsMenu16Only;
   - sub-commands: EuoVocabulary.EuoSubCommands, the table autocomplete offers;
   - where CALL finds its file: EuoSearchPath.ResolveSearchName, TEuoInterpreter.ResolveCallFile's lookup.
@@ -100,6 +102,8 @@ type
   private
     FCommands  : TStringList;   // upper-case, sorted; Objects[i]<>nil = needs a client
     FVariables : TStringList;   // upper-case, without '#', sorted
+    FSubs      : TStringList;   // the script's sub names and label keys, collected once per Check
+    FLabels    : TStringList;   //   (EuoJumpTarget.EuoCollectJumpNames)
     FRes       : TEuoLintResult;
     procedure Add(const Rule : String; Severity : TEuoLintSeverity; Line, Column : Integer;
       const AWord, Message, Hint : String);
@@ -389,11 +393,15 @@ begin
   FVariables:=NewList;
   for i:=0 to Variables.Count-1 do
     FVariables.Add(UpperCase(Variables[i]));
+  FSubs:=TStringList.Create;
+  FLabels:=TStringList.Create;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
 destructor TEuoLinter.Destroy;
 begin
+  FLabels.Free;
+  FSubs.Free;
   FVariables.Free;
   FCommands.Free;
   inherited Destroy;
@@ -585,13 +593,15 @@ begin
   end;
 
   // ---- where it jumps ----------------------------------------------------------------------------
+  // Whether EuoFindSub / EuoFindLabel would find the name, from the names collected once by Check
+  // (EuoJumpTarget's header comment says why that is the same answer).
   if (Words.Count>1) and not IsDynamic(Words,1) then
   begin
-    if (First='GOSUB') and (EuoFindSub(Lines,Words[1])<0) then
+    if (First='GOSUB') and not FSubs.Find(UpperCase(Words[1]),k) then
       Add('missing-sub',lsWarning,LineIdx+1,Col(1),Words[1],
         'There is no "sub '+Words[1]+'" in this script: the gosub does nothing.',
         'A sub has to be in the same file as its gosub.');
-    if (First='GOTO') and (EuoFindLabel(Lines,LineIdx,Words[1])<0) then
+    if (First='GOTO') and not FLabels.Find(EuoLabelKey(Words[1]),k) then
       Add('missing-label',lsWarning,LineIdx+1,Col(1),Words[1],
         'There is no label "'+Words[1]+':" in this script: the goto does nothing.',
         'A label is its name followed by : on a line of its own.');
@@ -719,6 +729,7 @@ begin
   ClientUsed.Sorted:=True;
   ClientUsed.Duplicates:=dupIgnore;
   try
+    EuoCollectJumpNames(Lines,FSubs,FLabels);
     for i:=0 to Lines.Count-1 do
     begin
       Step:=EuoBlockStep(Lines[i],Pending,Stack);

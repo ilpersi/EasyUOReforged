@@ -1,6 +1,6 @@
 ---
 title: Editing and debugging
-description: "Breakpoints, conditional breakpoints, stepping, run to cursor, the call stack, watches and the values a step changed, VarDump and the editor's autocomplete, code folding, Format Script, Ctrl+click to a sub or label, the outline and Find and Replace."
+description: "Breakpoints, conditional breakpoints, stepping, run to cursor, the call stack, watches and the values a step changed, the script check as you type, VarDump and the editor's autocomplete, code folding, Format Script, Ctrl+click to a sub or label, the outline and Find and Replace."
 sidebar:
   order: 3
 ---
@@ -81,11 +81,46 @@ step.
 Each script file keeps its own watches: they come back when you open the file again. A new script keeps them
 from its first *Save As*.
 
-The call stack, the Watches panel and the Output panel share the bottom of the window, under the outline,
-the script and the variable inspector, in that order from left to right. Each one shown gets an equal part of
+The call stack, the Watches panel, the [Problems panel](#checking-the-script) and the Output panel share the
+bottom of the window, under the outline, the script and the variable inspector, in that order from left to right. Each one shown gets an equal part of
 the width; drag the bars between them to give one more room, and the bar above them to make them taller.
 Which of them are shown, their height and the parts you dragged them to come back the next time you start
 the app.
+
+## Checking the script
+
+EasyUO gives no errors: a line it can't read is skipped, and the script goes on. As you type, the editor
+checks the script in the current tab for what EasyUO would skip or misread, the way
+[`EUOCli check`](/guide/euocli/#check-a-script) does. It runs nothing and needs no UO client.
+
+- **When:** about half a second after you stop typing, and at once when you open a script or switch to a
+  tab not checked yet. *Edit → Check Script* (**Ctrl+F9**, also on the script's right-click menu) checks it
+  now and opens the Problems panel.
+- **The underline:** an orange wave under the word each warning is about, or under the whole line when the
+  warning is about the line. Hover over it to read what is wrong and, under that, what to do about it.
+- **The gutter icon:** an orange sign next to the line number of each line with a warning. Hover over it to
+  read every warning of the line. A click in the gutter still sets a breakpoint.
+- **The Problems panel** (*Control → Show Problems*), at the bottom of the window: the warnings by line,
+  then the notes, in grey. A double-click or **Enter** on a warning goes to its line, and **Alt+Left** goes
+  back. Right-click a row for *Check Now*, *Copy* (that finding as `EUOCli check` prints it) and *Copy All*
+  (the whole report, as `EUOCli check` prints it for this text). The editor remembers whether the panel is
+  shown.
+- **The count**, in the last part of the status bar: `2 warnings, 1 note`, or `nothing found`. Click it to
+  open the Problems panel. It is blank for an empty script.
+
+Notes are about the whole script: which commands need a client, which [MENU system](/commands/menu/versions/)
+it runs under. They have no underline and no icon, only their row and their place in the count.
+
+When you change a line, its findings go until the next check; the findings of the other lines move with them.
+
+*Edit → Check While Typing* is on unless you switch it off, and the editor remembers it. Off, nothing is
+checked until you press **Ctrl+F9**, and the findings of every tab go. Starting a script never checks it:
+it just runs.
+
+The rules are those of `EUOCli check`: see [what it reports](/guide/euocli/#what-it-reports) and
+[what it can't know](/guide/euocli/#what-it-cant-know). A [`call`](/commands/call/) is looked up where the
+script would look for it: in the folder of `EasyUOReforged.exe`, then in the folders of *Tools → Search
+Folders*.
 
 ## The Output panel
 
@@ -103,8 +138,9 @@ the tab's name when more than one tab is open. *Control → Show Output* shows o
 Output* empties it. It keeps the newest 5000 lines. When it is open as you close the app, it is open again
 the next time, empty.
 
-When the call stack or the [Watches panel](#watches) is shown too, they share the bottom of the window: the
-call stack on the left, then the watches, then the Output panel. Drag the bars between them to give one more
+When the call stack, the [Watches panel](#watches) or the [Problems panel](#checking-the-script) is shown too,
+they share the bottom of the window: the call stack on the left, then the watches, the problems, and the
+Output panel. Drag the bars between them to give one more
 room.
 
 ## Logging to a file

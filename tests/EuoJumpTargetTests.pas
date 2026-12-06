@@ -5,6 +5,9 @@ unit EuoJumpTargetTests;
   leads. Each lookup must land where the interpreter would go (GoSubProc: last SUB of
   that name; GoToProc: nearest label, the one below first), see EuoJumpTarget.pas's
   header comment.
+
+  EuoCollectJumpNames is what the script checker (EuoLint.pas) asks instead of looking each name up:
+  it must find exactly the names EuoFindSub and EuoFindLabel find.
 }
 
 {$mode delphi}{$H+}
@@ -34,6 +37,9 @@ type
     procedure TestUndefinedName;
     procedure TestRunTimeNamesAreNoLinks;
     procedure TestOtherCommandsAreNoLinks;
+    procedure TestLabelKey;
+    procedure TestLineSubName;
+    procedure TestCollectedNamesAgreeWithTheLookups;
   end;
 
 implementation
@@ -184,6 +190,109 @@ begin
   AssertEquals(-1,TargetAt(['; gosub |a','halt','sub a','return']));
   AssertEquals(-1,TargetAt(['sub |a','return']));
   AssertEquals(-1,TargetAt(['set %a |a','a:']));
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+procedure TEuoJumpTargetTests.TestLabelKey;
+begin
+  AssertEquals('LOOP:',EuoLabelKey('loop'));
+  AssertEquals('LOOP:',EuoLabelKey('Loop:'));
+  AssertEquals(':',EuoLabelKey(''));
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+procedure TEuoJumpTargetTests.TestLineSubName;
+var
+  W : TStringList;
+  N : String;
+begin
+  W:=TStringList.Create;
+  try
+    AssertTrue(EuoLineSubName('  Sub MyName ; a comment',W,N));
+    AssertEquals('MYNAME',N);
+    AssertTrue(EuoLineSubName('sub a b c',W,N));
+    AssertEquals('A',N);
+    AssertFalse('a sub without a name',EuoLineSubName('sub',W,N));
+    AssertEquals('',N);
+    AssertFalse(EuoLineSubName('gosub a',W,N));
+    AssertFalse(EuoLineSubName('; sub a',W,N));
+  finally
+    W.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Every name of the script, and a few that are not in it, is found by the collected lists exactly
+// when EuoFindSub / EuoFindLabel (from a GOTO line) find it.
+procedure TEuoJumpTargetTests.TestCollectedNamesAgreeWithTheLookups;
+const
+  Src : array[0..17] of String = (
+    'goto start',
+    'sub Twice',
+    'return',
+    'SUB twice ; again',
+    'return',
+    'start:',
+    'Loop',
+    '  inner: ; comment',
+    'sub',
+    'sub outer',
+    'deep:',
+    '  goto deep',
+    'return',
+    '+cont:',
+    'set %a 1 ; b:',
+    'Other:',
+    #9'tabbed:',
+    'sub %dyn');
+  Extra : array[0..8] of String = ('start:','START','inner:','missing','Inner','deep:','',':','%DYN');
+var
+  L, Subs, Labels, Names, W : TStringList;
+  i, j, k, From : Integer;
+  N : String;
+begin
+  L:=TStringList.Create;
+  Subs:=TStringList.Create;
+  Labels:=TStringList.Create;
+  Names:=TStringList.Create;
+  W:=TStringList.Create;
+  try
+    for i:=Low(Src) to High(Src) do L.Add(Src[i]);
+    EuoCollectJumpNames(L,Subs,Labels);
+    AssertTrue(Subs.Find('TWICE',k));
+    AssertTrue(Subs.Find('OUTER',k));
+    AssertTrue(Labels.Find('START:',k));
+    AssertTrue(Labels.Find('INNER:',k));
+    AssertTrue(Labels.Find('TABBED:',k));
+    AssertFalse('a sub is not a label',Labels.Find('TWICE:',k));
+
+    Names.Delimiter:=' ';
+    for i:=0 to L.Count-1 do
+    begin
+      W.Delimiter:=' ';
+      W.DelimitedText:=StringReplace(L[i],#9,' ',[rfReplaceAll]);
+      for j:=0 to W.Count-1 do Names.Add(W[j]);
+    end;
+    for i:=Low(Extra) to High(Extra) do Names.Add(Extra[i]);
+
+    for i:=0 to Names.Count-1 do
+    begin
+      N:=Names[i];
+      AssertEquals('sub '+N,EuoFindSub(L,N)>=0,Subs.Find(UpperCase(N),k));
+      for j:=0 to 1 do
+      begin
+        if j=0 then From:=0 else From:=11;   // the two GOTO lines
+        AssertEquals('label '+N+' from line '+IntToStr(From),EuoFindLabel(L,From,N)>=0,
+          Labels.Find(EuoLabelKey(N),k));
+      end;
+    end;
+  finally
+    W.Free;
+    Names.Free;
+    Labels.Free;
+    Subs.Free;
+    L.Free;
+  end;
 end;
 
 initialization

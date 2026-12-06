@@ -16,7 +16,7 @@ found are in `docs/agent-support.md` in the repository.
 | The hand-written pack files | `agent/` | `README.md`, `AGENTS.md` and the skill's `euo-script/SKILL.md`. |
 | The generator | `tools/docs/gen-agent-pack.mjs` | Builds the rest of the pack from this site's pages. |
 | The rules pages | `language/common-mistakes.md`, `guides/patterns.md`, `guides/finding-ids.md` | Three pages of this site that become the pack's `language.md`. |
-| The script checker | `parser/EuoLint.pas`, `parser/EuoVocabulary.pas` | What `EUOCli check` runs. |
+| The script checker | `parser/EuoLint.pas`, `parser/EuoVocabulary.pas`, `parser/EuoLintHost.pas` | What `EUOCli check` runs, and the editor as you type. |
 | The program | `EUOCli.lpr`, `tools/EUOCli/*.pas` | The commands, the run and the MCP server. |
 | The checks | `tests/tools/CheckAgentPack.ps1`, `tests/DocsLintTests.pas`, `tests/DocsExampleTests.pas`, `tests/EuoCli*Tests.pas` | All run by `tests/run_tests.ps1`. |
 
@@ -182,7 +182,14 @@ starts the program. Two commands print while they work, through a procedure the 
 - **Sub-commands** come from `parser/EuoVocabulary.pas`, the table the editor's autocomplete uses.
   `CheckDocsCoverage.ps1` fails when its first level differs from the command handlers.
 - **Lines, blocks and jumps** are read with the interpreter's own code: `EuoScriptWords`, `EuoBlocks`,
-  `EuoJumpTarget`, `EuoMenuSelect`.
+  `EuoJumpTarget`, `EuoMenuSelect`. The script's subs and labels are collected once per check
+  (`EuoCollectJumpNames`), which finds exactly what the interpreter's lookups find, so a big script is
+  checked in well under a tenth of a second.
+
+It has two hosts, which set it up and word its findings with `parser/EuoLintHost.pas`: `EUOCli check` and
+`euo_check` (`clicheck.pas`), and the editor, which checks the current tab as the user types
+(`easyuo/euproblems.pas`, see [Checking the script](/guide/debugging/#checking-the-script)). So a new rule
+shows in the editor by itself, and the editor's *Copy All* is exactly what `EUOCli check` prints.
 
 Its rules of conduct:
 
@@ -310,6 +317,8 @@ script as it does for an agent.
 |---|---|
 | `TEuoLintTests` | Each rule of the checker, and what must stay silent. |
 | `TEuoCliCheckTests` | `check`: text and JSON output, exit codes, standard input. |
+| `TEuoLintHostTests` | What `check` and the editor share: the summary words, a finding's lines, the checker made with the interpreter's names. |
+| `TEuoProblemsViewTests` | The editor's check as you type: when it checks, the Problems rows, the underline, the gutter icons, findings that follow edits, *Copy All* against `check`'s output. |
 | `TEuoHostHooksTests` | The hooks, and that they are off by default. |
 | `TEuoCliRunTests` | `run`: `display` capture, timeout, restart, blocked commands, exit codes, JSON events. |
 | `TEuoCliMcpTests` | The server: both protocol forms, each tool, stepping and breakpoints, the end of a session. |

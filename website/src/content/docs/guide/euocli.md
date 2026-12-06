@@ -63,6 +63,9 @@ loot.euo: 6 warnings, 1 note
 Each finding gives the file, the line and the column, the rule in brackets, what is wrong, and on the next
 line what to do about it. A script with nothing to report prints `loot.euo: nothing found`.
 
+The editor runs the same check as you type, and shows the findings in the script itself: see
+[Checking the script](/guide/debugging/#checking-the-script).
+
 ### The command
 
 ```text

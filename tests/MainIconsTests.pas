@@ -22,6 +22,7 @@ type
     procedure TestDisabledListHoldsEveryIcon;
     procedure TestGreyedIconsAreOneGreyWithTheirOwnAlpha;
     procedure TestAppIconHasEverySize;
+    procedure TestCheckScriptHasTheProblemIcon;
   end;
 
 implementation
@@ -59,7 +60,7 @@ begin
   end;
 end;
 
-// Tags go up to 230 in main.pas; the range is wider so a new one is covered too.
+// Tags go up to 231 in main.pas; the range is wider so a new one is covered too.
 procedure TMainIconsTests.TestEveryTagHasARealSlotAndEverySlotATag;
 var
   Tag, Slot : Integer;
@@ -150,6 +151,13 @@ begin
   finally
     Ico.Free;
   end;
+end;
+
+// The script checker's icon (Edit > Check Script and the gutter, euproblems.pas) is the last slot.
+procedure TMainIconsTests.TestCheckScriptHasTheProblemIcon;
+begin
+  AssertEquals(ProblemIconIndex,TagToImageIndex(226));
+  AssertEquals(High(ToolbarIcons),ProblemIconIndex);
 end;
 
 initialization

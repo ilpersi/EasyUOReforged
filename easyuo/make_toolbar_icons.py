@@ -5,7 +5,8 @@ The style is the MENU Designer's (tools/EUOMenuDesigner/make_icons.py, whose hel
 Lazarus' general_purpose outline set by Roland Hahn, CC0 1.0, as Lazarus' images/copyright.txt and
 general_purpose/lazarus_general_purpose_images.txt say. The run controls are recoloured to the set's
 own green, orange and red, so a script's state can be read at a glance, and the Discord button's
-speech bubble to Discord's blurple, so it is not taken for a comment command. The set has nothing for
+speech bubble to Discord's blurple, so it is not taken for a comment command, and the script checker's
+warning (the gutter icon, euproblems.pas) to the same orange as its underline. The set has nothing for
 Reopen, Save All, Stop All, Swap Client or Website: those are drawn here in the set's colour and line
 width, and are this project's own.
 
@@ -137,6 +138,7 @@ def toolbar_icons(s):
         ('SwapClient', (png(swap_client(window)), 'general_purpose Window_02_16 with drawn arrows')),
         ('Format',     gp('Align_05')),
         ('Discord',    tinted('Comment_01', BLURPLE, 'Discord blurple')),
+        ('Problem',    tinted('Warning_03', ORANGE, 'orange')),
     ]
     return [(n, data, what) for n, (data, what) in icons]
 

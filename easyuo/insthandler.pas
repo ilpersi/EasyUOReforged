@@ -30,6 +30,10 @@ unit insthandler;
 
   The search folders (eusearchpath.pas): New and Reopen give the tab's interpreter the saved folder
   list (EditorSearchPath) as its SearchPath.
+
+  The script checker (euproblems.pas): CreateSyn gives each editor the checker's hint
+  (MainForm.Problems.EditorShowHint); its underline, gutter icons and edit tracking live on the
+  editor itself and go with it.
 }
 
 {$mode delphi}{$H+}
@@ -317,6 +321,11 @@ begin
   Result.MouseLinkColor.Style:=[fsUnderline];
   Result.OnMouseLink:=SynMouseLink;
   Result.OnMouseUp:=SynMouseUp;
+
+  // Port addition (the script checker, euproblems.pas): the hint over an underlined word or a
+  // gutter icon gives the finding. SynEdit keeps no hint of its own, so its OnShowHint is free.
+  Result.ShowHint:=True;
+  Result.OnShowHint:=MainForm.Problems.EditorShowHint;
 
   // New addition (code folding, see eufoldsyn.pas): the fold gutter draws the
   // fold around the caret with MarkupInfoCurrentFold, a TSynSelectedColor

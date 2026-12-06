@@ -203,8 +203,31 @@ Open, not part of this phase: several PSL scripts read `#pathscr`, `#pathdat` or
 They are not EasyUO 1.5 variables and Reforged doesn't have them, so those scripts get `N/A`.
 Whether EasyUO 1.6 had them has not been checked.
 
-Not built, as planned: a "Check Script" command in the editor (the unit is ready for it), and
-sub-command checks below the first level.
+Not built, as planned: sub-command checks below the first level.
+
+Built later (2026-12-06, `docs/editor-check-analysis.md`): the check in the editor. It checks the
+current tab as the user types (5 quiet ticks of the 100 ms timer, at once for a tab with no current
+result), with *Edit > Check Script* (Ctrl+F9) and *Edit > Check While Typing*, and shows the findings
+four ways: a waved underline with a hint, a gutter icon, a Problems panel and a count in the status bar
+(`easyuo/euproblems.pas`). `EUOCli check` and the editor share their setup and wording through
+`parser/EuoLintHost.pas` (it was `clicheck.pas`'s `PrintPlain`); the output of `EUOCli check` and
+`euo_check` is unchanged, byte for byte, on 521 scripts (`psl-scripts/` and the repository's own),
+plain and `--json`, exit codes included.
+
+Before that, the checker looked every `gosub` and `goto` name up with `EuoFindSub` / `EuoFindLabel`,
+each a walk over the whole script: quadratic, and almost all of the time on a big script. It now
+collects the subs and labels once per check (`EuoJumpTarget.EuoCollectJumpNames`), which finds exactly
+the names the two lookups find (`TestCollectedNamesAgreeWithTheLookups`). Timings of
+`EUOCli check` (Release, best of 5, whole process):
+
+| Script | Before | After |
+|---|---|---|
+| `halt` (the program starting and ending) | 67-68 ms | 79-82 ms |
+| `CEOTurbosmithy2.txt` (6,417 lines, 514 `gosub`, 142 `goto`) | 573-618 ms | 155-161 ms |
+
+So the check of that script alone went from about 505-550 ms to about 76-80 ms, under the 100 ms the
+editor can spend in its timer without the typing feeling it. The `halt` row is the program's own start
+and end, with nothing to check; its difference was not looked into.
 
 ### Phase 3: `EUOCli run`, `vars`, `clients`
 

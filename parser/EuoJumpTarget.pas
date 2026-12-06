@@ -23,6 +23,13 @@ unit EuoJumpTarget;
   EuoStaticJumpName is that run-time-name rule on its own, for the editor's outline
   (EuoOutline.pas), which counts the subs a GOSUB names: one rule, so the outline never calls
   a sub used that Ctrl+click can't reach, or the other way round.
+
+  EuoCollectJumpNames is for the script checker (EuoLint.pas), which only asks whether a GOSUB or
+  GOTO leads anywhere, once per jump. Asking EuoFindSub / EuoFindLabel each time scanned the whole
+  script per jump (a 6,000-line script with 500 gosubs took ~0.5 s); collecting every name once is
+  linear. It applies the same per-line tests (EuoLineSubName, EuoLabelKey), so the answer is the
+  same: EuoFindSub finds a name iff some line is a SUB of it, and EuoFindLabel skips only the GOTO's
+  own line, whose command is GOTO, never a label.
 }
 
 {$mode delphi}{$H+}
@@ -48,28 +55,94 @@ function EuoFindLabel(Lines : TStrings; FromLine : Integer; const Name : String)
 // exists at run time (see the header comment).
 function EuoStaticJumpName(Lines : TStrings; LineIdx : Integer; out Cmd, Name : String) : Boolean;
 
+// EuoFindSub's test of one line: True when its command is SUB and it has a name, which NameU
+// gets upper-cased. Words is scratch space, given by the caller.
+function EuoLineSubName(const Line : String; Words : TStringList; out NameU : String) : Boolean;
+
+// EuoFindLabel's key for a GOTO name: upper-cased, with a ':' added when it has none.
+function EuoLabelKey(const Name : String) : String;
+
+// Every sub name EuoFindSub can find (upper-case) into Subs, and every line command that ends in
+// ':' (EuoFindLabel's keys) into Labels, in one pass. Both lists are cleared and made sorted,
+// case-sensitive ordinal lists without duplicates: look a name up with Find(UpperCase(Name)) /
+// Find(EuoLabelKey(Name)).
+procedure EuoCollectJumpNames(Lines : TStrings; Subs, Labels : TStringList);
+
 implementation
 
 uses
   SysUtils, EuoBlocks, EuoScriptWords, EuoMenuSelect;
 
 ////////////////////////////////////////////////////////////////////////////////
+function EuoLineSubName(const Line : String; Words : TStringList; out NameU : String) : Boolean;
+begin
+  Result:=False;
+  NameU:='';
+  if EuoLineCmd(Line)<>'SUB' then Exit;
+  SplitScriptLine(Line,Words);
+  if Words.Count<2 then Exit;
+  NameU:=UpperCase(Words[1]);
+  Result:=True;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+function EuoLabelKey(const Name : String) : String;
+begin
+  Result:=UpperCase(Name);
+  if Copy(Result,Length(Result),1)<>':' then
+    Result:=Result+':';
+end;
+
+////////////////////////////////////////////////////////////////////////////////
 function EuoFindSub(Lines : TStrings; const Name : String) : Integer;
 var
   Cnt   : Integer;
   Words : TStringList;
+  NameU : String;
 begin
   Result:=-1;
   Words:=TStringList.Create;
   try
     for Cnt:=Lines.Count-1 downto 0 do
-      if EuoLineCmd(Lines[Cnt])='SUB' then
+      if EuoLineSubName(Lines[Cnt],Words,NameU) then
     begin
-      SplitScriptLine(Lines[Cnt],Words);
-      if Words.Count<2 then Continue;
-      if UpperCase(Words[1])<>UpperCase(Name) then Continue;
+      if NameU<>UpperCase(Name) then Continue;
       Result:=Cnt;
       Exit;
+    end;
+  finally
+    Words.Free;
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+procedure EuoCollectJumpNames(Lines : TStrings; Subs, Labels : TStringList);
+var
+  Cnt   : Integer;
+  Words : TStringList;
+  Cmd   : String;
+  NameU : String;
+
+  procedure Prepare(L : TStringList);
+  begin
+    L.Clear;
+    L.CaseSensitive:=True;
+    L.UseLocale:=False;
+    L.Sorted:=True;
+    L.Duplicates:=dupIgnore;
+  end;
+
+begin
+  Prepare(Subs);
+  Prepare(Labels);
+  Words:=TStringList.Create;
+  try
+    for Cnt:=0 to Lines.Count-1 do
+    begin
+      Cmd:=EuoLineCmd(Lines[Cnt]);
+      if Cmd='' then Continue;
+      if Cmd[Length(Cmd)]=':' then Labels.Add(Cmd)
+      else if (Cmd='SUB') and EuoLineSubName(Lines[Cnt],Words,NameU) then Subs.Add(NameU);
     end;
   finally
     Words.Free;
@@ -84,9 +157,7 @@ var
   sBuf   : String;
 begin
   Result:=-1;
-  sBuf:=UpperCase(Name);
-  if Copy(sBuf,Length(sBuf),1)<>':' then
-    sBuf:=sBuf+':';
+  sBuf:=EuoLabelKey(Name);
 
   i1:=FromLine;
   i2:=i1;

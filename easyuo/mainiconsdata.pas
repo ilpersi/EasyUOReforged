@@ -28,6 +28,7 @@ unit mainiconsdata;
     18 SwapClient general_purpose Window_02_16 with drawn arrows
     19 Format     general_purpose Align_05_16
     20 Discord    general_purpose Comment_01_16, Discord blurple
+    21 Problem    general_purpose Warning_03_16, orange
 }
 
 {$mode delphi}{$H+}
@@ -35,7 +36,7 @@ unit mainiconsdata;
 interface
 
 const
-  ToolbarIcons : array[0..20] of String = (
+  ToolbarIcons : array[0..21] of String = (
     // 0 New
     'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAAA7DAAAOwwHHb6hkAAAA' +
     'GXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAAJ5JREFUOI29kcEJg0AQRf+K2ExM' +
@@ -196,7 +197,14 @@ const
     'IEYXkMIy7kNIYS24BisjiE3IDqaMkLWMneASDGMfLBIQx+aNvGKcDwI5cJv37vlzuPe95OZubRcd' +
     '2FEV4AhzFChbqsAseP4AzxhhjKSlrnCJJ0jCDIpwseqY/AI5hmk4GETmssWc4ANnkP7T0Fl1gC4J' +
     'GgH7TVCt8RPnUUNTVVsoYsALsgjStsIMixgwxTteAzkN0LqXmOMNj/EMtrjHA76wxClOsOkzxG8c' +
-    '4hjXAdzrN/7gFpMuZvgF6lExSQUS7A4AAAAASUVORK5CYII=');
+    '4hjXAdzrN/7gFpMuZvgF6lExSQUS7A4AAAAASUVORK5CYII=',
+    // 21 Problem
+    'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA+klEQVR42qXTzypFURQG8N+RhEyU' +
+    'oVJC0R0ZCBl4A93kDryArmRmghwM/MkbKM+gvIEyMzZQJkZ059wycEyWOp0u99zOqt1arb32t9f3' +
+    'rb2TLFXJ+krUzFUB2MRT+J4BBnEW8SWGewXYxQROMI6dTkXJHyKO4QX3WMMdVjGFVpkOjjCCfRxj' +
+    'LygdlKEwiS1ch4ApnnGDJqa7AVzhC6eFfIo2zv8DWEIdF3gv7LUCfB0rnURM8BDKz+CzQ3dDQecN' +
+    'i8jyHTSwjMPC4SwXt4PKAjbyHQyEYB+Yx3eX1/uIUcz2R3I7ZnwbI+tmr3FR8xegFr4eq6zVkqrf' +
+    '+QdfzjEqekOVzwAAAABJRU5ErkJggg==');
 
 implementation
 
