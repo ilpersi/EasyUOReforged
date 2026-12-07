@@ -240,7 +240,9 @@ type-specific fields of §4.
   and 7.0.61.13 (§10).
 - The old clients of §10 were read statically only. None was run.
 - The beta `+$6C` value and the generic `+$C4/+$C8` values: meaning unknown.
-- The texts inside a generic gump: they are `HTMLBox` children, and their layout was not mapped.
+- The texts inside a generic gump: they are `HTMLBox` children, and their layout was not mapped. Mapped
+  2026-12-04, with every other element and the way the client builds the gump: see
+  [`gump-content-analysis.md`](gump-content-analysis.md).
 - Whether an item's `B_GUMPPTR` is cleared when its container gump closes.
 
 ## 8. Side result: client.exe 7.0.117.33 needs no table entry
