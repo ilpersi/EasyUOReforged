@@ -6,6 +6,14 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## v26.12.07 - 2026-12-07
+
+### Added
+
 - **`prop`: values from item properties without cutting text, and `prop filter` to keep only the items you want.** `prop get %tool 1060584 1` gives a tool's uses left and `prop get #FindID 1060639 2` an item's maximum durability: a property line is picked by its cliloc number (the same in every client language), its position or a piece of its text, and `prop count`, `prop find` and `prop cliloc` show what an item has. After a `finditem`, `prop filter @1060433 >= 10 && @1060412 >= 1` keeps only the items whose properties pass an `if`-style condition, which can also be built in a variable at run time; `#FindCnt` and `#FindIndex` then walk just those, and `#FindProp` shows their text. Tooltips that haven't arrived yet are asked for and waited for, as `scanprops` does. The answers go to `#PropRes`. In `uo.dll`, `ScanPropLines` and `GetPropLine` give programs each line's cliloc number, text and values. A line starting with the word `prop` used to be ignored. See [`prop`](https://ilpersi.github.io/EasyUOReforged/commands/prop/).
 - **`prop` reads an item it has read before about 20 times faster.** Reading the same item value by value (`prop count`, then `prop get` line by line) now takes about 0.04 ms a line instead of 1-2 ms, because the client's cliloc texts and an unchanged tooltip are not read and formatted again; each `prop` line still reads the item's tooltip when it runs, so a change (a charge used, a stack split) shows at once. See [prop](https://ilpersi.github.io/EasyUOReforged/commands/prop/).
 - **The editor checks your script as you type.** What `EUOCli check` reports (a word that is not a command, a `#variable` that doesn't exist, a missing space, a block left open, a `gosub` to nowhere, a missing `halt`) now shows in the script itself: an orange wave under the word with a hint that says what is wrong and what to do, an icon next to the line, a Problems panel (*Control → Show Problems*) whose rows jump to their line, and a count in the status bar. **Ctrl+F9** (*Edit → Check Script*) checks now, and *Edit → Check While Typing* switches it off. Starting a script still just runs it. `EUOCli check` is also several times faster on big scripts. See [Checking the script](https://ilpersi.github.io/EasyUOReforged/guide/debugging/#checking-the-script).
