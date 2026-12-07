@@ -4,7 +4,8 @@ unit EuoProblemsViewTests;
   Tests for easyuo\euproblems.pas -- the script checker in the editor: when a tab is checked
   (at once for a tab with no current result, else after CheckQuietPolls quiet polls), the Problems
   list's rows (warnings by line, then the notes, grey), the underline, the gutter icons, findings
-  that follow the edits (moved with their line, dropped when their line changed), Check While Typing
+  that follow the edits (moved with their line, dropped when their line changed; the rows still
+  readable until the next poll shows the edit), Check While Typing
   off, Check Now, Clear, the search folders, Copy All (what EUOCli check prints for the same text),
   the status bar's count, the jump and the hint. On a form that is never shown and editors without a
   window, as EuoOutlineViewTests does; the interpreter is only asked for its names, never run. No
@@ -53,6 +54,7 @@ type
     procedure TestInsertedAndDeletedLinesMoveFindings;
     procedure TestChangedLineDropsItsFinding;
     procedure TestTypingInTheEditorMovesFindings;
+    procedure TestRowsReadBetweenAnEditAndThePoll;
     procedure TestCheckWhileTypingOff;
     procedure TestSearchFolderChangeChecksAgain;
     procedure TestAllTextIsWhatEUOCliPrints;
@@ -373,6 +375,46 @@ begin
   AssertEquals('',Ranges(Ed,4));
   Poll(Ed);
   AssertEquals('('+NothingFoundText+')',Rows);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// An edit drops findings at once, but the list can paint before the next poll (a key waiting in
+// the queue goes before the WM_PAINT): until then the rows are what the list shows, and every one
+// reads, as its custom draw, hint, Copy and jump do. They used to point at the freed findings, and
+// the custom draw then faulted where Windows ends the program without a message.
+procedure TEuoProblemsViewTests.TestRowsReadBetweenAnEditAndThePoll;
+var
+  Ed    : TSynEdit;
+  i     : Integer;
+  Spare : array of String;
+begin
+  Ed:=NewEd(['gosub extrac','blarg','halt']);
+  Poll(Ed);
+  AssertEquals('1:missing-sub | 2:unknown-command',Rows);
+
+  Ed.LogicalCaretXY:=Point(13,1);
+  Ed.InsertTextAtCaret('D');   // its finding goes
+  Ed.Lines.Delete(1);          // and this one with its line
+  AssertEquals('dropped at once','',Ranges(Ed,1));
+  // short strings take the freed memory, as typing does
+  Spare:=nil;
+  SetLength(Spare,200);
+  for i:=0 to High(Spare) do Spare[i]:=Copy('abcdefgh',1,1+i mod 8)+IntToStr(i);
+  AssertEquals('the rows the list shows','1:missing-sub | 2:unknown-command',Rows);
+  for i:=0 to FView.RowCount-1 do
+  begin
+    AssertTrue(FView.RowHint(i)<>'');
+    AssertTrue(FView.RowCopyText(i)<>'');
+  end;
+  AssertTrue(Pos('"sub extrac"',FView.RowMessage(0))>0);
+  FView.JumpToRow(1);
+  AssertEquals('the line the list shows',2,FJumpLine);
+
+  Poll(Ed);
+  AssertEquals('the next poll shows the edit','('+NothingFoundText+')',Rows);
+  PollUntilChecked(Ed);
+  AssertEquals('1:missing-sub',Rows);
+  AssertTrue(Pos('"sub extracD"',FView.RowMessage(0))>0);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

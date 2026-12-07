@@ -10,6 +10,8 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 
 ### Fixed
 
+- **EasyUO Reforged could close without a message while you typed with the Problems panel open.** Typing on a line the checker had just flagged (a `gosub` to a sub not written yet, say) could make the Problems list read the warning that typing had removed, and Windows then closed the program. See [Checking the script](https://ilpersi.github.io/EasyUOReforged/guide/debugging/#checking-the-script).
+
 ## v26.12.07 - 2026-12-07
 
 ### Added

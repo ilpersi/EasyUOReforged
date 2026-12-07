@@ -45,11 +45,17 @@ unit euproblems;
     FHintControl), so an empty answer elsewhere is enough. CursorRect is the underline (or the gutter row),
     so moving off it asks again. Each hint stays as long as LCL keeps a control's own hint of that length
     (SetHint): LCL's own timing saw only the editor's empty Hint, and took the text away after 2.5 s.
-  - The list: columns Line, Rule, Message, updated in place as the Watches panel's. Notes, "Nothing found"
-    and "Not checked" (CheckWhileTyping off and no Check Script yet) are grey. A double click or Enter
-    jumps to the line (OnJump: JumpTo, so Edit > Go Back returns). Right-click: Check Now, Copy (the row as
-    EUOCli check prints it, with its line now) and Copy All (exactly what EUOCli check prints for the
-    editor's text: checked again first when the text changed since).
+  - The list: columns Line, Rule, Message, updated in place as the Watches panel's. Its rows are copies of
+    the findings, made each time they are built (at each poll): an edit frees the state's TEuoProblem of a
+    dropped finding at once, and the list can paint before the next poll (a key waiting in the queue goes
+    before the WM_PAINT the last rebuild asked for), so nothing the list reads points into the state. Its
+    custom draw is called from the parent's window procedure, outside LCL's exception handler: Windows
+    swallows the first exception there and ends the process at the next (0xC000041D), with no message.
+    Notes, "Nothing found" and "Not checked" (CheckWhileTyping off and no Check Script yet) are grey. A
+    double click or Enter jumps to the line (OnJump: JumpTo, so Edit > Go Back returns). Right-click:
+    Check Now, Copy (the row as EUOCli check prints it, with the line the list shows) and Copy All
+    (exactly what EUOCli check prints for the editor's text: checked again first when the text changed
+    since).
   - The count: EuoLintSummary of the findings still standing ("2 warnings, 1 note", "nothing found"); ''
     for an empty script or one not checked.
 }
@@ -143,7 +149,7 @@ type
     FMarkImages     : TCustomImageList;
     FMarkImageIndex : Integer;
     FOnJump         : TEuoProblemsJump;
-    FRows           : TList;      // the rows' TEuoProblem; nil for the grey row
+    FRows           : TObjectList; // the rows' findings, copied (see the header); nil for the grey row
     FGrey           : String;     // the grey row's text, when there is one
     FRowsSig        : String;     // what the rows were built from
     procedure SetEditor(Ed : TSynEdit);
@@ -239,6 +245,21 @@ begin
     Exit;
   end;
   if Make then Result:=TEuoProblemsState.Create(Ed);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// A copy of F for the list's rows (see the header).
+function CopyFinding(F : TEuoFinding) : TEuoFinding;
+begin
+  Result:=TEuoFinding.Create;
+  Result.Rule:=F.Rule;
+  Result.Severity:=F.Severity;
+  Result.Line:=F.Line;
+  Result.Column:=F.Column;
+  Result.Word:=F.Word;
+  Result.Message:=F.Message;
+  Result.Hint:=F.Hint;
+  Result.Seq:=F.Seq;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -635,7 +656,7 @@ var
   Col : TListColumn;
 begin
   inherited Create(AOwner);
-  FRows:=TList.Create;
+  FRows:=TObjectList.Create(True);
   FCheckWhileTyping:=True;
   FSearchPath:='';
   FFolders:=0;
@@ -969,7 +990,7 @@ begin
       if not FCheckWhileTyping then FGrey:=NotCheckedText;
     end
     else if St.Items.Count=0 then FGrey:=NothingFoundText;
-    for i:=0 to St.Items.Count-1 do FRows.Add(St.Items[i]);
+    for i:=0 to St.Items.Count-1 do FRows.Add(CopyFinding(St.Item(i).Finding));
     if FGrey<>'' then FRows.Add(nil);
   end;
 
@@ -1010,7 +1031,7 @@ end;
 function TEuoProblemsView.RowKind(Row : Integer) : TEuoProblemRowKind;
 begin
   if FRows[Row]=nil then Result:=prkGrey
-  else if TEuoProblem(FRows[Row]).Finding.Severity=lsWarning then Result:=prkWarning
+  else if TEuoFinding(FRows[Row]).Severity=lsWarning then Result:=prkWarning
   else Result:=prkNote;
 end;
 
@@ -1022,26 +1043,26 @@ end;
 function TEuoProblemsView.RowLine(Row : Integer) : Integer;
 begin
   Result:=0;
-  if RowKind(Row)=prkWarning then Result:=TEuoProblem(FRows[Row]).Finding.Line;
+  if RowKind(Row)=prkWarning then Result:=TEuoFinding(FRows[Row]).Line;
 end;
 
 function TEuoProblemsView.RowRule(Row : Integer) : String;
 begin
   Result:='';
-  if FRows[Row]<>nil then Result:=TEuoProblem(FRows[Row]).Finding.Rule;
+  if FRows[Row]<>nil then Result:=TEuoFinding(FRows[Row]).Rule;
 end;
 
 function TEuoProblemsView.RowMessage(Row : Integer) : String;
 begin
   if FRows[Row]=nil then Result:=FGrey
-  else Result:=TEuoProblem(FRows[Row]).Finding.Message;
+  else Result:=TEuoFinding(FRows[Row]).Message;
 end;
 
 function TEuoProblemsView.RowHint(Row : Integer) : String;
 begin
   if (Row<0) or (Row>=FRows.Count) then Result:=''
   else if FRows[Row]=nil then Result:=FGrey
-  else Result:=FindingText(TEuoProblem(FRows[Row]).Finding);
+  else Result:=FindingText(TEuoFinding(FRows[Row]));
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1053,7 +1074,7 @@ begin
   if (Row<0) or (Row>=FRows.Count) or (FRows[Row]=nil) then Exit;
   L:=TStringList.Create;
   try
-    EuoFindingLines(FShown,TEuoProblem(FRows[Row]).Finding,L);
+    EuoFindingLines(FShown,TEuoFinding(FRows[Row]),L);
     Result:=TrimRight(L.Text);
   finally
     L.Free;
