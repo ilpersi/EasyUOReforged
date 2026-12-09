@@ -48,6 +48,7 @@ $NoRuleNeeded = @{
 # command -> why its page's needsClient differs from how the interpreter registers it
 $ClientDiffers = @{
   'path' = 'registered as client-independent because it checks for a client itself: some sub-commands (path block, path from, ...) work without one. Its overview page says needsClient for the family; each sub-command page says its own'
+  'gump' = 'registered as client-independent so that it runs its own check: gump read answers noclient in #GumpRes, and gump elem reads the copy gump read left, which needs no client. Its page says needsClient, because without a client there is nothing to read'
 }
 
 $node = Get-Command node -ErrorAction SilentlyContinue

@@ -23,7 +23,8 @@ uses
   EuoCliMcpTests, EuoCliInitTests, ClientArchiverTests, EuoItemMoveTests, EuoGumpsTests, GumpReplyTests,
   EuoLogFileTests, EuoOutlineTests, EuoOutlineViewTests, EuoHttpTests, EuoVarUsageTests,
   EuoWatchViewTests, EuoSearchPathTests, EuoTimersTests, EuoListsTests, EuoLayoutTests,
-  EuoTextEncodingTests, UoPropsTests, EuoPropLinesTests, EuoLintHostTests, EuoProblemsViewTests;
+  EuoTextEncodingTests, UoPropsTests, EuoPropLinesTests, EuoLintHostTests, EuoProblemsViewTests,
+  UoGumpElemsTests;
 
 type
   TEasyUOTestRunner = class(TTestRunner)

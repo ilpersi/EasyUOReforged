@@ -41,6 +41,7 @@ type
     procedure TestVersionOlderThanEarliestMilestoneIsUnrecognized;
     procedure TestCliVerSupportedFloorBasedGate;
     procedure TestGumpFieldsPerMilestone;
+    procedure TestGumpContentFieldsPerMilestone;
   end;
 
 implementation
@@ -421,6 +422,37 @@ begin
     Check('7.0.29.2', $6C, $7C, $D8, $DC);
     Check('7.0.27.66', 0, 0, 0, 0);               // older than the oldest build chosen
     Check('6.0.14.3', 0, 0, 0, 0);
+  finally Cst.Free; end;
+end;
+
+// Gump read (port addition): the element list and the HTML rows, from 7.0.108.0 on (EUOMigrate derived
+// them from 7.0.117.0 and 7.0.118.46); 7.0.61.13 and older lay their elements out differently, so 0 there.
+// The modern layout's values are checked in CstDbModernBuildTests.
+procedure TCstDbTests.TestGumpContentFieldsPerMilestone;
+var Cst : TCstDB;
+
+  procedure Check(const Ver : String; Items, Page, Flags, Html, HtmlFlags, HtmlText : Cardinal);
+  begin
+    Cst.Update(Ver);
+    AssertEquals(Ver + ' BGUMPITEMS', Items, Cst.BGUMPITEMS);
+    AssertEquals(Ver + ' BGUMPPAGE', Page, Cst.BGUMPPAGE);
+    AssertEquals(Ver + ' BGUMPFLAGS', Flags, Cst.BGUMPFLAGS);
+    AssertEquals(Ver + ' BGUMPHTML', Html, Cst.BGUMPHTML);
+    AssertEquals(Ver + ' BGUMPHTMLFLAGS', HtmlFlags, Cst.BGUMPHTMLFLAGS);
+    AssertEquals(Ver + ' BGUMPHTMLTEXT', HtmlText, Cst.BGUMPHTMLTEXT);
+  end;
+
+begin
+  Cst := TCstDB.Create;
+  try
+    Check('7.0.118.46', $E8, $BC, $D4, $94, $108, $11C);
+    Check('7.0.117.1', $E8, $BC, $D4, $94, $108, $11C);
+    Check('7.0.117.0', $E8, $BC, $D4, $94, $108, $11C);
+    Check('7.0.108.0', $E8, $BC, $D4, $94, $108, $11C);
+    Check('7.0.99.1', 0, 0, 0, 0, 0, 0);
+    Check('7.0.61.13', 0, 0, 0, 0, 0, 0);
+    Check('7.0.29.2', 0, 0, 0, 0, 0, 0);
+    Check('6.0.14.3', 0, 0, 0, 0, 0, 0);
   finally Cst.Free; end;
 end;
 

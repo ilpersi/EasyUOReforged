@@ -91,6 +91,29 @@ display ok exevent GumpReply #GumpReply
 halt
 ```
 
+Without clicking, [`gump read`](/commands/gump/) shows everything the gump holds: each button's ID, with its label
+on the same row. This probe writes the first server gump's elements to the Output panel:
+
+```euo
+scangumps
+set %found 0
+for %i 1 #GumpCnt
+{
+  set #GumpIndex %i
+  if #GumpName = generic_gump && %found = 0
+    set %found %i
+}
+set #GumpIndex %found
+gump read
+log #GumpRes : #GumpElemCnt elements, type ID #GumpTypeID
+for %i 1 #GumpElemCnt
+{
+  gump elem %i
+  log %i #GumpElemKind #GumpElemArgs
+}
+halt
+```
+
 And this one shows the newest line of the journal as a script sees it, with `_` for spaces, and its colour:
 
 ```euo

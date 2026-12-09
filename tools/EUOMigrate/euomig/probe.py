@@ -14,6 +14,7 @@ probe(ctx) -> {B_X: (value, evidence)} for what it could establish; nothing is g
 """
 import ctypes
 import ctypes.wintypes as wt
+import collections
 import struct
 
 from .oracles import stl_find, object_kind
@@ -379,6 +380,7 @@ class Probe:
         if not gens:
             self.notes.append('gump fields: no server gump open, so the serial and type ID stay inherited')
             return
+        self.gump_elements(gens[0])
         if reopen is None:
             self.notes.append('gump fields: probe again with --gump to find the serial and type ID')
             return
@@ -405,6 +407,37 @@ class Probe:
         else:
             self.notes.append('gump fields: %d pairs fit a changed serial before an unchanged type ID (%s)' % (
                 len(hits), ' '.join('+$%X' % h[0] for h in hits)))
+
+    KNOWN_KINDS = set(range(0, 16)) | {17}
+
+    def gump_elements(self, g, cap=2048):
+        """checks B_GUMPITEMS (gump read) on an open server gump: its elements, children after their group,
+        must all have a known kind (+$3C) and the list must end. Only a note: nothing is found here."""
+        items = self.c.v.get('B_GUMPITEMS')
+        if not items:
+            self.notes.append('gump elements: B_GUMPITEMS is 0 on this build, nothing to check')
+            return
+        kinds, bad = collections.Counter(), []
+        todo, seen = [self.u32(g + items)], set()
+        while todo and len(seen) < cap:
+            e = todo.pop()
+            while e and len(seen) < cap and e not in seen:
+                seen.add(e)
+                k = self.u32(e + 0x3C)
+                kinds[k] += 1
+                if k not in self.KNOWN_KINDS:
+                    bad.append((e, k))
+                c = self.u32(e + 0x2C)
+                if c:
+                    todo.append(c)
+                e = self.u32(e + 0x30)
+        if bad or len(seen) >= cap:
+            self.notes.append('gump elements: B_GUMPITEMS $%X does NOT fit: %s' % (
+                items, 'no end after %d elements' % cap if len(seen) >= cap else
+                ', '.join('kind %d at %08X' % (k, e) for e, k in bad[:5])))
+        else:
+            self.notes.append('gump elements: B_GUMPITEMS $%X fits: %d elements, kinds %s' % (
+                items, len(seen), ' '.join('%d*%d' % (n, k) for k, n in sorted(kinds.items()))))
 
     # ---- journal --------------------------------------------------------------------------
     def text_at(self, a, n=0x100):

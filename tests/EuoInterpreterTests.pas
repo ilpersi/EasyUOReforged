@@ -45,6 +45,8 @@ type
     procedure TestPropIsASilentNoOpWithNoClient;
     procedure TestSubAndLabelNamedPropStillWork;
     procedure TestGumpVariablesReadNAWithNoClient;
+    procedure TestGumpReadWithNoClient;
+    procedure TestSubAndLabelNamedGumpStillWork;
     procedure TestGumpReplyIsASilentNoOpWithNoClient;
     procedure TestInstallGumpHookWithNoClientDoesNothing;
     procedure TestBuffVariablesReadNAWithNoClient;
@@ -434,6 +436,66 @@ begin
   // the variables just before them keep their meaning
   AssertEquals('N/A', Interp.GetVar('#MoveRes'));
   AssertEquals('N/A', Interp.GetVar('#BuffIndex'));
+end;
+
+// GUMP (port addition): registered without the client flag, so it runs; GUMP READ answers noclient and
+// keeps nothing, GUMP ELEM finds no element, an unknown word gives N/A.
+procedure TEuoInterpreterTests.TestGumpReadWithNoClient;
+const
+  Elem : array[0..15] of String = ('#GumpElemKind', '#GumpElemPosX', '#GumpElemPosY', '#GumpElemSizeX',
+    '#GumpElemSizeY', '#GumpElemPage', '#GumpElemGroup', '#GumpElemID', '#GumpElemArt', '#GumpElemArt2',
+    '#GumpElemHue', '#GumpElemState', '#GumpElemText', '#GumpElemPlain', '#GumpElemTooltip', '#GumpElemArgs');
+var
+  Cnt : Integer;
+begin
+  AssertEquals('#GumpRes before any GUMP', 'N/A', Interp.GetVar('#GumpRes'));
+  AssertEquals('#GumpElemCnt', '0', Interp.GetVar('#GumpElemCnt'));
+  AssertEquals('#GumpPage', 'N/A', Interp.GetVar('#GumpPage'));
+  PlayScript(
+    'gump read' + #13#10 +
+    'set %read #GumpRes' + #13#10 +
+    'set %cnt #GumpElemCnt' + #13#10 +
+    'gump elem 1' + #13#10 +
+    'set %elem #GumpRes' + #13#10 +
+    'GUMP ELEM' + #13#10 +
+    'set %noarg #GumpRes' + #13#10 +
+    'gump frob' + #13#10 +
+    'set %frob #GumpRes' + #13#10 +
+    'gump' + #13#10 +
+    'set %x reached' + #13#10 +
+    'HALT');
+  AssertEquals('reached', Interp.GetVar('%x'));
+  AssertEquals('gump read', 'noclient', Interp.GetVar('%read'));
+  AssertEquals('0', Interp.GetVar('%cnt'));
+  AssertEquals('gump elem 1', 'none', Interp.GetVar('%elem'));
+  AssertEquals('gump elem', 'none', Interp.GetVar('%noarg'));
+  AssertEquals('gump frob', 'N/A', Interp.GetVar('%frob'));
+  AssertEquals('gump alone', 'N/A', Interp.GetVar('#GumpRes'));
+  AssertEquals('#GumpPage', 'N/A', Interp.GetVar('#GumpPage'));
+  for Cnt := 0 to High(Elem) do
+    AssertEquals(Elem[Cnt], 'N/A', Interp.GetVar(Elem[Cnt]));
+  // the variables just before them keep their meaning
+  AssertEquals('N/A', Interp.GetVar('#PropRes'));
+  AssertEquals('N/A', Interp.GetVar('#GumpReplyRes'));
+end;
+
+procedure TEuoInterpreterTests.TestSubAndLabelNamedGumpStillWork;
+begin
+  PlayScript(
+    'gosub gump 7' + #13#10 +
+    'set %res #result' + #13#10 +
+    'goto gump' + #13#10 +
+    'set %skipped yes' + #13#10 +
+    'gump:' + #13#10 +
+    'set %label reached' + #13#10 +
+    'HALT' + #13#10 +
+    'sub gump' + #13#10 +
+    '  set %sub %1' + #13#10 +
+    'return done');
+  AssertEquals('7', Interp.GetVar('%sub'));
+  AssertEquals('done', Interp.GetVar('%res'));
+  AssertEquals('N/A', Interp.GetVar('%skipped'));
+  AssertEquals('reached', Interp.GetVar('%label'));
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

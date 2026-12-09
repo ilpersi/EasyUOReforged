@@ -268,6 +268,36 @@ if #GumpReplyRes <> sent
 halt
 ```
 
+## Read what a server gump holds
+
+In EasyUO Reforged, [`gump read`](/commands/gump/) reads the elements of the server gump `scangumps` selected, and
+[`gump elem`](/commands/gump/#gump-elem) picks one: what it is ([`#GumpElemKind`](/variables/gumpelemkind/)), where,
+the ID a click on it sends back ([`#GumpElemID`](/variables/gumpelemid/)), its text
+([`#GumpElemPlain`](/variables/gumpelemplain/)). A script can find a button by the text next to it, read what the
+player typed in a text entry, or see which boxes are ticked, instead of numbers written down by hand. A button and
+its label are two elements: the label is the text on the same row. [`#GumpRes`](/variables/gumpres/) `gone` means the
+gump closed or opened again since `scangumps`: scan again.
+
+```euo
+set %menu JHEIIPI                   ; the gump's #GumpTypeID on your shard
+scangumps T_ , %menu
+gump read
+if #GumpRes <> ok
+  halt
+for %i 1 #GumpElemCnt
+{
+  gump elem %i
+  if #GumpElemKind = button
+    log button #GumpElemID at #GumpElemPosX #GumpElemPosY
+  if #GumpElemPlain <> N/A
+    log text #GumpElemPlain at #GumpElemPosX #GumpElemPosY
+}
+halt
+```
+
+A server gump does not say which item opened it: that is the item the script used last,
+[`#LObjectID`](/variables/lobjectid/), right before the gump opened.
+
 ## Bring a gump to the front
 
 [`event ContTop`](/commands/event/conttop/) brings a gump to the front by its place from the top, counting

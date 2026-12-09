@@ -95,6 +95,12 @@ unit uocommands;
   the status gump's current hits word (the one #Hits reads in the same object): on every fixed-base
   table since 4.0.0c B_CONTNEXT+$92 = B_STATNAME+$26, and the fixed-base builds keep the original
   expression byte for byte (docs/beta-31-variables.md).
+
+  Port addition (gump read, 2026-12-09): GumpRead reads the elements of one server gump of the last
+  ScanGumps snapshot into GumpData (uogumpelems.pas holds the record layout and the formatting). It only
+  reads: FindLiveGump checks before and after the read that the gump is still open, still a server gump of
+  the same type, with the same serial, so a window that closed or was replaced meanwhile gives "gone"
+  rather than a mix. Nothing else in this unit uses GumpData.
 }
 
 {$mode delphi}{$H+}
@@ -102,7 +108,7 @@ unit uocommands;
 interface
 uses Windows, SysUtils, Messages, Classes, Registry, access, EuoSortedList,
      uotypes, uovariables, uoselector, uoclidata, tiles, walkrules, walkmap, pathplan, walklive,
-     pathwalk, uoprops;
+     pathwalk, uoprops, uogumpelems;
 
 type
   TSkillEntry   = record
@@ -278,6 +284,7 @@ type
     GumpRes     : TGumpInfo;            // the entry GetGump selected
     GumpValid   : Boolean;              // GumpRes holds a real entry
     GumpPos     : Cardinal;             // the selected position, 1-based (what #GumpIndex shows)
+    GumpData    : TGumpData;            // what the last GumpRead found (port addition, gump read)
     PathPlanner : TPathPlanner;         // port addition (PATH): options, rules and the last path
     PathDifs    : Boolean;              // read the dif files (path set difs)
     PathLive    : TLiveOverlay;         // the world model plus what the client holds (PathSource)
@@ -354,6 +361,12 @@ type
     procedure   GetGump(Index : Cardinal);
     procedure   GumpSelect(Pos : Cardinal);
     function    FindLiveGump(Addr, TypeID : Cardinal; out G : TGumpInfo) : Boolean;
+    // Port addition (gump read): the elements of entry Index (0-based) of the snapshot into GumpData.
+    // -> 'ok', 'noclient', 'none' (no such entry), 'notgeneric', 'unsupported' (the rows are 0 on this
+    // build, or its elements do not fit them) or 'gone' (closed or replaced since the scan, or while
+    // reading). GumpData is empty unless 'ok'.
+    function    GumpRead(Index : Cardinal) : String;
+    function    GumpMemRead(Addr : Cardinal; Buf : Pointer; Len : Cardinal) : Boolean;
     function    OpenClient(SwitchTo : Boolean) : Boolean;
     procedure   CloseClient;
   end;
@@ -492,6 +505,7 @@ begin
   GumpCnt:=0;
   GumpPos:=0;
   GetGump(High(Cardinal));
+  ClearGumpData(GumpData);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1757,6 +1771,75 @@ begin
     if Addr<>0 then Break;
   end;
   G.Addr:=0;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// TGumpMemRead for ReadGumpElems: RWV, which leaves the buffer as it was when it cannot read.
+function TUOCmd.GumpMemRead(Addr : Cardinal; Buf : Pointer; Len : Cardinal) : Boolean;
+begin
+  Result:=(Addr<>0) and (Len>0);
+  if not Result then Exit;
+  FillChar(Buf^,Len,0);
+  RWV(Read,Addr,PChar(Buf),Len);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// gump read: entry Index of the snapshot, checked against the client's list before and after.
+function TUOCmd.GumpRead(Index : Cardinal) : String;
+var
+  G, Live : TGumpInfo;
+  L      : TGumpLayout;
+begin
+  ClearGumpData(GumpData);
+  if not ClientAttached then
+  begin
+    Result:='noclient';
+    Exit;
+  end;
+  if Index>=GumpCnt then
+  begin
+    Result:='none';
+    Exit;
+  end;
+  G:=GumpList[Index];
+  if not G.IsGeneric then
+  begin
+    Result:='notgeneric';
+    Exit;
+  end;
+  if (not G.ServerValid) or (Cst.BGUMPITEMS=0) then
+  begin
+    Result:='unsupported';
+    Exit;
+  end;
+  if not (FindLiveGump(G.Addr,G.TypeID,Live) and (Live.Serial=G.Serial)) then
+  begin
+    Result:='gone';
+    Exit;
+  end;
+  L.Items:=Cst.BGUMPITEMS;
+  L.Page:=Cst.BGUMPPAGE;
+  L.Flags:=Cst.BGUMPFLAGS;
+  L.Html:=Cst.BGUMPHTML;
+  L.HtmlFlags:=Cst.BGUMPHTMLFLAGS;
+  L.HtmlText:=Cst.BGUMPHTMLTEXT;
+  case ReadGumpElems(GumpMemRead,G.Addr,L,GumpData) of
+    grsBadLayout  : Result:='unsupported';
+    grsUnreadable : Result:='gone';
+  else
+    Result:='ok';
+  end;
+  if (Result='ok') and not (FindLiveGump(G.Addr,G.TypeID,Live) and (Live.Serial=G.Serial)) then
+    Result:='gone';
+  if Result<>'ok' then
+  begin
+    ClearGumpData(GumpData);
+    Exit;
+  end;
+  GumpData.Serial:=G.Serial;
+  GumpData.TypeID:=G.TypeID;
+  GumpData.X:=Live.X;
+  GumpData.Y:=Live.Y;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

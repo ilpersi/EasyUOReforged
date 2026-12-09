@@ -102,7 +102,7 @@ objects consistent at once:
 | `B_BUFFVEC`, `B_BUFFSIZE`, `B_STLHEAD`, `B_CLILOCKEY` | The `BuffIcons Gump` and the cliloc table. | The buff bar open, with a buff on. |
 | `B_GUMPART` | The gumps whose graphic is known: buff bar `$4EC`, status bar `$2A6C`, backpack `$3C`. | Two of them open. |
 | `B_GUMPMIN` | The windows whose size equals their minimized size. | One window minimized, two more open. |
-| `B_GUMPSERIAL`, `B_GUMPTYPE` | A server gump read twice: the type ID stays, the serial before it changes. | `probe --gump`, a server gump open; close and open it again when asked. |
+| `B_GUMPSERIAL`, `B_GUMPTYPE` | A server gump read twice: the type ID stays, the serial before it changes. It also walks the gump's elements from `B_GUMPITEMS` to check that row: every kind known, the list ends. | `probe --gump`, a server gump open; close and open it again when asked. |
 
 A value that matches the table becomes `verified`; a different one becomes `probed` and replaces it. The
 console shows each as `verified` or `CHANGED`.
@@ -355,7 +355,7 @@ Measured on the builds at hand:
 | `euomig/consensus.py` | All references to one result per field. |
 | `euomig/sigs.py`, `euomig/siggen.py` | The EUOUpdater signature format and the runtime scan, emulated on the exe; the signature generator. |
 | `euomig/conv.py` | Calling conventions to `F_` flags. |
-| `euomig/gumpfields.py` | The gump offsets `ScanGumps` reads, from the code that uses them. |
+| `euomig/gumpfields.py` | The gump offsets `ScanGumps` and `gump read` read, from the code that uses them. |
 | `euomig/live.py`, `euomig/oracles.py`, `euomig/probe.py` | Read-only process access, the `verify` checks, the `probe` searches. |
 | `euomig/emit.py` | `candidates.json`, the report and the Pascal snippet. |
 | `euomig/kb.py` | Knowledge-base files. |

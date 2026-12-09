@@ -165,6 +165,15 @@ unit EuoInterpreter;
   Port addition (PROP speed, 2026-12-02): an item whose tooltip did not change comes back from the reader as the
   same view (uoprops.TPropCache), so PROP keeps its UTF-8 copy of the last one (FPropRaw / FPropUtf8,
   EuoPropLines.PropViewUtf8Keep) instead of converting every line again. Same answers.
+  Likewise the GUMP command (READ and ELEM) plus the read-only #GumpRes, #GumpElemCnt, #GumpPage,
+  #GumpElemKind, #GumpElemPosX, #GumpElemPosY, #GumpElemSizeX, #GumpElemSizeY, #GumpElemPage, #GumpElemGroup,
+  #GumpElemID, #GumpElemArt, #GumpElemArt2, #GumpElemHue, #GumpElemState, #GumpElemText, #GumpElemPlain,
+  #GumpElemTooltip and #GumpElemArgs (indices 154..172): GUMP READ reads the elements of the server gump
+  #GumpIndex selects in SCANGUMPS' snapshot (TUOCmd.GumpRead, uogumpelems.pas), GUMP ELEM I (1-based) picks
+  one for the #GumpElem... variables. Registered without the client flag, for the later GUMP forms that need
+  none; GUMP READ answers noclient itself. A line starting with it was a silent no-op before, and a sub or
+  label called "gump" keeps working. The result field is GumpReadRes, not GumpRes: GetVar's client block
+  runs inside "with UOVar,UOCmd do", where GumpRes is TUOCmd's selected gump. Clear empties the buffer.
 }
 
 {$mode delphi}{$H+}
@@ -178,7 +187,7 @@ uses
   uotypes, access, ReforgedVersion, uoselector, uovariables, uocommands, uoevents, EuoLock,
   EuoSql, walkrules, walkmap, pathplan, walklive, pathwalk, EuoJournalSearch, EuoStrOps, EuoItemMove,
   EuoGumps, uogumpreply, EuoLogFile, EuoHttp, EuoSearchPath, EuoTimers, EuoLists, EuoTextEncoding,
-  uoprops, uopropscan, EuoPropLines;
+  uoprops, uopropscan, EuoPropLines, uogumpelems;
 
 const
   RES_OK    = 0;
@@ -280,6 +289,9 @@ type
     ListRes      : String;             //   #ListRes
     FProps       : TPropStore;         // port addition (SCANPROPS): #FindProp texts by item ID
     PropRes      : String;             // port addition (PROP): #PropRes
+    GumpReadRes  : String;             // port addition (GUMP): #GumpRes
+    GumpReadOk   : Boolean;            //   the last GUMP READ found a gump (UOCmd.GumpData)
+    GumpElemSel  : Integer;            //   the element GUMP ELEM selected, 0-based; -1 = none
     FPropRaw     : TPropView;          // port addition (PROP speed): the last view read, and
     FPropUtf8    : TPropView;          //   its UTF-8 copy (PropViewUtf8Keep)
 
@@ -389,6 +401,8 @@ type
     procedure    MoveItemProc;
     procedure    ScanBuffsProc;
     procedure    ScanGumpsProc;
+    procedure    GumpProc;
+    function     GumpElemVar(Index : Integer; out Text : String) : Boolean;
     procedure    ScanPropsProc;
     procedure    PropProc;
     procedure    NextCPosProc;
@@ -676,7 +690,7 @@ end;
 ////////////////////////////////////////////////////////////////////////////////
 
 const
-  VarNamesR : Array[0..153] of String = (
+  VarNamesR : Array[0..172] of String = (
     'CliCnt','CliNr','Time','Date','SysTime','Random','OSVer','CharPosX',
     'CharPosY','CharPosZ','CharID','CharGhost','CharStatus','CharDir',
     'CharName','Sex','Str','MaxWeight','Dex','Int','Hits','MaxHits',
@@ -724,7 +738,11 @@ const
     // Port addition (SCANPROPS): index 152.
     'FindProp',
     // Port addition (PROP): index 153.
-    'PropRes');
+    'PropRes',
+    // Port additions (GUMP): indices 154..172.
+    'GumpRes','GumpElemCnt','GumpPage','GumpElemKind','GumpElemPosX','GumpElemPosY','GumpElemSizeX',
+    'GumpElemSizeY','GumpElemPage','GumpElemGroup','GumpElemID','GumpElemArt','GumpElemArt2','GumpElemHue',
+    'GumpElemState','GumpElemText','GumpElemPlain','GumpElemTooltip','GumpElemArgs');
 
   VarNamesRW : Array[0..34] of String = (
     'SCnt','SCnt2','LShard','ContPosX','ContPosY','NextCPosX','NextCPosY',
@@ -830,6 +848,9 @@ begin
   FProps:=TPropStore.Create;    // port addition (SCANPROPS)
   PropRes:='N/A';               // port addition (PROP)
   ListRes:='N/A';
+  GumpReadRes:='N/A';           // port addition (GUMP)
+  GumpReadOk:=False;
+  GumpElemSel:=-1;
   Restarts:=0;
   BlockedCmd:='';
   BlockedLine:=-1;
@@ -917,6 +938,10 @@ begin
   ListRes:='N/A';
   FProps.Clear;     // port addition (SCANPROPS): and with no stored tooltip texts
   PropRes:='N/A';   // port addition (PROP)
+  GumpReadRes:='N/A';   // port addition (GUMP): a new run starts with nothing read
+  GumpReadOk:=False;
+  GumpElemSel:=-1;
+  ClearGumpData(UOCmd.GumpData);
   Restarts:=0;      // port additions for hosts: a new run has not restarted or been blocked.
   BlockedCmd:='';   // (What LOG queued stays: the host has not read it yet.)
   BlockedLine:=-1;
@@ -1297,6 +1322,12 @@ begin
     150: Result:=            TimerRes      ;
     // Port addition (LIST).
     151: Result:=            ListRes       ;
+    // Port additions (GUMP): the buffer GUMP READ filled, with or without a client.
+    154: Result:=            GumpReadRes   ;
+    155: Result:=IntToStr   (Self.UOCmd.GumpData.Count);
+    156: if GumpReadOk and Self.UOCmd.GumpData.PageValid then Result:=IntToStr(Self.UOCmd.GumpData.Page)
+         else VarRes:=False;
+    157..172: VarRes:=GumpElemVar(iBuf,Result);
     500: Result:=IntToStr   (GetTickCount div 1000 - SCntBase);
     501: Result:=IntToStr   (GetTickCount div 100 - SCnt2Base);
     525: Result:=            _Result       ;
@@ -1769,6 +1800,7 @@ begin
   CmdRegistry.Register('LogFile',LogFileProc); // port addition
   CmdRegistry.Register('Timer',TimerProc);     // port addition
   CmdRegistry.Register('List',ListProc);       // port addition
+  CmdRegistry.Register('Gump',GumpProc);       // port addition; GUMP READ checks for a client itself
 
   // Cmd2 -- client-dependent (RequiresClient=True).
   CmdRegistry.Register('Key',KeyProc,True);
@@ -5551,6 +5583,58 @@ var
 begin
   ParseGumpFilter(GetParStr(1),Types,Arts,ByType,ByArt);
   UOCmd.ScanGumps(Types,Arts,ByType,ByArt);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Port addition. Gump READ: the elements of the server gump #GumpIndex selects in ScanGumps' snapshot
+// (TUOCmd.GumpRead), answer in #GumpRes; no element is selected afterwards. Gump ELEM {i}: element i
+// (1-based) for the #GumpElem... variables, #GumpRes ok or none. Another word, or none, gives N/A and
+// changes nothing else.
+procedure TEuoInterpreter.GumpProc;
+var
+  Sub : String;
+  Idx : Cardinal;
+begin
+  GumpReadRes:='N/A';
+  if ParList.Count<2 then Exit;
+  Sub:=ParList[1].StrU;
+  if Sub='READ' then
+  begin
+    GumpElemSel:=-1;
+    if UOCmd.GumpValid then Idx:=UOCmd.GumpPos-1 else Idx:=High(Cardinal);
+    GumpReadRes:=UOCmd.GumpRead(Idx);
+    GumpReadOk:=GumpReadRes='ok';
+  end
+  else if Sub='ELEM' then
+  begin
+    GumpElemSel:=-1;
+    GumpReadRes:='none';
+    if ParList.Count<3 then Exit;
+    if not ParList[2].IntValid then Exit;
+    if (ParList[2].Int<1) or (ParList[2].Int>UOCmd.GumpData.Count) then Exit;
+    GumpElemSel:=ParList[2].Int-1;
+    GumpReadRes:='ok';
+  end;
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+// Port addition (GUMP): #GumpElemKind .. #GumpElemArgs (indices 157..172) of the element GUMP ELEM
+// selected; False = N/A.
+function TEuoInterpreter.GumpElemVar(Index : Integer; out Text : String) : Boolean;
+const
+  Fields : array[157..172] of TGumpElemField = (geKind, gePosX, gePosY, geSizeX, geSizeY, gePage, geGroup,
+    geID, geArt, geArt2, geHue, geState, geText, gePlain, geTooltip, geArgs);
+var
+  Valid : Boolean;
+begin
+  Valid:=(GumpElemSel>=0) and (GumpElemSel<UOCmd.GumpData.Count);
+  if Valid then
+    Result:=GumpElemFieldText(UOCmd.GumpData.Elems[GumpElemSel],True,Fields[Index],Text)
+  else
+  begin
+    Text:='';
+    Result:=False;
+  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

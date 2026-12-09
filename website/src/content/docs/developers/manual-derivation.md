@@ -214,6 +214,35 @@ minimized size (`B_CONTSIZEX + 8`). To check by hand, open the backpack (graphic
 minimize one window, and open a server gump twice: the type ID stays, the serial changes. The full analysis,
 with the offsets of older builds, is `docs/gump-analysis.md` in the repository.
 
+## A server gump's elements
+
+[`gump read`](/commands/gump/) reads the elements of a server gump: six offsets of the gump and of its HTML texts'
+control. Each one is `0` on a build where it has not been derived; `gump read` then answers `unsupported` (without
+`B_GUMPITEMS`), or an `htmlgump` reads `N/A` in `#GumpElemArgs` and `#GumpElemHue` (without the three HTML rows).
+
+| Value | Meaning | Relocatable (beta) | Fixed-base 7.0.108.0 and newer |
+|---|---|---|---|
+| `B_GUMPITEMS` | The gump's first element; the elements are a list through `+$30`. | `$188` | `$E8` |
+| `B_GUMPPAGE` | The page the gump shows. | `$154` | `$BC` |
+| `B_GUMPFLAGS` | Three dwords: movable, disposable (closed by Esc), closable. | `$16C` | `$D4` |
+| `B_GUMPHTML` | An HTML element's control, inside the element. | `$A0` | `$94` |
+| `B_GUMPHTMLFLAGS` | The control's flags: `$80` no background, `$04` no scrollbar. | `$1F8` | `$108` |
+| `B_GUMPHTMLTEXT` | The control's text object, whose colour is at `+$10`. | `$20C` | `$11C` |
+
+The element record itself is the same on every build that has these rows: `+$08` page, `+$10` group, `+$14` to
+`+$20` x, y, width, height, `+$24` art (a text's hue), `+$28` second art, `+$2C` first child, `+$30` next, `+$3C`
+kind, `+$40` text (UTF-16), `+$44` button flags, `+$48` ID, `+$4C` button page, shard state or length limit, `+$60`
+live state, `+$64` hue, `+$78` tooltip. 7.0.61.13 and older lay it out differently (the kind at `+$38`), so their
+rows stay `0`.
+
+EUOMigrate's `gumpfields.py` reads them from the code: `B_GUMPITEMS` from the `$B1` reply function, where the walk
+over the elements starts (accepted only when it follows `+$30` and `+$2C`, tests the kind at `+$3C` and the state at
+`+$60`); `B_GUMPPAGE` from the function that compares each element's page with the gump's, and `B_GUMPFLAGS` from the
+three stores of `1` before the serial in the server gump's constructor; the HTML rows from the HTML element's
+constructor, which puts the default colour `$7BDE` in the text object and tests the flags. To check by hand, open a
+server gump with an HTML text and walk its elements from `B_GUMPITEMS`: every kind is between `0` and `17`, and the
+list ends. The full analysis is `docs/gump-content-analysis.md` in the repository.
+
 ## House pieces
 
 The pathfinder's walker reads the walls and floors of the player houses the client has drawn

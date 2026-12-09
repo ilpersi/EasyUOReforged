@@ -29,6 +29,7 @@
 #   LogFile     'logfile <command>' sub-commands, the same in LogFileProc
 #   Timer       'timer <command>' sub-commands, the same in TimerProc
 #   List        'list <command>' sub-commands, the same in ListProc
+#   Gump        'gump <command>' sub-commands, the same in GumpProc
 #   Prop        'prop <verb>' verbs: Verb='...' in PropProc (FILTER) and in EuoPropLines' PropVerbValid
 #   Send        'send <form>' words: the Sub='...' tests in SendHttpProc, and HTTPPOST from SendProc's Pos test
 #   DllMembers  uo.dll names (properties, methods), from UOTbl in uo\uowrap.pas
@@ -183,6 +184,7 @@ function Get-EuoNames {
     LogFile     = @(& $subTypes (Get-EuoProcBody $interp 'LogFileProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'")
     Timer       = @(& $subTypes (Get-EuoProcBody $interp 'TimerProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'")
     List        = @(& $subTypes (Get-EuoProcBody $interp 'ListProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'")
+    Gump        = @(& $subTypes (Get-EuoProcBody $interp 'GumpProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'")
     Prop        = @(& $subTypes ((Get-EuoProcBody $interp 'PropProc' $interpFile) + $propValid.Value) "Verb\s*=\s*'([A-Z]+)'")
     # SEND: the new forms' words, plus the word the original form looks for inside its first word.
     Send        = @(@(& $subTypes (Get-EuoProcBody $interp 'SendHttpProc' $interpFile) "Sub\s*(?:=|<>)\s*'([A-Z]+)'") +

@@ -16,7 +16,7 @@ interface
 
 uses
   Classes, SysUtils, Windows, fpcunit, testregistry, uoclidata, access, uoselector, uovariables,
-  uoevents, uocommands, walkrules, walklive, uogumpreply, uoprops;
+  uoevents, uocommands, walkrules, walklive, uogumpreply, uoprops, uogumpelems;
 
 type
   // A TUOCmd that reads the fake client process instead of requiring a selected client window:
@@ -89,6 +89,8 @@ type
     procedure PutEnemyHits(Modern : Boolean; Max, Cur : Cardinal);
     procedure OpenStatusGump(Modern : Boolean);
     procedure OpenGumpWorld(Modern : Boolean; const Ver : String = '7.0.117.1');
+    procedure PutGumpElems;
+    procedure CheckGumpRead;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -170,6 +172,10 @@ type
     procedure TestScanGumpsCopiesTheValuesAtScanTime;
     procedure TestFindLiveGumpReadsTheGumpAsItIsNow;
     procedure TestGumpFieldsReadNAWhereTheTableHasNone;
+    procedure TestGumpReadOnAFixedBaseClient;
+    procedure TestGumpReadOnAModernClient;
+    procedure TestGumpReadIsGoneOnceTheGumpChanges;
+    procedure TestGumpReadOtherAnswers;
     // answering a server gump (exevent GumpReply, port addition)
     procedure TestGumpReplyCaveSendsThenDeletesTheWindow;
     procedure TestGumpReplyCaveWithoutTheDeleteIsSendExEvents;
@@ -2687,6 +2693,134 @@ begin
   AssertFalse('... without serial or type ID', Cmd.GumpRes.ServerValid);
   Cmd.GumpSelect(2);
   AssertTrue('art known', Cmd.GumpRes.ArtValid);
+end;
+
+////////////////////////////////////////////////////////////////////////////////
+/// Reading a server gump's elements (gump read, port addition) ////////////////
+////////////////////////////////////////////////////////////////////////////////
+// The server gump of OpenGumpWorld gets three elements at the offsets the tables give the build: a
+// background, an OKAY button (ID 1) and an HTML text without background, the client's default colour for
+// it ($7BDE), showing page 1.
+const
+  GumpE1   = GumpHeap + $2200;
+  GumpE2   = GumpHeap + $22C0;
+  GumpE3   = GumpHeap + $2380;
+  GumpCtl  = GumpHeap + $2500;
+  GumpTObj = GumpHeap + $2780;
+  GumpWide = GumpHeap + $2800;
+
+procedure TCstDbModernBuildTests.PutGumpElems;
+var
+  C : TCstDB;
+
+  procedure Elem(At, Kind : Cardinal; X, Y, W, H : Integer; Next : Cardinal);
+  begin
+    PutDWord(At, $00927DE0);
+    PutDWord(At + $3C, Kind);
+    PutDWord(At + $14, Cardinal(X));
+    PutDWord(At + $18, Cardinal(Y));
+    PutDWord(At + $1C, Cardinal(W));
+    PutDWord(At + $20, Cardinal(H));
+    PutDWord(At + $30, Next);
+    PutDWord(At + $78, Cardinal(-123));
+  end;
+
+begin
+  C := Sel.CstDB;
+  AssertTrue('the build has the rows', C.BGUMPITEMS <> 0);
+  PutDWord(GumpN1 + C.BGUMPITEMS, GumpE1);
+  PutDWord(GumpN1 + C.BGUMPPAGE, 1);
+  PutDWord(GumpN1 + C.BGUMPFLAGS, 1);
+  PutDWord(GumpN1 + C.BGUMPFLAGS + 4, 1);
+  PutDWord(GumpN1 + C.BGUMPFLAGS + 8, 0);
+  Elem(GumpE1, 3, 0, 0, 300, 200, GumpE2);
+  PutDWord(GumpE1 + $24, 9200);
+  Elem(GumpE2, 5, 50, 150, 60, 20, GumpE3);
+  PutDWord(GumpE2 + $24, 4005);
+  PutDWord(GumpE2 + $28, 4007);
+  PutDWord(GumpE2 + $44, 1);
+  PutDWord(GumpE2 + $48, 1);
+  Elem(GumpE3, 10, 10, 10, 280, 100, 0);
+  PutWide(GumpWide, 'Delete <B>this</B>?');
+  PutDWord(GumpE3 + $40, GumpWide);
+  PutDWord(GumpE3 + C.BGUMPHTML, GumpCtl);
+  PutDWord(GumpCtl + C.BGUMPHTMLFLAGS, $80);
+  PutDWord(GumpCtl + C.BGUMPHTMLTEXT, GumpTObj);
+  PutDWord(GumpTObj + $10, $7BDE);
+end;
+
+procedure TCstDbModernBuildTests.CheckGumpRead;
+var
+  T : String;
+begin
+  PutGumpElems;
+  Cmd.ScanGumps(nil, nil, False, False);
+  AssertEquals('ok', Cmd.GumpRead(0));
+  with Cmd.GumpData do
+  begin
+    Eq('three elements', 3, Count);
+    AssertTrue(PageValid);
+    Eq('page', 1, Page);
+    AssertTrue(Movable and Disposable and not Closable);
+    Eq('serial', $E, Serial);
+    Eq('type ID', GumpType, TypeID);
+    Eq('x of the window', 50, X);
+    Eq('y of the window', 60, Y);
+    AssertTrue(GumpElemFieldText(Elems[0], True, geArgs, T));
+    AssertEquals('background', '0 0 9200 300 200', T);
+    AssertTrue(GumpElemFieldText(Elems[1], True, geArgs, T));
+    AssertEquals('OKAY', '50 150 4005 4007 1 0 1', T);
+    AssertTrue(GumpElemFieldText(Elems[2], True, geArgs, T));
+    AssertEquals('HTML through the control', '10 10 280 100 0 1 Delete <B>this</B>?', T);
+    AssertTrue(GumpElemFieldText(Elems[2], True, gePlain, T));
+    AssertEquals('Delete this?', T);
+  end;
+end;
+
+procedure TCstDbModernBuildTests.TestGumpReadOnAFixedBaseClient;
+begin
+  OpenGumpWorld(False);
+  Eq('B_GUMPITEMS', $E8, Sel.CstDB.BGUMPITEMS);
+  CheckGumpRead;
+end;
+
+procedure TCstDbModernBuildTests.TestGumpReadOnAModernClient;
+begin
+  OpenGumpWorld(True);
+  Eq('B_GUMPITEMS', $188, Sel.CstDB.BGUMPITEMS);
+  Eq('B_GUMPHTML', $A0, Sel.CstDB.BGUMPHTML);
+  CheckGumpRead;
+end;
+
+procedure TCstDbModernBuildTests.TestGumpReadIsGoneOnceTheGumpChanges;
+begin
+  OpenGumpWorld(False);
+  PutGumpElems;
+  Cmd.ScanGumps(nil, nil, False, False);
+  PutDWord(GumpN1 + Sel.CstDB.BGUMPSERIAL, $10);       // reopened by the server since the scan
+  AssertEquals('gone', Cmd.GumpRead(0));
+  Eq('nothing kept', 0, Cmd.GumpData.Count);
+  PutDWord(GumpN1 + Sel.CstDB.BGUMPSERIAL, $E);
+  AssertEquals('ok', Cmd.GumpRead(0));
+  PutDWord(Sel.CstDB.CONTPOS, GumpN2);                 // closed
+  AssertEquals('gone', Cmd.GumpRead(0));
+  Eq('nothing kept', 0, Cmd.GumpData.Count);
+end;
+
+procedure TCstDbModernBuildTests.TestGumpReadOtherAnswers;
+begin
+  OpenGumpWorld(False);
+  PutGumpElems;
+  Cmd.ScanGumps(nil, nil, False, False);
+  AssertEquals('the backpack', 'notgeneric', Cmd.GumpRead(1));
+  AssertEquals('past the list', 'none', Cmd.GumpRead(9));
+  PutDWord(GumpE2 + $3C, 40);                          // a kind the client has not got
+  AssertEquals('unsupported', Cmd.GumpRead(0));
+  Sel.CstDB.Update('7.0.40.10', PHnd);                 // no serial, no element rows
+  PutDWord(Sel.CstDB.CONTPOS, GumpN1);                 // that build keeps its list head elsewhere
+  Cmd.ScanGumps(nil, nil, False, False);
+  AssertTrue('the server gump is found', Cmd.GumpRes.IsGeneric);
+  AssertEquals('a build without the rows', 'unsupported', Cmd.GumpRead(0));
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

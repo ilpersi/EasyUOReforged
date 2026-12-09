@@ -14,7 +14,7 @@ interface
 
 uses
   Classes, SysUtils, fpcunit, testregistry, uowrap, uoselector, uovariables, uocommands, pathplan,
-  stack;
+  stack, uogumpelems;
 
 type
   TUoWrapPathTests = class(TTestCase)
@@ -40,6 +40,8 @@ type
     procedure TestScanPropsWithoutAClient;
     procedure TestPropLinesWithoutAClient;
     procedure TestGetGumpPushesNilForWhatAScriptReadsNA;
+    procedure TestGumpElemsWithoutAClient;
+    procedure TestGetGumpElemPushesNilForWhatAScriptReadsNA;
   end;
 
 implementation
@@ -336,6 +338,63 @@ begin
   AssertEquals('minimized unknown', T_NIL, S.GetType(9));
   AssertEquals('no serial', T_NIL, S.GetType(10));
   AssertEquals('no type ID', T_NIL, S.GetType(11));
+end;
+
+procedure TUoWrapPathTests.TestGumpElemsWithoutAClient;
+begin
+  AssertEquals('ReadGump', RES_OK, Call('ReadGump', [0]));
+  AssertEquals('three values', 3, W.Stack.GetTop);
+  AssertEquals('no elements', 0, W.Stack.GetInteger(1));
+  AssertEquals('no page', T_NIL, W.Stack.GetType(2));
+  AssertEquals('noclient', String(W.Stack.GetString(3)));
+  AssertEquals('GetGumpElem', RES_OK, Call('GetGumpElem', [0]));
+  AssertEquals('one value', 1, W.Stack.GetTop);
+  AssertEquals('nil', T_NIL, W.Stack.GetType(1));
+  AssertEquals('ReadGump takes an index', ERR_WRONGPAR, Call('ReadGump', []));
+  AssertEquals('GetGumpElem takes an index', ERR_WRONGPAR, Call('GetGumpElem', []));
+  AssertEquals('GetGump still found', RES_OK, Call('GetGump', [0]));
+  AssertEquals('GetGumpReply still found', RES_OK, Call('GetGumpReply', []));
+  AssertEquals('RenamePet still found', ERR_WRONGPAR, Call('RenamePet', []));
+end;
+
+procedure TUoWrapPathTests.TestGetGumpElemPushesNilForWhatAScriptReadsNA;
+var
+  E : TGumpElem;
+  S : TStack;
+begin
+  S := W.Stack;
+  E := Default(TGumpElem);
+  E.Kind := GK_BUTTON;
+  E.X := 50; E.Y := 150; E.W := 60; E.H := 20;
+  E.Art := 4005; E.Art2 := 4007; E.ButtonType := 1; E.ID := 1;
+  E.Tooltip := TOOLTIP_NONE;
+  S.SetTop(0);
+  PushGumpElem(S, E);
+  AssertEquals('sixteen slots', 16, S.GetTop);
+  AssertEquals('kind', 'button', String(S.GetString(1)));
+  AssertEquals('x', 50, S.GetInteger(2));
+  AssertEquals('height', 20, S.GetInteger(5));
+  AssertEquals('page', 0, S.GetInteger(6));
+  AssertEquals('ID', 1, S.GetInteger(8));
+  AssertEquals('art2', 4007, S.GetInteger(10));
+  AssertEquals('no hue', T_NIL, S.GetType(11));
+  AssertEquals('no state', T_NIL, S.GetType(12));
+  AssertEquals('no text', T_NIL, S.GetType(13));
+  AssertEquals('no plain text', T_NIL, S.GetType(14));
+  AssertEquals('no tooltip', T_NIL, S.GetType(15));
+  AssertEquals('args', '50 150 4005 4007 1 0 1', String(S.GetString(16)));
+
+  E := Default(TGumpElem);
+  E.Kind := GK_CHECKBOX;
+  E.State := True;
+  E.Tooltip := 1061114;
+  S.SetTop(0);
+  PushGumpElem(S, E);
+  AssertEquals('still sixteen slots', 16, S.GetTop);
+  AssertEquals('state', T_BOOLEAN, S.GetType(12));
+  AssertTrue(S.GetBoolean(12));
+  AssertEquals('tooltip', 1061114, S.GetInteger(15));
+  AssertEquals('no text', T_NIL, S.GetType(13));
 end;
 
 // The new rows sit between GetJournal and GetPix, and between PR and Pathfind: the binary search

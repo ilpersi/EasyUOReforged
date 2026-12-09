@@ -1,0 +1,161 @@
+; ============================================================================
+;  gump read hand test: GUMP READ and GUMP ELEM on a live client. It only reads the client: it sends
+;  nothing to the shard. It ends in halt.
+;
+;  Before running: open one or more gumps the server sends (a crafting menu, a runebook, a quest window).
+;  The checks see more when one of them has an HTML text, a text entry or a checkbox.
+;  Run it in the editor and watch its Output panel (no message box, which would hold the client).
+;  Each result is a line: RESULT <what> <PASS|FAIL|INFO> observed=... expected=...
+;  ELEM, ARGS, TEXT and PLAIN lines show every element's values, to compare with the gump on screen.
+;
+;  1. For every server gump: gump read, then every element with all its values.
+;  2. For every element: a known kind; a position except for a group; a state for a checkbox or radio
+;     only; an ID for a button, checkbox, radio or text entry only; an htmlgump with its arguments.
+;     gump elem 0 and one past the last answer none; gump elem 1 answers ok again.
+;  3. It asks you to close the first server gump by hand and reads it again every half second until
+;     gump read answers gone (2 minutes at most; leave it open to skip this step).
+; ============================================================================
+set %pass 0
+set %fail 0
+set %kinds |group|gumppic|tilepic|resizepic|text|button|checkbox|radio|textentry|textentrylimited|
+set %kinds %kinds , croppedtext|htmlgump|checkertrans|gumppictiled|buttontileart|picinpic|gumppicphued|picinpicphued|
+set %switches |checkbox|radio|
+set %withid |button|buttontileart|checkbox|radio|textentry|textentrylimited|
+
+scangumps
+log RESULT windows INFO observed= #GumpCnt
+set %first 0
+set %gumps 0
+for %g 1 #GumpCnt
+{
+  set #GumpIndex %g
+  if #GumpName = generic_gump
+  {
+    set %gumps %gumps + 1
+    if %first = 0
+      set %first %g
+    gosub readone %g
+  }
+}
+if %gumps = 0
+{
+  log RESULT server_gump FAIL observed=none expected=a_server_gump_open
+  halt
+}
+
+; ---- 3. the first server gump, closed by hand -------------------------------------------------------
+set #GumpIndex %first
+gump read
+set %type #GumpTypeID
+log NOW: close the server gump of type %type by hand (within 2 minutes), or leave it open to skip.
+set %limit #SCnt + 120
+repeat
+  wait 10
+  gump read
+until #GumpRes <> ok || #SCnt > %limit
+if #GumpRes = ok
+  log RESULT gone_after_close INFO observed=not_closed_skipped
+else
+{
+  set %w gone_after_close
+  set %o #GumpRes
+  set %e gone
+  set %c #GumpRes = gone
+  gosub check
+  set %w count_after_gone
+  set %o #GumpElemCnt
+  set %e 0
+  set %c #GumpElemCnt = 0
+  gosub check
+}
+log RESULT totals INFO observed= %pass passed, %fail failed
+halt
+
+; ---- one server gump: %1 is its #GumpIndex -----------------------------------------------------------
+sub readone
+  set #GumpIndex %1
+  gump read
+  log GUMP %1 type #GumpTypeID serial #GumpSerial at #GumpPosX #GumpPosY size #GumpSizeX #GumpSizeY : #GumpRes #GumpElemCnt elements, page #GumpPage
+  set %w read_ , %1
+  set %o #GumpRes
+  set %e ok
+  set %c #GumpRes = ok
+  gosub check
+  if #GumpRes <> ok
+    return
+  set %w elements_ , %1
+  set %o #GumpElemCnt
+  set %e more_than_0
+  set %c #GumpElemCnt > 0
+  gosub check
+  set %bad none
+  set %kind1 N/A
+  for %i 1 #GumpElemCnt
+  {
+    gump elem %i
+    if %i = 1
+      set %kind1 #GumpElemKind
+    log ELEM %i #GumpElemKind pos #GumpElemPosX #GumpElemPosY size #GumpElemSizeX #GumpElemSizeY page #GumpElemPage group #GumpElemGroup id #GumpElemID art #GumpElemArt #GumpElemArt2 hue #GumpElemHue state #GumpElemState tip #GumpElemTooltip
+    log ARGS %i #GumpElemKind #GumpElemArgs
+    if #GumpElemText <> N/A
+    {
+      log TEXT %i #GumpElemText
+      log PLAIN %i #GumpElemPlain
+    }
+    set %k | , #GumpElemKind , |
+    if %k notin %kinds
+      set %bad %bad , _ , %i , -kind
+    set %isgroup #GumpElemKind = group
+    set %haspos #GumpElemPosX <> N/A
+    if %isgroup = %haspos
+      set %bad %bad , _ , %i , -pos
+    set %isswitch %k in %switches
+    set %hasstate #GumpElemState <> N/A
+    if %isswitch <> %hasstate
+      set %bad %bad , _ , %i , -state
+    set %isid %k in %withid
+    set %hasid #GumpElemID <> N/A
+    if %isid <> %hasid
+      set %bad %bad , _ , %i , -id
+    if #GumpElemKind = htmlgump && #GumpElemArgs = N/A
+      set %bad %bad , _ , %i , -html
+  }
+  set %w element_values_ , %1
+  set %o %bad
+  set %e none
+  set %c %bad = none
+  gosub check
+  gump elem 0
+  set %w elem_0_ , %1
+  set %o #GumpRes
+  set %e none
+  set %c #GumpRes = none && #GumpElemKind = N/A
+  gosub check
+  set %n #GumpElemCnt + 1
+  gump elem %n
+  set %w elem_past_last_ , %1
+  set %o #GumpRes
+  set %e none
+  set %c #GumpRes = none
+  gosub check
+  gump elem 1
+  set %w elem_1_again_ , %1
+  set %o #GumpRes , _ , #GumpElemKind
+  set %e ok_ , %kind1
+  set %c #GumpRes = ok && #GumpElemKind = %kind1
+  gosub check
+return
+
+; ---- a result line: %w what, %c passed, %o observed, %e expected ------------------------------------
+sub check
+  if %c
+  {
+    set %pass %pass + 1
+    log RESULT %w PASS observed= %o
+  }
+  else
+  {
+    set %fail %fail + 1
+    log RESULT %w FAIL observed= %o expected= %e
+  }
+return

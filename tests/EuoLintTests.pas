@@ -232,6 +232,8 @@ begin
   AssertEquals('event sleep is not implemented','unknown-subcommand@1',Warn(['event sleep 100','halt']));
   AssertEquals('unknown-subcommand@1',Warn(['list frob loot x','halt']));
   AssertEquals('unknown-subcommand@1',Warn(['prop gett %id 1','halt']));
+  AssertEquals('unknown-subcommand@1',Warn(['gump frob','halt']));
+  AssertEquals('',Warn(['scangumps','gump read','gump elem %i','gump elem 1','halt']));
   AssertEquals('',Warn(['prop count %id','prop get %id 1060639 2','prop find %id resist 3','prop cliloc %id 2',
     'prop filter @1060433 >= 10','halt']));
   AssertEquals('',Warn(['list add loot a b','list merge all loot more keepduplicates','list sort loot down',

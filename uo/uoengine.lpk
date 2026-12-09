@@ -15,7 +15,7 @@
         <CompilerPath Value="$(CompPath)"/>
       </Other>
     </CompilerOptions>
-    <Files Count="21">
+    <Files Count="22">
       <Item1>
         <Filename Value="uoclidata.pas"/>
         <UnitName Value="uoclidata"/>
@@ -100,6 +100,10 @@
         <Filename Value="uopropscan.pas"/>
         <UnitName Value="uopropscan"/>
       </Item21>
+      <Item22>
+        <Filename Value="uogumpelems.pas"/>
+        <UnitName Value="uogumpelems"/>
+      </Item22>
     </Files>
     <i18n>
       <EnableI18N LFM="False"/>

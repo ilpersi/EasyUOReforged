@@ -102,7 +102,8 @@ python tools/EUOMigrate/euomigrate.py probe  tools/EUOMigrate/out/<id>/candidate
   - `B_GUMPART` from the gumps whose graphic is known (the buff bar `$4EC`, the status bar `$2A6C`, the
     backpack `$3C`: two of them open), `B_GUMPMIN` from a minimized window (minimize one, with two more
     open), and with `--gump` `B_GUMPSERIAL` / `B_GUMPTYPE` from a server gump that you close and open
-    again when asked: the type ID stays, the serial before it changes.
+    again when asked: the type ID stays, the serial before it changes. It also walks that gump's elements
+    from `B_GUMPITEMS` and says whether the row fits (every kind known, the list ends).
 
 To finish:
 
@@ -215,6 +216,13 @@ groups** go to 0 together when one member is not usable:
      (checked against the status gump's `$2A6C`); `B_GUMPMIN` from the bring-to-front code, which tests
      the flag and then takes the size from `B_CONTSIZEX` or 8 bytes further. Two different answers give
      no value rather than a guess.
+   - The rows `gump read` needs come from the same file: `B_GUMPITEMS` from the `$B1` reply, where the walk
+     over the elements starts (only when it follows `+$30` / `+$2C` and reads the kind at `+$3C` and the state
+     at `+$60`: 7.0.61.13 and older lay elements out differently and get none); `B_GUMPPAGE` from the
+     page-visibility test of each element's `+$08`, and `B_GUMPFLAGS` from the server gump constructor's three
+     stores of 1 before the serial; `B_GUMPHTML`, `B_GUMPHTMLFLAGS`, `B_GUMPHTMLTEXT` from the HTML element's
+     constructor (the default colour `$7BDE`, the `$04` scrollbar flag test). Checked on 7.0.117.0, 7.0.118.46
+     and 7.0.119.0.
    - The tooltip cache entry offsets `scanprops` reads come from code shapes too (`propfields.py`), in the
      functions that name `C_PROPCACHE`: `B_PROPSTATE` from `cmp byte [entry+X], 4` (the "announced, not
      fetched" test); `B_PROPLIST` from the name builder loading the entry's list head and its first node
@@ -297,7 +305,8 @@ euomig/consensus.py  all references -> one result per field
 euomig/sigs.py       EUOUpdtr signature format: parse, scan; the runtime scan (TCstDB.ScanMemory) emulated
 euomig/siggen.py     signature generator, strings file, ScannerTable rows
 euomig/conv.py       calling conventions -> F_* flags, B_PATHPROLOGUE
-euomig/gumpfields.py gump object offsets from code shapes -> B_GUMPART, B_GUMPMIN, B_GUMPSERIAL, B_GUMPTYPE
+euomig/gumpfields.py gump object offsets from code shapes -> B_GUMPART, B_GUMPMIN, B_GUMPSERIAL, B_GUMPTYPE,
+                     B_GUMPITEMS, B_GUMPPAGE, B_GUMPFLAGS, B_GUMPHTML, B_GUMPHTMLFLAGS, B_GUMPHTMLTEXT
 euomig/propfields.py tooltip cache entry offsets from code shapes -> B_PROPSTATE, B_PROPLIST
 euomig/live.py       read-only process access (32-bit client from 64-bit Python), thread stacks
 euomig/oracles.py    per-field live checks

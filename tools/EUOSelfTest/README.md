@@ -47,7 +47,7 @@ They run in this order, safest first. A stage that fails nothing tells you its f
 | 2 | Read-only variables | 16 | reads only: ranges, consistency, two sources of one fact |
 | 3 | Memory writes | 9 | writes client memory, reads it back, puts it back |
 | 4 | Keys, clicks, msg and staff set-up | 18 | types and clicks; staff commands make values known (stats, gold, weight, skill, status letters) |
-| 5 | Event hook: messages and gumps | 24 | runs client code through the event hook |
+| 5 | Event hook: messages and gumps | 28 | runs client code through the event hook |
 | 6 | Event hook: targeting and items | 19 | event hook; makes a test weapon, moves, equips and hides it |
 | 7 | Event hook: skills, spells, macros | 15 | event hook; casts Magic Arrow, toggles war mode and Always Run, bandages a chicken it makes |
 | 8 | Event hook: movement | 6 | event hook; walks two tiles each way from the test spot |
@@ -149,6 +149,8 @@ Never run: `event macro 20` (quit game), anything that logs out, closes or start
 | 5.24 | Your own click is recorded (#GumpReplyCnt): the panel asks you to click a button in the game, then Pass; SKIP in an unattended run |
 | 5.25 | Letters with accents in the client's texts: event SysMessage with "Città", read back by #SysMsg, findjournal and #Journal; str len counts the letter as one |
 | 5.26 | scanprops: #FindProp equals event Property for each backpack item (20 at most), #Property untouched, N/A after an empty finditem |
+| 5.27 | gump read on the confirmation of 5.18 (runs right after it): ok, elements of known kinds with sizes, HTML texts with their values, OKAY (button 1) and CANCEL (button 0) with their arguments, no hue, state or tooltip on a button, gump elem 0 selects nothing |
+| 5.28 | gump read on the copy 5.20 answered (runs right after it): still in that scangumps, `gone` |
 | 6.01 | target and a skill's cursor |
 | 6.02 | Writing #TargCurs installs a target handler |
 | 6.03 | Test weapon made through the target cursor |
@@ -380,7 +382,7 @@ A field read only on some builds (the `F_JOURNALDIRECT` journal layout, the relo
 | `C_SHARDPOS` | 1.07 |
 | `C_NEXTCPOS` | 2.04, 3.06, 4.11, 4.18, 5.08 |
 | `C_SYSMSG` | 2.09, 5.01 |
-| `C_CONTPOS` | 2.10, 2.14, 4.09, 4.10, 5.03, 5.06, 5.07, 5.08, 5.09, 5.10, 5.11, 5.14, 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24, 10.01, 10.02, 10.03, 12.01, 12.02, 12.04, 12.05 |
+| `C_CONTPOS` | 2.10, 2.14, 4.09, 4.10, 5.03, 5.06, 5.07, 5.08, 5.09, 5.10, 5.11, 5.14, 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24, 5.27, 5.28, 10.01, 10.02, 10.03, 12.01, 12.02, 12.04, 12.05 |
 | `C_ENEMYHITS` | 9.02 |
 | `C_LHANDID` | 1.07, 2.09, 3.02, 3.03, 3.04, 3.05, 6.01, 6.02, 6.03, 6.04, 6.05, 6.06, 6.07, 6.12, 7.02, 7.03 |
 | `C_CHARDIR` | 2.01, 4.04, 4.11, 4.18, 8.01 |
@@ -412,7 +414,7 @@ A field read only on some builds (the `F_JOURNALDIRECT` journal layout, the relo
 | `B_CONTSIZEX` | 2.10, 5.06, 5.17 |
 | `B_CONTX` | 2.10, 4.09, 4.10, 5.07, 5.08, 5.17, 6.08 |
 | `B_CONTITEM` | 2.10, 5.03, 5.06, 5.07, 5.11, 5.17 |
-| `B_CONTNEXT` | 2.10, 2.14, 4.09, 4.10, 5.03, 5.06, 5.07, 5.08, 5.09, 5.10, 5.11, 5.14, 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24, 10.01, 10.02, 10.03, 12.01, 12.02, 12.04, 12.05 |
+| `B_CONTNEXT` | 2.10, 2.14, 4.09, 4.10, 5.03, 5.06, 5.07, 5.08, 5.09, 5.10, 5.11, 5.14, 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24, 5.27, 5.28, 10.01, 10.02, 10.03, 12.01, 12.02, 12.04, 12.05 |
 | `B_ENEMYHPVAL` | 9.02 |
 | `B_SHOPCURRENT` | 10.01, 10.02 |
 | `B_SHOPNEXT` | 10.01, 10.02 |
@@ -449,8 +451,13 @@ A field read only on some builds (the `F_JOURNALDIRECT` journal layout, the relo
 | `B_RHAND` | 3.04, 6.12 |
 | `B_GUMPART` | 5.17 |
 | `B_GUMPMIN` | 5.17 |
-| `B_GUMPSERIAL` | 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24 |
-| `B_GUMPTYPE` | 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24 |
+| `B_GUMPSERIAL` | 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24, 5.27, 5.28 |
+| `B_GUMPTYPE` | 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24, 5.27, 5.28 |
+| `B_GUMPITEMS` | 5.27, 5.28 |
+| `B_GUMPPAGE` | 5.27 |
+| `B_GUMPHTML` | 5.27 |
+| `B_GUMPHTMLFLAGS` | 5.27 |
+| `B_GUMPHTMLTEXT` | 5.27 |
 | `B_BUFFVEC` | 2.14, 5.14, 12.01, 12.02, 12.03, 12.04, 12.05 |
 | `B_BUFFSIZE` | 2.14, 5.14, 12.01, 12.02, 12.03, 12.04, 12.05 |
 | `B_STLHEAD` | 12.02, 12.03 |
@@ -508,6 +515,7 @@ The house-piece fields (`C_MULTILIST`, `C_WORLDGRID`, `C_STATICVT` and their `B_
 | `E_SLEEPADDR` | `event Sleep` has no handler in EasyUO Reforged, so nothing calls it. |
 | `E_SKILLLOCKADDR` | `event SkillLock` is forwarded to `exevent SkillLock`, a packet: nothing calls it. |
 | `F_PACKETVER` | No code reads it: the drop packets read `B_PACKETVER`. |
+| `B_GUMPFLAGS` | `gump read` reads it (whether the gump can be moved, closed, disposed of), but no variable shows it yet. |
 
 ## Developer switches and dry runs
 

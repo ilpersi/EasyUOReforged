@@ -162,6 +162,157 @@ class Derive(unittest.TestCase):
         self.assertEqual(GF.derive(FakeCode(b'\xC3'), {'B_CONTSIZEX': 0x24}), {})
 
 
+# ---- gump read: the element list, the page, the flags, the HTML control ------------------------
+
+def d8(v):
+    return bytes([v & 0xFF])
+
+
+def fixed_reply_walk(serial, type_id, items, kind=0x3C, state=0x60, walks=2):
+    """the fixed-base reply (mov ebp,ecx) followed by walks over the elements from [ebp+items]"""
+    walk = (b'\x8B\xB5' + d(items) +                    # mov esi, [ebp+items]
+            b'\x8B\x56\x2C' +                           # mov edx, [esi+2Ch]   first child
+            b'\x8B\x46' + d8(kind) +                     # mov eax, [esi+kind]
+            b'\x83\xF8\x06' +                           # cmp eax, 6
+            b'\x83\x7E' + d8(state) + b'\x00' +          # cmp dword [esi+state], 0
+            b'\x8B\x76\x30')                            # mov esi, [esi+30h]  next
+    return fixed_reply(serial, type_id)[:-1] + walk * walks + b'\xC3'
+
+
+def beta_reply_walk(serial, type_id, items):
+    """the beta's reply (mov esi,ecx) followed by a walk from [esi+items] in edi"""
+    walk = (b'\x8B\xBE' + d(items) +                    # mov edi, [esi+items]
+            b'\x8B\x57\x2C' + b'\x8B\x47\x3C' + b'\x83\xF8\x06' +
+            b'\x83\x7F\x60\x00' + b'\x8B\x7F\x30')
+    return beta_reply(serial, type_id)[:-1] + walk + b'\xC3'
+
+
+def generic_ctor(serial, type_id, page, flags=None, ones_in_register=False):
+    """mov esi,ecx; the page and the three flags get 1; the serial and the type ID get eax / edx"""
+    flags = serial - 0xC if flags is None else flags
+    out = b'\x8B\xF1'                                       # mov esi, ecx
+    if ones_in_register:
+        out += b'\xB9' + d(1)                               # mov ecx, 1
+        for off in (page, flags, flags + 4, flags + 8):
+            out += b'\x89\x8E' + d(off)                      # mov [esi+off], ecx
+        out += b'\x8B\x4C\x24\x30'                          # mov ecx, [esp+30h]: no longer 1
+    else:
+        for off in (page, flags, flags + 4, flags + 8):
+            out += b'\xC7\x86' + d(off) + d(1)               # mov dword [esi+off], 1
+    return out + b'\x89\x86' + d(serial) + b'\x89\x96' + d(type_id) + b'\xC3'
+
+
+def page_visibility(page, html):
+    """for an element in esi of the gump in edi: [esi+8] against [edi+page]; kind 10 -> [esi+html]"""
+    return (b'\x8B\x46\x08' +                           # mov eax, [esi+8]
+            b'\x3B\x87' + d(page) +                      # cmp eax, [edi+page]
+            b'\x83\x7E\x3C\x0A' +                       # cmp dword [esi+3Ch], 0Ah
+            b'\x8B\x8E' + d(html) +                      # mov ecx, [esi+html]
+            b'\x85\xC9' +                                # test ecx, ecx
+            b'\xC3')
+
+
+def html_ctors(html, flags, text, scroll=None, colour=0x7BDE):
+    """the HTML control's constructor (laid out FIRST, at BASE) and the HTML element's constructor
+    that calls it"""
+    scroll = text + 4 if scroll is None else scroll
+    ctl = (b'\x8B\xF9' +                                 # mov edi, ecx
+           b'\xC7\x87' + d(text) + d(0) +                # mov dword [edi+text], 0
+           b'\xF6\x87' + d(flags) + b'\x04' +            # test byte [edi+flags], 4
+           b'\xC7\x87' + d(scroll) + d(0) +              # mov dword [edi+scroll], 0
+           b'\xE8' + d(-5 - 24 + 0) +                     # call (anything)
+           b'\x89\x87' + d(scroll) +                     # mov [edi+scroll], eax
+           b'\xF7\x87' + d(flags) + d(0x2001) +           # test dword [edi+flags], 2001h
+           b'\xC3')
+    start = BASE + len(ctl) + 4                         # FakeCode pads every function with 4 int3
+    head = (b'\x8B\xF1' +                                # mov esi, ecx
+            b'\xC7\x86' + d(html) + d(0) +               # mov dword [esi+html], 0
+            b'\xBB' + d(colour) +                          # mov ebx, 7BDEh
+            b'\xBF' + d(0x2002))                           # mov edi, 2002h
+    call_at = start + len(head)
+    elem = head + b'\xE8' + d(BASE - (call_at + 5)) + b'\x89\x86' + d(html) + b'\xC3'
+    return ctl, elem
+
+
+def content_world(**kw):
+    """every shape gump read derives from, with the beta's values unless kw says otherwise"""
+    v = dict(serial=0x178, type_id=0x17C, items=0x188, page=0x154, html=0xA0, flags=0x1F8, text=0x20C)
+    v.update(kw)
+    ctl, elem = html_ctors(v.get('ctl_html', v['html']), v['flags'], v['text'])
+    return FakeCode(ctl, elem, beta_reply_walk(v['serial'], v['type_id'], v['items']),
+                    generic_ctor(v['serial'], v['type_id'], v.get('ctor_page', v['page'])),
+                    page_visibility(v['page'], v['html']))
+
+
+class ContentFields(unittest.TestCase):
+    def values(self, code):
+        return {f: v for f, (v, how) in GF.content_fields(code).items()}
+
+    def test_beta(self):
+        self.assertEqual(self.values(content_world()), {
+            'B_GUMPITEMS': 0x188, 'B_GUMPPAGE': 0x154, 'B_GUMPFLAGS': 0x16C,
+            'B_GUMPHTML': 0xA0, 'B_GUMPHTMLFLAGS': 0x1F8, 'B_GUMPHTMLTEXT': 0x20C})
+
+    def test_fixed_base(self):
+        ctl, elem = html_ctors(0x94, 0x108, 0x11C)
+        code = FakeCode(ctl, elem, fixed_reply_walk(0xE0, 0xE4, 0xE8),
+                        generic_ctor(0xE0, 0xE4, 0xBC, ones_in_register=True), page_visibility(0xBC, 0x94))
+        self.assertEqual(self.values(code), {
+            'B_GUMPITEMS': 0xE8, 'B_GUMPPAGE': 0xBC, 'B_GUMPFLAGS': 0xD4,
+            'B_GUMPHTML': 0x94, 'B_GUMPHTMLFLAGS': 0x108, 'B_GUMPHTMLTEXT': 0x11C})
+
+    def test_derive_includes_them(self):
+        got = GF.derive(content_world(), {'B_CONTSIZEX': 0x24})
+        self.assertEqual(got['B_GUMPITEMS'][0], 0x188)
+        self.assertIn('+$2C, +$30, +$3C and +$60', got['B_GUMPITEMS'][1])
+
+    def test_another_element_layout_gives_no_list(self):
+        # 7.0.61.13: the kind at +$38 and the state at +$5C
+        code = FakeCode(fixed_reply_walk(0xE0, 0xE4, 0xE8, kind=0x38, state=0x5C))
+        self.assertNotIn('B_GUMPITEMS', self.values(code))
+
+    def test_a_walk_without_the_state_gives_no_list(self):
+        code = FakeCode(fixed_reply_walk(0xE0, 0xE4, 0xE8, state=0x64))
+        self.assertNotIn('B_GUMPITEMS', self.values(code))
+
+    def test_without_the_reply_nothing(self):
+        ctl, elem = html_ctors(0xA0, 0x1F8, 0x20C)
+        self.assertEqual(self.values(FakeCode(ctl, elem, page_visibility(0x154, 0xA0))), {})
+
+    def test_the_constructor_must_start_on_that_page(self):
+        got = self.values(content_world(ctor_page=0x150))
+        self.assertNotIn('B_GUMPPAGE', got)
+        self.assertNotIn('B_GUMPHTML', got)                  # the HTML rows need the page function
+        self.assertEqual(got['B_GUMPFLAGS'], 0x16C)
+
+    def test_the_two_html_offsets_must_agree(self):
+        got = self.values(content_world(ctl_html=0xA4))
+        self.assertEqual(got['B_GUMPPAGE'], 0x154)
+        for f in ('B_GUMPHTML', 'B_GUMPHTMLFLAGS', 'B_GUMPHTMLTEXT'):
+            self.assertNotIn(f, got)
+
+    def test_flags_need_three_ones_before_the_serial(self):
+        code = FakeCode(beta_reply_walk(0x178, 0x17C, 0x188), generic_ctor(0x178, 0x17C, 0x154, flags=0x160))
+        got = self.values(code)
+        self.assertNotIn('B_GUMPFLAGS', got)
+        self.assertNotIn('B_GUMPPAGE', got)
+
+    def test_a_register_changed_since_is_not_one(self):
+        # the classic shape keeps 1 in ecx; after ecx changes, a store of ecx is no longer a 1
+        body = (b'\x8B\xF1' + b'\xB9' + d(1) + b'\x8B\x4C\x24\x30' +
+                b''.join(b'\x89\x8E' + d(o) for o in (0x16C, 0x170, 0x174)) +
+                b'\x89\x86' + d(0x178) + b'\x89\x96' + d(0x17C) + b'\xC3')
+        self.assertEqual(GF.generic_ctor_ones(FakeCode(beta_reply(0x178, 0x17C), body), 0x178, 0x17C), {})
+
+    def test_html_needs_the_default_colour(self):
+        ctl, elem = html_ctors(0xA0, 0x1F8, 0x20C, colour=0x7BDD)
+        self.assertIsNone(GF.html_fields(FakeCode(ctl, elem)))
+
+    def test_html_text_is_the_dword_the_scrollbar_is_not(self):
+        ctl, elem = html_ctors(0xA0, 0x1F8, 0x210, scroll=0x20C)
+        self.assertEqual(GF.html_fields(FakeCode(ctl, elem))[:3], (0xA0, 0x1F8, 0x210))
+
+
 # ---- the live probe, over synthetic memory -----------------------------------------------------
 sys.path.insert(0, os.path.dirname(__file__))
 from test_buffbar import FakeProc, ctx_of, BASE as MEMBASE  # noqa: E402
@@ -267,6 +418,40 @@ class Probe(unittest.TestCase):
         p.put(MEMBASE + 0x8000 + 0x40 * 2, b'other gump\0')     # the status gump renamed
         pr.gumpfields()
         self.assertNotIn('B_GUMPART', pr.found)
+
+    def elements(self, p, gump, kinds, items=0xE8):
+        """a list of elements with these kinds on the server gump; a group (0) gets one child (4)"""
+        base = MEMBASE + 0x6000
+        prev = gump + items
+        for i, k in enumerate(kinds):
+            e = base + 0x100 * i
+            p.put32(prev, e)
+            p.put32(e + 0x3C, k)
+            if k == 0:
+                child = base + 0x100 * i + 0x80
+                p.put32(e + 0x2C, child)
+                p.put32(child + 0x3C, 4)
+            prev = e + 0x30
+
+    def test_elements_fit(self):
+        p, gumps = gump_world()
+        self.elements(p, gumps[0], [3, 5, 10, 0, 17])
+        pr = PR.Probe(ctx_of(p, dict(LAYOUT, B_GUMPITEMS=0xE8)))
+        pr.gumpfields()
+        self.assertTrue(any('B_GUMPITEMS $E8 fits: 6 elements' in n for n in pr.notes), pr.notes)
+
+    def test_elements_with_an_unknown_kind_do_not_fit(self):
+        p, gumps = gump_world()
+        self.elements(p, gumps[0], [3, 0x4D6123])
+        pr = PR.Probe(ctx_of(p, dict(LAYOUT, B_GUMPITEMS=0xE8)))
+        pr.gumpfields()
+        self.assertTrue(any('does NOT fit' in n for n in pr.notes), pr.notes)
+
+    def test_elements_without_the_row(self):
+        p, gumps = gump_world()
+        pr = probe_of(p)
+        pr.gumpfields()
+        self.assertTrue(any('B_GUMPITEMS is 0' in n for n in pr.notes), pr.notes)
 
     def test_walk_stops_without_the_marker(self):
         p, gumps = gump_world()

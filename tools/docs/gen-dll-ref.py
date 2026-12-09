@@ -121,6 +121,23 @@ METHODS = {
         'Reads one window of the list `ScanGumps` made, counted from the front (0). A value a script reads as `N/A` is nil '
         'in its slot, so there are always eleven values. Returns a single nil when there is no such window.',
         ['ScanGumps', '#GumpTypeID', 'dll:ScanGumps'], None),
+    'GetGumpElem': ([('n', 'index')], [('kind', 'string', 'The layout word, as `#GumpElemKind`: `button`, `text`, `htmlgump`, ...'),
+        ('x', 'number', 'Left edge inside the gump, in pixels.'), ('y', 'number', 'Top edge inside the gump, in pixels.'),
+        ('width', 'number', 'In pixels.'), ('height', 'number', 'In pixels.'),
+        ('page', 'number', 'The page it is on; 0 = every page.'), ('group', 'number', 'Its radio group.'),
+        ('id', 'number', 'What a click sends back: buttons, checkboxes, radios, text entries.'),
+        ('art', 'number', "Its gump or tile art; a button's or checkbox's first art."),
+        ('art2', 'number', "A button's pressed art, a checkbox's or radio's ticked art."),
+        ('hue', 'number', "A text's colour, a picture's hue; an HTML text's colour, 0 when the shard sent none."),
+        ('state', 'boolean', 'A checkbox or radio: true when ticked now.'),
+        ('text', 'string', 'Its text as the client keeps it, markup included.'),
+        ('plain', 'string', "The same, an HTML text's markup removed."),
+        ('tooltip', 'number', 'Its tooltip cliloc.'),
+        ('args', 'string', "What follows the kind word in the gump's layout, the text last, as `#GumpElemArgs`.")],
+        'Reads one element of the gump the last `ReadGump` read, counting from 0. A value a script reads as `N/A` is nil '
+        'in its slot, so there are always sixteen values. Returns a single nil when there is no such element.',
+        ['Gump', '#GumpElemKind', 'dll:ReadGump'], "Texts are UTF-8, as `GetBuff`'s. See [`gump`](/commands/gump/) "
+        'for what each kind keeps.'),
     'GetGumpReply': ([('', '')], [('typeid', 'number', 'The gump\'s type ID.'), ('button', 'number', 'The button.'),
         ('switches', 'string', 'The switches that were on, as `3/7`; `-` for none.'),
         ('texts', 'string', 'The text fields, as `5:hello_world 6:x`; empty for none.')],
@@ -234,6 +251,13 @@ METHODS = {
         'script command, `x` and `y` are used: they position the menu.', ['exevent PopUp'], None),
     'Property': ([('n', 'id')], [('name', 'string', 'First tooltip line.'), ('properties', 'string', 'The other lines.')],
         'Reads the property tooltip of an object, like `event Property`.', ['event Property', '#Property'], None),
+    'ReadGump': ([('n', 'index')], [('count', 'number', 'How many elements; 0 unless the result is `ok`.'),
+        ('page', 'number', 'The page the gump shows; nil unless the result is `ok`.'),
+        ('result', 'string', '`ok`, `noclient`, `none` (no such window), `notgeneric` (not a server gump), '
+         '`unsupported` (this client build is not mapped) or `gone` (closed or replaced since `ScanGumps`).')],
+        'Reads what one server gump of the list `ScanGumps` made holds, like `gump read`: `index` is its position in '
+        'that list, counting from 0. Read the elements with `GetGumpElem`.',
+        ['Gump', '#GumpRes', 'dll:GetGumpElem', 'dll:ScanGumps'], None),
     'RenamePet': ([('ns', 'id name')], [], 'Renames a pet, like `exevent RenamePet`.', ['exevent RenamePet'], None),
     'ScanBuffs': ([('', ''), ('n', 'icon')], [('count', 'number', 'How many buffs.')],
         'Reads the buff bar, like `scanbuffs`; with `icon`, only buffs with that icon ID. Read them with `GetBuff`.',

@@ -84,6 +84,11 @@ EasyUO for anything important, until you have checked that the scripts and featu
   off when the function does not start the way it expects. The editor puts it in as soon as it finds the client,
   whether or not a script uses it. A click made before that, or without the editor (under `EUOCli`) before a
   script first read [`#GumpReply`](/variables/gumpreply/) or `#GumpReplyCnt`, is not recorded.
+- **[`gump read`](/commands/gump/)** reads `client.exe` from 7.0.108.0 on and the relocatable `client_beta.exe`;
+  it was checked on 7.0.117.0, 7.0.118.46 and `client_beta.exe` 7.0.119.0. Older builds lay a gump's elements out
+  differently, so there it answers `unsupported`. The client keeps a localized text as its words in the client's
+  language, not as its cliloc number, and a `text`'s size is the one it measured, so those are read that way. A
+  server gump does not say which item opened it.
 - **Symbol fonts in menus.** A [`menu`](/commands/menu/) text, button or checkbox using a symbol font such
   as Wingdings only shows the intended glyphs if that exact font is installed. Otherwise Windows substitutes
   another font, as the original did.

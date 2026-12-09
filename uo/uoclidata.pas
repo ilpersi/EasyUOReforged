@@ -176,6 +176,15 @@ type
     // type ID; the client's $B1 reply reads them there. Each value is found from the client's code
     // (tools\EUOMigrate\euomig\gumpfields.py); 0 = not verified on this build, the variable reads N/A.
     B_GUMPART,B_GUMPMIN,B_GUMPSERIAL,B_GUMPTYPE,
+    // A server gump's contents (gump read; docs\gump-content-analysis.md sections 4, 5.2 and 6), offsets
+    // inside the generic gump: B_GUMPITEMS its first element (a list through the elements' +$30, group
+    // children through +$2C), B_GUMPPAGE the page it shows, B_GUMPFLAGS the movable dword (disposable and
+    // closable follow at +4 and +8). Inside an HTML element: B_GUMPHTML its control; inside the control,
+    // B_GUMPHTMLFLAGS its flags ($80 no background, $04 no scrollbar) and B_GUMPHTMLTEXT its text object
+    // (the colour at +$10). The element layout itself (+$08 page ... +$94) is fixed: gumpfields.py only
+    // accepts a build whose code walks the elements through it. 0 = not found on this build, `gump read`
+    // reports unsupported.
+    B_GUMPITEMS,B_GUMPPAGE,B_GUMPFLAGS,B_GUMPHTML,B_GUMPHTMLFLAGS,B_GUMPHTMLTEXT,
     /// EVENTS ////////////
     E_REDIR,E_OLDDIR,E_EXMSGADDR,
     E_ITEMPROPID,E_ITEMNAMEADDR,E_ITEMPROPADDR,E_ITEMCHECKADDR,
@@ -443,6 +452,12 @@ type
     function    BGUMPMIN        : Cardinal;
     function    BGUMPSERIAL     : Cardinal;
     function    BGUMPTYPE       : Cardinal;
+    function    BGUMPITEMS      : Cardinal;
+    function    BGUMPPAGE       : Cardinal;
+    function    BGUMPFLAGS      : Cardinal;
+    function    BGUMPHTML       : Cardinal;
+    function    BGUMPHTMLFLAGS  : Cardinal;
+    function    BGUMPHTMLTEXT   : Cardinal;
   end;
 
 // Replaces the old flat SupportedCli string -- see this unit's header comment and
@@ -527,6 +542,7 @@ const
 // B_GUMPART / B_GUMPMIN / B_GUMPSERIAL / B_GUMPTYPE (ScanGumps, 2026-11-15) are inherited from
 // milestones 21 and 3: the same $6C / $7C / $E0 / $E4 were read from the code of 7.0.117.0, 7.0.117.33
 // and 7.0.118.46 (gumpfields.py), and live on 7.0.117.1 / 7.0.117.33 (docs\gump-analysis.md).
+// B_GUMPITEMS ... B_GUMPHTMLTEXT (gump read, 2026-12-09) are inherited from milestone 1.
 SysVarMS0 : array[0..37] of TSysVarList = (
   (Expr: B_LANG; Val: $00000240),
   (Expr: C_BLOCKINFO; Val: $005A74B0),
@@ -649,7 +665,20 @@ SysVarMS0 : array[0..37] of TSysVarList = (
 // forward from 7.0.47.0's resolved state (this table only lists what changed relative
 // to that -- i.e. everything below IS the actual delta) -- a reasonable, standard
 // assumption, not a verified fact for every field.
-SysVarMS1 : array[0..42] of TSysVarList = (
+//
+// B_GUMPITEMS / B_GUMPPAGE / B_GUMPFLAGS / B_GUMPHTML / B_GUMPHTMLFLAGS / B_GUMPHTMLTEXT (gump read,
+// 2026-12-09): $E8 / $BC / $D4 / $94 / $108 / $11C, read from the code of 7.0.117.0, the oldest build
+// seen with them (gumpfields.py), and the same in 7.0.118.46, where they were also read live
+// (docs\gump-content-analysis.md section 7). 7.0.108.0 to 7.0.116.x floor here and were not seen.
+// 7.0.61.13 keeps an element's kind at +$38, not +$3C (a different element layout), so milestone 3 and
+// older keep 0: `gump read` reports unsupported there.
+SysVarMS1 : array[0..48] of TSysVarList = (
+  (Expr: B_GUMPFLAGS; Val: $000000D4),
+  (Expr: B_GUMPHTML; Val: $00000094),
+  (Expr: B_GUMPHTMLFLAGS; Val: $00000108),
+  (Expr: B_GUMPHTMLTEXT; Val: $0000011C),
+  (Expr: B_GUMPITEMS; Val: $000000E8),
+  (Expr: B_GUMPPAGE; Val: $000000BC),
   (Expr: B_JCOL; Val: $00000800),
   (Expr: B_JKIND; Val: $00000804),
   (Expr: B_JNEXTPTR; Val: $00000818),
@@ -5654,7 +5683,7 @@ const
 // +$C0 in the one stamped $6AD6CEB3). The scan derives it from the skills gump's code (see
 // ScannerTable_Modern); 0 until it does, so the with-bonuses value then repeats the base value
 // instead of reading some other array.
-SysVarModernLayout : array[0..45] of TSysVarList = (
+SysVarModernLayout : array[0..51] of TSysVarList = (
   (Expr: B_POS;       Val: $00000048),   // kind=$44, X=$48, Y=$4A, Z=$4C
   (Expr: B_ITEMTYPE;  Val: $00000070),
   (Expr: B_ITEMSTACK; Val: $00000076),   // type+6 as on every older build; hue (stack+2) = $78 seen live
@@ -5728,6 +5757,14 @@ SysVarModernLayout : array[0..45] of TSysVarList = (
   (Expr: B_GUMPMIN;   Val: $00000080),   // tested by the bring-to-front code
   (Expr: B_GUMPSERIAL; Val: $00000178),  // read by the $B1 gump reply
   (Expr: B_GUMPTYPE;  Val: $0000017C),
+  // A server gump's contents (gump read), read from the code of 7.0.119.0 ($6AFC93F7, gumpfields.py)
+  // and live there (docs\gump-content-analysis.md section 7); the older betas were not at hand.
+  (Expr: B_GUMPITEMS; Val: $00000188),   // the $B1 gump reply walks the elements from here
+  (Expr: B_GUMPPAGE;  Val: $00000154),   // compared with each element's page (+$08)
+  (Expr: B_GUMPFLAGS; Val: $0000016C),   // movable; disposable +$170, closable +$174
+  (Expr: B_GUMPHTML;  Val: $000000A0),   // an HTML element's control
+  (Expr: B_GUMPHTMLFLAGS; Val: $000001F8),   // in the control: $80 no background, $04 no scrollbar
+  (Expr: B_GUMPHTMLTEXT;  Val: $0000020C),   // in the control: the text object, colour at +$10
   (Expr: LISTEND;     Val: 0)
 );
 
@@ -6727,5 +6764,11 @@ function TCstDB.BGUMPART : Cardinal; begin CS.BeginRead; try Result:=Values[B_GU
 function TCstDB.BGUMPMIN : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPMIN]; finally CS.EndRead; end; end;
 function TCstDB.BGUMPSERIAL : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPSERIAL]; finally CS.EndRead; end; end;
 function TCstDB.BGUMPTYPE : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPTYPE]; finally CS.EndRead; end; end;
+function TCstDB.BGUMPITEMS : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPITEMS]; finally CS.EndRead; end; end;
+function TCstDB.BGUMPPAGE : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPPAGE]; finally CS.EndRead; end; end;
+function TCstDB.BGUMPFLAGS : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPFLAGS]; finally CS.EndRead; end; end;
+function TCstDB.BGUMPHTML : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPHTML]; finally CS.EndRead; end; end;
+function TCstDB.BGUMPHTMLFLAGS : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPHTMLFLAGS]; finally CS.EndRead; end; end;
+function TCstDB.BGUMPHTMLTEXT : Cardinal; begin CS.BeginRead; try Result:=Values[B_GUMPHTMLTEXT]; finally CS.EndRead; end; end;
 
 end.
