@@ -1,0 +1,230 @@
+; ============================================================================
+;  EUO GumpDump - every open gump, with what it holds, in a Markdown file
+; ============================================================================
+;  WHAT IT IS FOR
+;    To see what a gump holds before you write a script for it: its type ID,
+;    each button's ID, the texts, text entries, checkboxes and pictures, with
+;    their positions. It writes every value scangumps and gump can read.
+;
+;  HOW TO RUN
+;    1. In the game, open the gumps you want to look at.
+;    2. Open this file in EasyUO Reforged and press Play (F9). It takes a
+;       second or two; don't close the gumps meanwhile.
+;    3. The last line in the Output panel is the file it wrote. Open it in
+;       anything that shows Markdown, or in a plain text editor.
+;
+;  WHAT IT WRITES
+;    gump-dump-<date>-<time>.md, a new file every run: a list of the windows,
+;    then for each one its #Gump... variables and, for a gump the server sent,
+;    two tables with one row for each element: the numbers, and the texts.
+;    The texts are the shard's and may hold character names: look through the
+;    file before you give it to somebody.
+;
+;  IT ONLY READS
+;    It clicks, types and sends nothing. The elements need a client from
+;    7.0.108.0 on, or client_beta.exe; an older client gives only the windows.
+; ============================================================================
+
+; ---- settings --------------------------------------------------------------
+; where the file goes, ending with \ : C:\Dumps\ , or C:\My , #spc , Dumps\ for a name with a space.
+; Left empty, it goes next to EasyUOReforged.exe.
+set %folder
+; #true = only the gumps the server sent: the client's own windows have no elements.
+set %serveronly #false
+
+set #LPC 10000              ; a runebook has more than 200 elements: don't wait between the lines
+
+scangumps
+if #CliCnt = 0 || #CliVer = N/A
+{
+  log No client is running: nothing to dump.
+  halt
+}
+set %windows 0
+if #GumpCnt > 0
+  set %windows #GumpCnt
+if %windows = 0
+{
+  log No window is open in the client: nothing to dump.
+  halt
+}
+
+; ---- the file --------------------------------------------------------------
+set %date #Date
+set %time #Time
+str datetime %date %time yyyy-mm-dd-hhnnss
+set %file gump-dump- , #StrRes , .md
+logfile open md %folder , %file new
+if #LogRes <> OK
+{
+  log The file can't be written: #LogRes
+  halt
+}
+set %path %folder , %file
+str len %folder
+if #StrRes = 0
+  set %path #CurPath , %file
+
+; ---- the header and the list of windows ------------------------------------
+str datetime %date %time
+logfile write md # Gump dump
+logfile write md
+logfile write md Read #StrRes from client #CliVer with EasyUO Reforged #ReforgedVer , : `scangumps` found ** , %windows , ** windows, front to back.
+if %serveronly
+{
+  logfile write md
+  logfile write md Only the gumps the server sent are in this file.
+}
+logfile write md
+logfile write md How to read it:
+logfile write md
+logfile write md - `N/A`: the window or the element does not have that value. *(empty)*: a text with nothing in it.
+logfile write md - `-1` is `#true`, `0` is `#false`.
+logfile write md - In a text, `\n` is a line break, `\t` a tab and `\\` a backslash. Markup such as `<BR>` is as the client keeps it.
+logfile write md - `#GumpElemID` is what a click sends, for `exevent GumpReply`.
+logfile write md
+logfile write md ## Windows
+logfile write md
+logfile write md |#GumpIndex|#GumpName|#GumpKind|#GumpSerial|#GumpTypeID|#GumpRes|
+logfile write md |---|---|---|---|---|---|
+for %w 1 %windows
+{
+  set #GumpIndex %w
+  if ! %serveronly || #GumpName = generic_gump
+  {
+    gump read
+    logfile write md | %w | ` , #GumpName , ` | ` , #GumpKind , ` | ` , #GumpSerial , ` | ` , #GumpTypeID , ` | ` , #GumpRes , ` |
+  }
+}
+
+; ---- each window -----------------------------------------------------------
+for %w 1 %windows
+{
+  set #GumpIndex %w
+  if ! %serveronly || #GumpName = generic_gump
+    gosub window
+}
+
+if #LogRes <> OK
+{
+  log The file is not complete: #LogRes
+  halt
+}
+logfile close md
+log Written: %path
+halt
+
+; ---- one window: the one #GumpIndex selects, number %w ---------------------
+sub window
+  gump read
+  set %count #GumpElemCnt
+  log Window %w of %windows , : #GumpName - #GumpRes - %count elements
+  logfile write md
+  if #GumpTypeID = N/A
+    logfile write md ## %w , #dot #GumpName
+  else
+    logfile write md ## %w , #dot #GumpName (type ID #GumpTypeID , )
+  logfile write md
+  logfile write md |Variable|Value|
+  logfile write md |---|---|
+  logfile write md | `#GumpName` | ` , #GumpName , ` |
+  logfile write md | `#GumpKind` | ` , #GumpKind , ` |
+  logfile write md | `#GumpPosX` | ` , #GumpPosX , ` |
+  logfile write md | `#GumpPosY` | ` , #GumpPosY , ` |
+  logfile write md | `#GumpSizeX` | ` , #GumpSizeX , ` |
+  logfile write md | `#GumpSizeY` | ` , #GumpSizeY , ` |
+  logfile write md | `#GumpArt` | ` , #GumpArt , ` |
+  logfile write md | `#GumpMin` | ` , #GumpMin , ` |
+  logfile write md | `#GumpObjID` | ` , #GumpObjID , ` |
+  logfile write md | `#GumpSerial` | ` , #GumpSerial , ` |
+  logfile write md | `#GumpTypeID` | ` , #GumpTypeID , ` |
+  logfile write md | `#GumpRes` | ` , #GumpRes , ` |
+  logfile write md | `#GumpElemCnt` | ` , %count , ` |
+  logfile write md | `#GumpPage` | ` , #GumpPage , ` |
+  logfile write md
+  if #GumpRes <> ok
+  {
+    gosub whynot
+    return
+  }
+  if %count = 0
+  {
+    logfile write md The gump is empty: it has no elements.
+    return
+  }
+  gosub numbers
+  gosub texts
+return
+
+; ---- why there are no elements: #GumpRes of the gump read just done --------
+sub whynot
+  if #GumpRes = notgeneric
+    logfile write md Not a gump the server sent, so it has no elements to read.
+  if #GumpRes = gone
+    logfile write md The gump closed, or the server replaced it, while this file was being written.
+  if #GumpRes = unsupported
+    logfile write md The elements can't be read on this client build.
+  if #GumpRes notin notgeneric_gone_unsupported
+    logfile write md The elements were not read.
+return
+
+; ---- the numbers of every element ------------------------------------------
+sub numbers
+  logfile write md ### Numbers
+  logfile write md
+  logfile write md |Element|#GumpElemKind|#GumpElemPosX|#GumpElemPosY|#GumpElemSizeX|#GumpElemSizeY|#GumpElemPage|#GumpElemGroup|#GumpElemID|#GumpElemArt|#GumpElemArt2|#GumpElemHue|#GumpElemState|#GumpElemTooltip|
+  logfile write md |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  for %e 1 %count
+  {
+    gump elem %e
+    logfile write md | %e | ` , #GumpElemKind , `
+      + | ` , #GumpElemPosX , ` | ` , #GumpElemPosY , ` | ` , #GumpElemSizeX , ` | ` , #GumpElemSizeY , `
+      + | ` , #GumpElemPage , ` | ` , #GumpElemGroup , ` | ` , #GumpElemID , `
+      + | ` , #GumpElemArt , ` | ` , #GumpElemArt2 , ` | ` , #GumpElemHue , `
+      + | ` , #GumpElemState , ` | ` , #GumpElemTooltip , ` |
+  }
+  logfile write md
+return
+
+; ---- the texts of every element --------------------------------------------
+sub texts
+  logfile write md ### Texts and arguments
+  logfile write md
+  logfile write md |Element|#GumpElemKind|#GumpElemText|#GumpElemPlain|#GumpElemArgs|
+  logfile write md |---|---|---|---|---|
+  for %e 1 %count
+  {
+    gump elem %e
+    gosub cell #GumpElemText
+    set %text %cell
+    gosub cell #GumpElemPlain
+    set %plain %cell
+    gosub cell #GumpElemArgs
+    logfile write md | %e | ` , #GumpElemKind , ` | %text | %plain | %cell |
+  }
+return
+
+; ---- any text as the content of a table cell: %1 -> %cell ------------------
+;  It is worked on with an x in front, so it is always one harmless word: a text
+;  that is only a comma would glue the words beside it, and ( or = would count in
+;  an expression.
+sub cell
+  str concat x %1
+  str jsonescape #StrRes          ; line breaks, tabs and \ ; also the quotes, which need no escape here
+  str replace #StrRes \" "
+  str replace #StrRes | \|        ; a | would end the cell
+  set %cell #StrRes
+  if %cell = x
+  {
+    set %cell *(empty)*
+    return
+  }
+  set %fence `                    ; longer than any run of ` in the text
+  while %fence in %cell
+    set %fence %fence , `
+  str del %cell 1 1
+  if %fence = `
+    set %cell ` , #StrRes , `
+  else
+    set %cell %fence , #spc , #StrRes , #spc , %fence
+return

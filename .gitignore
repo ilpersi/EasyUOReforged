@@ -48,6 +48,10 @@ tests/perf_samples_*.txt
 # They land in the folder EasyUO was started from, so match them in any directory.
 selftest-*.md
 
+# Files written by tools\EUOGumpDump\EUOGumpDump.euo (gump-dump-<date>-<time>.md), by default in the same
+# folder. They hold the shard's texts and character names.
+gump-dump-*.md
+
 # SQLite databases scripts create with the SQL command (docs\sql.md), plus the -journal / -wal /
 # -shm side files SQLite keeps next to them. A relative "sql open" path lands in the folder of
 # EasyUOReforged.exe (#CurPath) -- the repo root in a development checkout -- so match them in

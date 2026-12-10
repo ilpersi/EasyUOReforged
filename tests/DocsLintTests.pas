@@ -4,7 +4,8 @@ unit DocsLintTests;
   Runs the script checker (parser\EuoLint.pas) over every script the project shows people:
   each euo example of the documentation site (website\src\content\docs) and of the agent
   pack's hand-written files (agent\), and the scripts in the repository
-  (tools\EUOSelfTest\EUOSelfTest.euo, tests\euo\*.euo). A warning fails the suite.
+  (tools\EUOSelfTest\EUOSelfTest.euo, tools\EUOGumpDump\EUOGumpDump.euo, tests\euo\*.euo).
+  A warning fails the suite.
 
   Readers and AI agents copy those examples, so a mistake in one is copied into every script
   written from it; and a checker that complained about the project's own, working scripts
@@ -246,6 +247,7 @@ begin
     Files.Clear;
     CollectFiles(Root+'tests'+PathDelim+'euo','.euo',Files);
     CollectFiles(Root+'tools'+PathDelim+'EUOSelfTest','.euo',Files);
+    CollectFiles(Root+'tools'+PathDelim+'EUOGumpDump','.euo',Files);
     Files.Sort;
     for i:=0 to Files.Count-1 do
     begin

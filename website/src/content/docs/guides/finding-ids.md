@@ -114,7 +114,13 @@ for %i 1 #GumpElemCnt
 halt
 ```
 
-And this one shows the newest line of the journal as a script sees it, with `_` for spaces, and its colour:
+To have all of it in a file, run
+[`EUOGumpDump.euo`](https://github.com/ilpersi/EasyUOReforged/blob/main/tools/EUOGumpDump/EUOGumpDump.euo). It goes
+through every open window and writes a Markdown file, `gump-dump-<date>-<time>.md`, in the folder of
+`EasyUOReforged.exe`: a list of the windows, then every `#Gump…` variable of each one and, for the server's gumps, a
+table of their elements. It only reads the client.
+
+And this probe shows the newest line of the journal as a script sees it, with `_` for spaces, and its colour:
 
 ```euo
 scanjournal 1

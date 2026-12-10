@@ -7,6 +7,7 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 ### Added
 
 - **`gump`: read what a server gump holds.** `gump read` reads the server gump `scangumps` selected and `gump elem 3` its third element: what it is (button, text, text entry, checkbox, picture, HTML text, ...), its position and size, the ID a click on it sends back, its art and colour, its text (what the player typed in a text entry, an HTML text with or without its markup), whether a checkbox is ticked, and the whole element as the gump's layout has it. A script can find the button next to a text and answer it with `exevent GumpReply`, without button IDs read by hand. It only reads the client's memory, on client builds from 7.0.108.0 on and `client_beta.exe`. In `uo.dll`, `ReadGump` and `GetGumpElem` do the same. A line starting with the word `gump` used to be ignored. See [`gump`](https://ilpersi.github.io/EasyUOReforged/commands/gump/).
+- **A script that writes every open gump to a file.** `EUOGumpDump.euo` goes through all the windows open in the client and writes what `scangumps` and `gump` read to a Markdown file, with a table of every element of the server's gumps: button IDs, texts, text entries, checkboxes, pictures and positions. Run it once with a gump open and you have what a script for that gump needs. It only reads the client. See [Finding IDs and types](https://ilpersi.github.io/EasyUOReforged/guides/finding-ids/#with-a-probe-script).
 
 ### Changed
 
