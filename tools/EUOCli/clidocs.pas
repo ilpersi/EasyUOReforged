@@ -19,7 +19,7 @@ uses
   Classes, SysUtils;
 
 const
-  DOCS_URL = 'https://easyuo-reforged.com/llms.txt';
+  DOCS_URL = 'https://docs.easyuo-reforged.com/llms.txt';
   DocsMaxHits = 25;
 
 // The pack's folder, with its trailing delimiter: Override when given, otherwise the one

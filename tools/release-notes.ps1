@@ -90,7 +90,7 @@ $notes = @(
   ""
   "**Zip contents:** ``EasyUOReforged.exe``, ``uo.dll``, ``EUOUpdtr.exe``, ``EUOMenuDesigner.exe`` + ``LICENSE`` / ``NOTICE`` / ``README.md`` / ``CHANGELOG.md``."
   ""
-  "**Antivirus / SmartScreen:** this program reads and writes another process's memory and patches small code hooks into it (the same techniques a debugger uses), so Windows may flag it heuristically. This is expected for this class of tool. Verify your download against ``$name.zip.sha256`` (and ``SHA256SUMS.txt`` for the extracted files), scan it yourself, or build from source. See https://easyuo-reforged.com/guide/install/#smartscreen-and-antivirus"
+  "**Antivirus / SmartScreen:** this program reads and writes another process's memory and patches small code hooks into it (the same techniques a debugger uses), so Windows may flag it heuristically. This is expected for this class of tool. Verify your download against ``$name.zip.sha256`` (and ``SHA256SUMS.txt`` for the extracted files), scan it yourself, or build from source. See https://docs.easyuo-reforged.com/guide/install/#smartscreen-and-antivirus"
   ""
   "Drives both 32-bit and 64-bit Ultima Online clients."
 ) -join "`n"

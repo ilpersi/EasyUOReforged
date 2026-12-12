@@ -41,7 +41,7 @@ begin
   Output.Add('  EUOCli version                                  print the version');
   Output.Add('  EUOCli help [command]                           this text, or a command''s');
   Output.Add('');
-  Output.Add('Documentation: https://easyuo-reforged.com/guide/euocli/');
+  Output.Add('Documentation: https://docs.easyuo-reforged.com/guide/euocli/');
 end;
 
 ////////////////////////////////////////////////////////////////////////////////

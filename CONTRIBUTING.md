@@ -20,7 +20,7 @@ please keep changes focused and well-described.
 
 Requires Lazarus/FPC (developed against **Lazarus 3.6 / FPC 3.2.2**). The step-by-step
 guide, with the IDE and the usual build errors, is
-[Build from source](https://easyuo-reforged.com/developers/building/) on the
+[Build from source](https://docs.easyuo-reforged.com/developers/building/) on the
 documentation site.
 
 ```
@@ -71,7 +71,7 @@ UOP/MUL parsing, dispatch). CI runs the suite on every PR and must stay green.
 
 ## Documentation
 
-The [documentation site](https://easyuo-reforged.com/) is built
+The [documentation site](https://docs.easyuo-reforged.com/) is built
 from [`website/`](website/README.md), one Markdown page per command, sub-command,
 `#variable` and `uo.dll` member. `run_tests.ps1` fails when one of them has no
 page (`tests/tools/CheckDocsCoverage.ps1`), so a new command or variable comes
@@ -88,7 +88,7 @@ Keep each entry on one line, because the release page shows every line break.
 - Describe **what** changed and **why**, and how you verified it (tests added,
   or manual steps against a live client).
 - If the change touches `uo/uoclidata.pas` or client-version support, follow
-  [Add a new client](https://easyuo-reforged.com/developers/adding-a-client/) and say which
+  [Add a new client](https://docs.easyuo-reforged.com/developers/adding-a-client/) and say which
   client build(s) you tested against.
 
 ## Reporting bugs

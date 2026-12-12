@@ -149,7 +149,7 @@ const
   TAG_APPLY = 80;
 
   MaxUndo  = 100;
-  DocsUrl  = 'https://easyuo-reforged.com/designer/';
+  DocsUrl  = 'https://docs.easyuo-reforged.com/designer/';
   RegKey   = '\Software\EasyUO Reforged\MENU Designer';
 
   AlignCaptions : array[TMdAlignOp] of String = ('Align &left edges', 'Align &right edges',
