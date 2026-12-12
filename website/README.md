@@ -1,6 +1,6 @@
 # EasyUO Reforged documentation site
 
-The source of <https://easyuo-reforged.com/>, built with
+The source of <https://docs.easyuo-reforged.com/>, built with
 [Astro Starlight](https://starlight.astro.build) and published to GitHub Pages by
 [`.github/workflows/docs.yml`](../.github/workflows/docs.yml) (*Publish docs site*) from the latest
 release, each time a release is cut or when the workflow is run by hand. Pushes to `main` and pull
@@ -46,7 +46,7 @@ the A–Z lists, so the body only needs prose and examples:
   reader knows is set at the top with a comment (`set %petid ABCDEFG ; your pet's ID`). A file meant to be
   called gets a `title="..."` and ends with `exit`.
 - Link to other pages root-relative: `[#FindID](/variables/findid/)`. The site is served at the root
-  of easyuo-reforged.com, so there is no base; if `BASE` in `src/reference.mjs` is ever set, the build
+  of docs.easyuo-reforged.com, so there is no base; if `BASE` in `src/reference.mjs` is ever set, the build
   adds it to these links. (Hero `link:` and `LinkCard href` in `.mdx` files are the exception: they
   would need that base written out.)
 - In `sets:` and `related:`, name things as a script would: `'#FindID'`, `'FindItem'`,

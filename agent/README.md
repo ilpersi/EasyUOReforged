@@ -5,7 +5,7 @@ EasyUO scripts for you: the language rules, every command and `#variable`, and a
 each, as plain markdown. Without it, agents invent commands that don't exist, and EasyUO runs such a
 script without any error.
 
-Full instructions: <https://easyuo-reforged.com/guide/agents/>
+Full instructions: <https://docs.easyuo-reforged.com/guide/agents/>
 
 ## Set it up
 
@@ -32,7 +32,7 @@ your scripts, and start the agent there. Most agents read `AGENTS.md` by themsel
 doesn't, tell it: "read AGENTS.md first".
 
 **A chat without files.** Give it this address:
-<https://easyuo-reforged.com/llms.txt>
+<https://docs.easyuo-reforged.com/llms.txt>
 
 ## What is in it
 

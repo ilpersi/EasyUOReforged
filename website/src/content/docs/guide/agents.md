@@ -53,11 +53,11 @@ Run it again after you update EasyUO Reforged: it replaces the pack with the new
 Give the chat this address and ask it to read the language rules first:
 
 ```
-https://easyuo-reforged.com/llms.txt
+https://docs.easyuo-reforged.com/llms.txt
 ```
 
 It lists every page of this documentation as plain markdown.
-[llms-full.txt](https://easyuo-reforged.com/llms-full.txt) holds all of them in one file.
+[llms-full.txt](https://docs.easyuo-reforged.com/llms-full.txt) holds all of them in one file.
 
 ## Ask for a script
 
@@ -145,7 +145,7 @@ Run heal.euo on my character for 30 seconds. Tell me first what it will do there
 In a chat without files, give the address first:
 
 ```text
-Read https://easyuo-reforged.com/llms.txt and the language rules it lists.
+Read https://docs.easyuo-reforged.com/llms.txt and the language rules it lists.
 Then write an EasyUO script that ...
 ```
 

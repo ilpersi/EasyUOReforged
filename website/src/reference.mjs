@@ -2,7 +2,7 @@
 // src/content.config.ts (frontmatter schema) and the Ref* components, so the
 // category lists and the name -> page mapping exist in exactly one place.
 
-export const SITE = 'https://easyuo-reforged.com';
+export const SITE = 'https://docs.easyuo-reforged.com';
 // The site is served at the root of its domain: no base. Kept so a deploy under a path
 // ("/name") only has to change it here.
 export const BASE = '';
