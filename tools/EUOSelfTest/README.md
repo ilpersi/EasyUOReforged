@@ -149,8 +149,8 @@ Never run: `event macro 20` (quit game), anything that logs out, closes or start
 | 5.24 | Your own click is recorded (#GumpReplyCnt): the panel asks you to click a button in the game, then Pass; SKIP in an unattended run |
 | 5.25 | Letters with accents in the client's texts: event SysMessage with "Città", read back by #SysMsg, findjournal and #Journal; str len counts the letter as one |
 | 5.26 | scanprops: #FindProp equals event Property for each backpack item (20 at most), #Property untouched, N/A after an empty finditem |
-| 5.27 | gump read on the confirmation of 5.18 (runs right after it): ok, elements of known kinds with sizes, HTML texts with their values, OKAY (button 1) and CANCEL (button 0) with their arguments, no hue, state or tooltip on a button, gump elem 0 selects nothing |
-| 5.28 | gump read on the copy 5.20 answered (runs right after it): still in that scangumps, `gone` |
+| 5.27 | gump generic read on the confirmation of 5.18 (runs right after it): ok, elements of known kinds with sizes, HTML texts with their values, OKAY (button 1) and CANCEL (button 0) with their arguments, no hue, state or tooltip on a button, gump generic elem 0 selects nothing |
+| 5.28 | gump generic read on the copy 5.20 answered (runs right after it): still in that scangumps, `gone` |
 | 6.01 | target and a skill's cursor |
 | 6.02 | Writing #TargCurs installs a target handler |
 | 6.03 | Test weapon made through the target cursor |
@@ -515,7 +515,7 @@ The house-piece fields (`C_MULTILIST`, `C_WORLDGRID`, `C_STATICVT` and their `B_
 | `E_SLEEPADDR` | `event Sleep` has no handler in EasyUO Reforged, so nothing calls it. |
 | `E_SKILLLOCKADDR` | `event SkillLock` is forwarded to `exevent SkillLock`, a packet: nothing calls it. |
 | `F_PACKETVER` | No code reads it: the drop packets read `B_PACKETVER`. |
-| `B_GUMPFLAGS` | `gump read` reads it (whether the gump can be moved, closed, disposed of), but no variable shows it yet. |
+| `B_GUMPFLAGS` | `gump generic read` reads it (whether the gump can be moved, closed, disposed of), but no variable shows it yet. |
 
 ## Developer switches and dry runs
 

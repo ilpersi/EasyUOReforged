@@ -406,7 +406,7 @@ derived data only, never any part of the executable.
 | [`ScanBuffs`](/commands/scanbuffs/) finds nothing | `C_CLILOC`, `C_BUFFTIMERS`, `B_BUFFVEC` and the other buff-bar values. |
 | [`ScanGumps`](/commands/scangumps/) finds nothing | `C_CONTPOS`, `B_CONTNEXT` (the walk also stops at an object without the `$FEEDBEEF` marker). |
 | `#GumpArt`, `#GumpMin`, `#GumpSerial` or `#GumpTypeID` read `N/A` | `B_GUMPART`, `B_GUMPMIN`, `B_GUMPSERIAL`, `B_GUMPTYPE`: EUOMigrate derives them from the code. |
-| [`gump read`](/commands/gump/) answers `unsupported`, or an `htmlgump`'s `#GumpElemArgs` reads `N/A` | `B_GUMPITEMS`, and `B_GUMPHTML`, `B_GUMPHTMLFLAGS`, `B_GUMPHTMLTEXT`: EUOMigrate derives them from the code ([A server gump's elements](/developers/manual-derivation/#a-server-gumps-elements)). |
+| [`gump generic read`](/commands/gump/) answers `unsupported`, or an `htmlgump`'s `#GenericGumpElemArgs` reads `N/A` | `B_GUMPITEMS`, and `B_GUMPHTML`, `B_GUMPHTMLFLAGS`, `B_GUMPHTMLTEXT`: EUOMigrate derives them from the code ([A server gump's elements](/developers/manual-derivation/#a-server-gumps-elements)). |
 | Any other variable or command | Run the self-test: its **TABLE_FIELDS_WITH_FAILING_CHECKS** names the fields, and the README's field map the checks behind each. |
 
 [Deriving values by hand](/developers/manual-derivation/) explains how to find each of these yourself.

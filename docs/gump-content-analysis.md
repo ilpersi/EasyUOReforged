@@ -1,6 +1,7 @@
 # Server gump contents in client memory, and showing gumps from a script
 
-Analysis of 2026-12-03/04. It continues [`gump-analysis.md`](gump-analysis.md), which covers the gump list
+Analysis of 2026-12-03/04 (command and variable names updated 2026-12-12 to `gump generic …` and
+`#GenericGump…`, see *Decisions on naming* in [`gump-system-prompt.md`](gump-system-prompt.md)). It continues [`gump-analysis.md`](gump-analysis.md), which covers the gump list
 (`C_CONTPOS`, the `+$58` chain), the base gump fields and the `$B1` answer (its §11 already found the element
 tree on 7.0.117.33). This page maps **what is inside a server gump** ("generic gump") and **how the client
 builds one**, for two features:
@@ -441,8 +442,8 @@ They combine: a user can capture with one and come back with another.
 
 | Route | Out of Reforged | Edited in | Back into a script | New address | Owner's decision (§11.8) |
 |---|---|---|---|---|---|
-| **A. Script lines** | `gump save` (or an editor command) writes `gump new`, `gump type`, one `gump add` per element, `gump show` | the script editor | they are the script | none | taken: the saved form |
-| **B. GumpStudio, layout text** | Reforged writes the client's own layout text (§11.3) to a file or the clipboard | GumpStudio: *Import layout*, edit, *Export → layout* | converted once into script lines (A) (§11.5) | none | no (`gump load` declined, §11.8) |
+| **A. Script lines** | `gump generic save` (or an editor command) writes `gump generic new`, `gump generic type`, one `gump generic add` per element, `gump generic show` | the script editor | they are the script | none | taken: the saved form |
+| **B. GumpStudio, layout text** | Reforged writes the client's own layout text (§11.3) to a file or the clipboard | GumpStudio: *Import layout*, edit, *Export → layout* | converted once into script lines (A) (§11.5) | none | no (`gump generic load` declined, §11.8) |
 | **C. GumpStudio, its `.gump` XML** | Reforged writes GumpStudio's own document file | GumpStudio: *File → Open*, *Save* | as B, reading the XML | none | not taken (§11.8) |
 | **D. A Reforged exporter inside GumpStudio** | B or C to get the gump in | GumpStudio | GumpStudio's *Export* writes the script lines itself | none | proposed upstream later (§11.8) |
 | **E. Exact capture** | a hook on the generic gump constructor copies the layout and text lines exactly as the shard sent them | any | any | **one more** (the constructor) | later (§11.8) |
@@ -450,8 +451,8 @@ They combine: a user can capture with one and come back with another.
 Route A is what was proposed first; in short:
 - The saved form is ordinary script text, so the editor, the checker and autocomplete already know it, the script
   stays one file, a line can use variables, and `call` takes it from another file if wanted.
-- Three ways to make it, cheapest first: a phase-1 loop that writes `gump add #GumpElemKind #GumpElemArgs` with
-  `logfile`; a `gump save <file>` sub-command (or `gump code` into a variable); an editor command
+- Three ways to make it, cheapest first: a phase-1 loop that writes `gump generic add #GenericGumpElemKind #GenericGumpElemArgs` with
+  `logfile`; a `gump generic save <file>` sub-command (or `gump generic code` into a variable); an editor command
   *Tools → Insert gump* that lists the open gumps and inserts the lines at the cursor (also an EUOCli/MCP tool).
 - A saved gump gets a type ID of its own (the shard's would share the client's remembered position, §6.4, and OSI
   type IDs are refused); the server's button IDs stay, and the script decides what they mean.
@@ -525,10 +526,10 @@ Only route E could keep the shard's.
 GumpStudio's output is layout text (*Export → layout*, or copied) or its `.gump` XML. Three ways in:
 
 1. **Convert once into script lines** (route A's lines): an editor command (*Insert gump from layout*, from a file
-   or the clipboard) and the same in EUOCli. Each layout command becomes one `gump add`, through the same checks as
+   or the clipboard) and the same in EUOCli. Each layout command becomes one `gump generic add`, through the same checks as
    a typed line; an unknown command is reported, not passed on. The script keeps the element model, stays one file
    and can be edited further. No owner decision changes.
-2. **`gump load <file>` at run time** (declined, §11.8): the layout file ships beside the script, and a change made
+2. **`gump generic load <file>` at run time** (declined, §11.8): the layout file ships beside the script, and a change made
    in GumpStudio needs no conversion step. It would still go through the element model (parsed, checked, rebuilt
    by Reforged's own packet builder; no text from the file reaches the client unchecked), but it is layout text
    coming from a script, which the owner ruled out for phase 2, and the owner kept that ruling.
@@ -541,10 +542,10 @@ GumpStudio's output is layout text (*Export → layout*, or copied) or its `.gum
 ### 11.6 The easy path, end to end (proposal)
 
 1. With the gump open in the game: *Tools → Copy gump for GumpStudio* in the editor (or a two-line script:
-   `gump read`, `gump save tinker.txt layout`). The layout text goes to the clipboard or the file.
+   `gump generic read`, `gump generic save tinker.txt layout`). The layout text goes to the clipboard or the file.
 2. In GumpStudio: *File → Import layout*. The window fills itself from the clipboard when the text looks like a
    layout. Accept, edit with the real art, then *Export → layout* (to a file, or copy it).
-3. In the editor: *Tools → Insert gump from layout*. The `gump new … gump show` lines land at the cursor. Run the
+3. In the editor: *Tools → Insert gump from layout*. The `gump generic new … gump generic show` lines land at the cursor. Run the
    script, look at the gump in the game, go back to GumpStudio if needed.
 
 A gump designed from scratch in GumpStudio needs only steps 2 and 3.
@@ -564,7 +565,7 @@ the cliloc numbers and the exact text pool.
 1. **Format: layout text.** Reforged writes and reads the client's layout text (§11.3), to a file or the
    clipboard. GumpStudio's `.gump` XML (route C) is not written or read.
 2. **Back into a script: converted once** into script lines (§11.5, way 1), by an editor command and the same in
-   EUOCli. No `gump load`: scripts still hand Reforged no raw layout text.
+   EUOCli. No `gump generic load`: scripts still hand Reforged no raw layout text.
 3. **Route E (capture hook): later.** Reading from memory comes first, with no address beyond the approved `$B0`
    handler; the capture hook is decided once saving from memory has been tried.
 4. **Route D (a Reforged exporter in GumpStudio): propose it upstream later,** as an addition once export and import

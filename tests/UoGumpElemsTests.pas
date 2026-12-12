@@ -1,8 +1,8 @@
 unit UoGumpElemsTests;
 
-{ gump read without a client (port addition, uo\uogumpelems.pas): ReadGumpElems over fake gumps laid out
+{ gump generic read without a client (port addition, uo\uogumpelems.pas): ReadGumpElems over fake gumps laid out
   as the client keeps them (docs\gump-content-analysis.md sections 4, 5, 5.1 and 5.2), on both layouts,
-  and the text the #GumpElem... variables show for each kind: the layout word, the arguments in the
+  and the text the #GenericGumpElem... variables show for each kind: the layout word, the arguments in the
   layout's order with the text last, the N/A rules, the HTML colour and its defaults. Also what a broken
   gump must not do: loop, read a kind the client has not got, or fail on a text it cannot read. }
 

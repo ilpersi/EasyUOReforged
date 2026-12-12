@@ -176,13 +176,13 @@ type
     // type ID; the client's $B1 reply reads them there. Each value is found from the client's code
     // (tools\EUOMigrate\euomig\gumpfields.py); 0 = not verified on this build, the variable reads N/A.
     B_GUMPART,B_GUMPMIN,B_GUMPSERIAL,B_GUMPTYPE,
-    // A server gump's contents (gump read; docs\gump-content-analysis.md sections 4, 5.2 and 6), offsets
+    // A server gump's contents (gump generic read; docs\gump-content-analysis.md sections 4, 5.2 and 6), offsets
     // inside the generic gump: B_GUMPITEMS its first element (a list through the elements' +$30, group
     // children through +$2C), B_GUMPPAGE the page it shows, B_GUMPFLAGS the movable dword (disposable and
     // closable follow at +4 and +8). Inside an HTML element: B_GUMPHTML its control; inside the control,
     // B_GUMPHTMLFLAGS its flags ($80 no background, $04 no scrollbar) and B_GUMPHTMLTEXT its text object
     // (the colour at +$10). The element layout itself (+$08 page ... +$94) is fixed: gumpfields.py only
-    // accepts a build whose code walks the elements through it. 0 = not found on this build, `gump read`
+    // accepts a build whose code walks the elements through it. 0 = not found on this build, `gump generic read`
     // reports unsupported.
     B_GUMPITEMS,B_GUMPPAGE,B_GUMPFLAGS,B_GUMPHTML,B_GUMPHTMLFLAGS,B_GUMPHTMLTEXT,
     /// EVENTS ////////////
@@ -542,7 +542,7 @@ const
 // B_GUMPART / B_GUMPMIN / B_GUMPSERIAL / B_GUMPTYPE (ScanGumps, 2026-11-15) are inherited from
 // milestones 21 and 3: the same $6C / $7C / $E0 / $E4 were read from the code of 7.0.117.0, 7.0.117.33
 // and 7.0.118.46 (gumpfields.py), and live on 7.0.117.1 / 7.0.117.33 (docs\gump-analysis.md).
-// B_GUMPITEMS ... B_GUMPHTMLTEXT (gump read, 2026-12-09) are inherited from milestone 1.
+// B_GUMPITEMS ... B_GUMPHTMLTEXT (gump generic read, 2026-12-09) are inherited from milestone 1.
 SysVarMS0 : array[0..37] of TSysVarList = (
   (Expr: B_LANG; Val: $00000240),
   (Expr: C_BLOCKINFO; Val: $005A74B0),
@@ -666,12 +666,12 @@ SysVarMS0 : array[0..37] of TSysVarList = (
 // to that -- i.e. everything below IS the actual delta) -- a reasonable, standard
 // assumption, not a verified fact for every field.
 //
-// B_GUMPITEMS / B_GUMPPAGE / B_GUMPFLAGS / B_GUMPHTML / B_GUMPHTMLFLAGS / B_GUMPHTMLTEXT (gump read,
+// B_GUMPITEMS / B_GUMPPAGE / B_GUMPFLAGS / B_GUMPHTML / B_GUMPHTMLFLAGS / B_GUMPHTMLTEXT (gump generic read,
 // 2026-12-09): $E8 / $BC / $D4 / $94 / $108 / $11C, read from the code of 7.0.117.0, the oldest build
 // seen with them (gumpfields.py), and the same in 7.0.118.46, where they were also read live
 // (docs\gump-content-analysis.md section 7). 7.0.108.0 to 7.0.116.x floor here and were not seen.
 // 7.0.61.13 keeps an element's kind at +$38, not +$3C (a different element layout), so milestone 3 and
-// older keep 0: `gump read` reports unsupported there.
+// older keep 0: `gump generic read` reports unsupported there.
 SysVarMS1 : array[0..48] of TSysVarList = (
   (Expr: B_GUMPFLAGS; Val: $000000D4),
   (Expr: B_GUMPHTML; Val: $00000094),
@@ -5757,7 +5757,7 @@ SysVarModernLayout : array[0..51] of TSysVarList = (
   (Expr: B_GUMPMIN;   Val: $00000080),   // tested by the bring-to-front code
   (Expr: B_GUMPSERIAL; Val: $00000178),  // read by the $B1 gump reply
   (Expr: B_GUMPTYPE;  Val: $0000017C),
-  // A server gump's contents (gump read), read from the code of 7.0.119.0 ($6AFC93F7, gumpfields.py)
+  // A server gump's contents (gump generic read), read from the code of 7.0.119.0 ($6AFC93F7, gumpfields.py)
   // and live there (docs\gump-content-analysis.md section 7); the older betas were not at hand.
   (Expr: B_GUMPITEMS; Val: $00000188),   // the $B1 gump reply walks the elements from here
   (Expr: B_GUMPPAGE;  Val: $00000154),   // compared with each element's page (+$08)

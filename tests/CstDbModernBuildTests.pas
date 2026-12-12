@@ -2696,7 +2696,7 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
-/// Reading a server gump's elements (gump read, port addition) ////////////////
+/// Reading a server gump's elements (gump generic read, port addition) ////////////////
 ////////////////////////////////////////////////////////////////////////////////
 // The server gump of OpenGumpWorld gets three elements at the offsets the tables give the build: a
 // background, an OKAY button (ID 1) and an HTML text without background, the client's default colour for

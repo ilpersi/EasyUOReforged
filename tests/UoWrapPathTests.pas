@@ -342,16 +342,16 @@ end;
 
 procedure TUoWrapPathTests.TestGumpElemsWithoutAClient;
 begin
-  AssertEquals('ReadGump', RES_OK, Call('ReadGump', [0]));
+  AssertEquals('ReadGenericGump', RES_OK, Call('ReadGenericGump', [0]));
   AssertEquals('three values', 3, W.Stack.GetTop);
   AssertEquals('no elements', 0, W.Stack.GetInteger(1));
   AssertEquals('no page', T_NIL, W.Stack.GetType(2));
   AssertEquals('noclient', String(W.Stack.GetString(3)));
-  AssertEquals('GetGumpElem', RES_OK, Call('GetGumpElem', [0]));
+  AssertEquals('GetGenericGumpElem', RES_OK, Call('GetGenericGumpElem', [0]));
   AssertEquals('one value', 1, W.Stack.GetTop);
   AssertEquals('nil', T_NIL, W.Stack.GetType(1));
-  AssertEquals('ReadGump takes an index', ERR_WRONGPAR, Call('ReadGump', []));
-  AssertEquals('GetGumpElem takes an index', ERR_WRONGPAR, Call('GetGumpElem', []));
+  AssertEquals('ReadGenericGump takes an index', ERR_WRONGPAR, Call('ReadGenericGump', []));
+  AssertEquals('GetGenericGumpElem takes an index', ERR_WRONGPAR, Call('GetGenericGumpElem', []));
   AssertEquals('GetGump still found', RES_OK, Call('GetGump', [0]));
   AssertEquals('GetGumpReply still found', RES_OK, Call('GetGumpReply', []));
   AssertEquals('RenamePet still found', ERR_WRONGPAR, Call('RenamePet', []));

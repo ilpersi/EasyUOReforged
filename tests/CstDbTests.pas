@@ -425,7 +425,7 @@ begin
   finally Cst.Free; end;
 end;
 
-// Gump read (port addition): the element list and the HTML rows, from 7.0.108.0 on (EUOMigrate derived
+// Gump generic read (port addition): the element list and the HTML rows, from 7.0.108.0 on (EUOMigrate derived
 // them from 7.0.117.0 and 7.0.118.46); 7.0.61.13 and older lay their elements out differently, so 0 there.
 // The modern layout's values are checked in CstDbModernBuildTests.
 procedure TCstDbTests.TestGumpContentFieldsPerMilestone;

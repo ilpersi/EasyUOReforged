@@ -1,6 +1,6 @@
 """Gump object fields read from the client's code: B_GUMPART, B_GUMPMIN, B_GUMPSERIAL, B_GUMPTYPE
 (uo\\uoclidata.pas, the ScanGumps rows; docs\\gump-analysis.md sections 3, 4, 10 and 11), and the rows
-`gump read` needs to walk a server gump's elements: B_GUMPITEMS, B_GUMPPAGE, B_GUMPFLAGS, B_GUMPHTML,
+`gump generic read` needs to walk a server gump's elements: B_GUMPITEMS, B_GUMPPAGE, B_GUMPFLAGS, B_GUMPHTML,
 B_GUMPHTMLFLAGS, B_GUMPHTMLTEXT (docs\\gump-content-analysis.md sections 4, 5.2 and 6).
 
 Each one is an offset inside a gump object, found from a code shape that is the same on every build
@@ -177,7 +177,7 @@ def minimized_offset(code, contsize):
                       '(%d places)' % (size, x, contsize, contsize + 8, cnt))
 
 
-# ---- the element list, the page, the flags and the HTML control (gump read) ----------------------
+# ---- the element list, the page, the flags and the HTML control (gump generic read) ----------------------
 
 ELEM_CHILD, ELEM_NEXT, ELEM_KIND, ELEM_STATE = 0x2C, 0x30, 0x3C, 0x60
 KIND_HTML = re.compile(r'^dword ptr \[(e[a-z]{2}) \+ 0x3c\], 0xa$')
@@ -452,7 +452,7 @@ def derive(code, values):
 
 
 def content_fields(code):
-    """the rows `gump read` needs -> {field: (value, evidence)}; a field whose code shape is not found
+    """the rows `gump generic read` needs -> {field: (value, evidence)}; a field whose code shape is not found
     or does not agree with the others is left out (it stays 0 in the table: the feature is off)"""
     out = {}
     r = _reply(code)

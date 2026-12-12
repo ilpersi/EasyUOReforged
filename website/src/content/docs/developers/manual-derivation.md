@@ -216,9 +216,9 @@ with the offsets of older builds, is `docs/gump-analysis.md` in the repository.
 
 ## A server gump's elements
 
-[`gump read`](/commands/gump/) reads the elements of a server gump: six offsets of the gump and of its HTML texts'
-control. Each one is `0` on a build where it has not been derived; `gump read` then answers `unsupported` (without
-`B_GUMPITEMS`), or an `htmlgump` reads `N/A` in `#GumpElemArgs` and `#GumpElemHue` (without the three HTML rows).
+[`gump generic read`](/commands/gump/) reads the elements of a server gump: six offsets of the gump and of its HTML texts'
+control. Each one is `0` on a build where it has not been derived; `gump generic read` then answers `unsupported` (without
+`B_GUMPITEMS`), or an `htmlgump` reads `N/A` in `#GenericGumpElemArgs` and `#GenericGumpElemHue` (without the three HTML rows).
 
 | Value | Meaning | Relocatable (beta) | Fixed-base 7.0.108.0 and newer |
 |---|---|---|---|

@@ -165,15 +165,18 @@ unit EuoInterpreter;
   Port addition (PROP speed, 2026-12-02): an item whose tooltip did not change comes back from the reader as the
   same view (uoprops.TPropCache), so PROP keeps its UTF-8 copy of the last one (FPropRaw / FPropUtf8,
   EuoPropLines.PropViewUtf8Keep) instead of converting every line again. Same answers.
-  Likewise the GUMP command (READ and ELEM) plus the read-only #GumpRes, #GumpElemCnt, #GumpPage,
-  #GumpElemKind, #GumpElemPosX, #GumpElemPosY, #GumpElemSizeX, #GumpElemSizeY, #GumpElemPage, #GumpElemGroup,
-  #GumpElemID, #GumpElemArt, #GumpElemArt2, #GumpElemHue, #GumpElemState, #GumpElemText, #GumpElemPlain,
-  #GumpElemTooltip and #GumpElemArgs (indices 154..172): GUMP READ reads the elements of the server gump
-  #GumpIndex selects in SCANGUMPS' snapshot (TUOCmd.GumpRead, uogumpelems.pas), GUMP ELEM I (1-based) picks
-  one for the #GumpElem... variables. Registered without the client flag, for the later GUMP forms that need
-  none; GUMP READ answers noclient itself. A line starting with it was a silent no-op before, and a sub or
-  label called "gump" keeps working. The result field is GumpReadRes, not GumpRes: GetVar's client block
-  runs inside "with UOVar,UOCmd do", where GumpRes is TUOCmd's selected gump. Clear empties the buffer.
+  Likewise the GUMP command (GENERIC READ and GENERIC ELEM, 2026-12-12: the bare READ and ELEM of 2026-12-09
+  were renamed before any release, GUMP keeps room for other scopes) plus the read-only #GenericGumpRes,
+  #GenericGumpElemCnt, #GenericGumpPage, #GenericGumpElemKind, #GenericGumpElemPosX, #GenericGumpElemPosY,
+  #GenericGumpElemSizeX, #GenericGumpElemSizeY, #GenericGumpElemPage, #GenericGumpElemGroup, #GenericGumpElemID,
+  #GenericGumpElemArt, #GenericGumpElemArt2, #GenericGumpElemHue, #GenericGumpElemState, #GenericGumpElemText,
+  #GenericGumpElemPlain, #GenericGumpElemTooltip and #GenericGumpElemArgs (indices 154..172): GUMP GENERIC READ
+  reads the elements of the server gump #GumpIndex selects in SCANGUMPS' snapshot (TUOCmd.GumpRead,
+  uogumpelems.pas), GUMP GENERIC ELEM I (1-based) picks one for the #GenericGumpElem... variables. Registered
+  without the client flag, for the later GUMP forms that need none; GUMP GENERIC READ answers noclient itself. A
+  line starting with it was a silent no-op before, and a sub or label called "gump" keeps working. The result
+  field is GumpReadRes, not GumpRes: GetVar's client block runs inside "with UOVar,UOCmd do", where GumpRes is
+  TUOCmd's selected gump. Clear empties the buffer.
 }
 
 {$mode delphi}{$H+}
@@ -289,9 +292,9 @@ type
     ListRes      : String;             //   #ListRes
     FProps       : TPropStore;         // port addition (SCANPROPS): #FindProp texts by item ID
     PropRes      : String;             // port addition (PROP): #PropRes
-    GumpReadRes  : String;             // port addition (GUMP): #GumpRes
-    GumpReadOk   : Boolean;            //   the last GUMP READ found a gump (UOCmd.GumpData)
-    GumpElemSel  : Integer;            //   the element GUMP ELEM selected, 0-based; -1 = none
+    GumpReadRes  : String;             // port addition (GUMP): #GenericGumpRes
+    GumpReadOk   : Boolean;            //   the last GUMP GENERIC READ found a gump (UOCmd.GumpData)
+    GumpElemSel  : Integer;            //   the element GUMP GENERIC ELEM selected, 0-based; -1 = none
     FPropRaw     : TPropView;          // port addition (PROP speed): the last view read, and
     FPropUtf8    : TPropView;          //   its UTF-8 copy (PropViewUtf8Keep)
 
@@ -740,9 +743,9 @@ const
     // Port addition (PROP): index 153.
     'PropRes',
     // Port additions (GUMP): indices 154..172.
-    'GumpRes','GumpElemCnt','GumpPage','GumpElemKind','GumpElemPosX','GumpElemPosY','GumpElemSizeX',
-    'GumpElemSizeY','GumpElemPage','GumpElemGroup','GumpElemID','GumpElemArt','GumpElemArt2','GumpElemHue',
-    'GumpElemState','GumpElemText','GumpElemPlain','GumpElemTooltip','GumpElemArgs');
+    'GenericGumpRes','GenericGumpElemCnt','GenericGumpPage','GenericGumpElemKind','GenericGumpElemPosX','GenericGumpElemPosY','GenericGumpElemSizeX',
+    'GenericGumpElemSizeY','GenericGumpElemPage','GenericGumpElemGroup','GenericGumpElemID','GenericGumpElemArt','GenericGumpElemArt2','GenericGumpElemHue',
+    'GenericGumpElemState','GenericGumpElemText','GenericGumpElemPlain','GenericGumpElemTooltip','GenericGumpElemArgs');
 
   VarNamesRW : Array[0..34] of String = (
     'SCnt','SCnt2','LShard','ContPosX','ContPosY','NextCPosX','NextCPosY',
@@ -1322,7 +1325,7 @@ begin
     150: Result:=            TimerRes      ;
     // Port addition (LIST).
     151: Result:=            ListRes       ;
-    // Port additions (GUMP): the buffer GUMP READ filled, with or without a client.
+    // Port additions (GUMP): the buffer GUMP GENERIC READ filled, with or without a client.
     154: Result:=            GumpReadRes   ;
     155: Result:=IntToStr   (Self.UOCmd.GumpData.Count);
     156: if GumpReadOk and Self.UOCmd.GumpData.PageValid then Result:=IntToStr(Self.UOCmd.GumpData.Page)
@@ -1800,7 +1803,7 @@ begin
   CmdRegistry.Register('LogFile',LogFileProc); // port addition
   CmdRegistry.Register('Timer',TimerProc);     // port addition
   CmdRegistry.Register('List',ListProc);       // port addition
-  CmdRegistry.Register('Gump',GumpProc);       // port addition; GUMP READ checks for a client itself
+  CmdRegistry.Register('Gump',GumpProc);       // port addition; GUMP GENERIC READ checks for a client itself
 
   // Cmd2 -- client-dependent (RequiresClient=True).
   CmdRegistry.Register('Key',KeyProc,True);
@@ -5586,39 +5589,43 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Port addition. Gump READ: the elements of the server gump #GumpIndex selects in ScanGumps' snapshot
-// (TUOCmd.GumpRead), answer in #GumpRes; no element is selected afterwards. Gump ELEM {i}: element i
-// (1-based) for the #GumpElem... variables, #GumpRes ok or none. Another word, or none, gives N/A and
-// changes nothing else.
+// Port addition. Gump GENERIC READ: the elements of the server gump #GumpIndex selects in ScanGumps' snapshot
+// (TUOCmd.GumpRead), answer in #GenericGumpRes; no element is selected afterwards. Gump GENERIC ELEM {i}: element i
+// (1-based) for the #GenericGumpElem... variables, #GenericGumpRes ok or none. Another word, or none, after GUMP
+// or after GENERIC gives N/A and changes nothing else.
 procedure TEuoInterpreter.GumpProc;
 var
-  Sub : String;
-  Idx : Cardinal;
+  Sub, Act : String;
+  Idx      : Cardinal;
 begin
   GumpReadRes:='N/A';
-  if ParList.Count<2 then Exit;
+  if ParList.Count<3 then Exit;
   Sub:=ParList[1].StrU;
-  if Sub='READ' then
+  if Sub='GENERIC' then
   begin
-    GumpElemSel:=-1;
-    if UOCmd.GumpValid then Idx:=UOCmd.GumpPos-1 else Idx:=High(Cardinal);
-    GumpReadRes:=UOCmd.GumpRead(Idx);
-    GumpReadOk:=GumpReadRes='ok';
-  end
-  else if Sub='ELEM' then
-  begin
-    GumpElemSel:=-1;
-    GumpReadRes:='none';
-    if ParList.Count<3 then Exit;
-    if not ParList[2].IntValid then Exit;
-    if (ParList[2].Int<1) or (ParList[2].Int>UOCmd.GumpData.Count) then Exit;
-    GumpElemSel:=ParList[2].Int-1;
-    GumpReadRes:='ok';
+    Act:=ParList[2].StrU;
+    if Act='READ' then
+    begin
+      GumpElemSel:=-1;
+      if UOCmd.GumpValid then Idx:=UOCmd.GumpPos-1 else Idx:=High(Cardinal);
+      GumpReadRes:=UOCmd.GumpRead(Idx);
+      GumpReadOk:=GumpReadRes='ok';
+    end
+    else if Act='ELEM' then
+    begin
+      GumpElemSel:=-1;
+      GumpReadRes:='none';
+      if ParList.Count<4 then Exit;
+      if not ParList[3].IntValid then Exit;
+      if (ParList[3].Int<1) or (ParList[3].Int>UOCmd.GumpData.Count) then Exit;
+      GumpElemSel:=ParList[3].Int-1;
+      GumpReadRes:='ok';
+    end;
   end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Port addition (GUMP): #GumpElemKind .. #GumpElemArgs (indices 157..172) of the element GUMP ELEM
+// Port addition (GUMP): #GenericGumpElemKind .. #GenericGumpElemArgs (indices 157..172) of the element GUMP GENERIC ELEM
 // selected; False = N/A.
 function TEuoInterpreter.GumpElemVar(Index : Integer; out Text : String) : Boolean;
 const

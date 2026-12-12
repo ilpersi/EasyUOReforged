@@ -1,9 +1,9 @@
 unit uogumpelems;
 
 {
-  Port addition (gump read, docs\gump-content-analysis.md sections 4, 5, 5.1, 5.2 and 7): the elements
-  of a server gump, read from the client's generic gump object, and the text the #GumpElem... variables
-  and uo.dll's GetGumpElem show for them. No process access: ReadGumpElems reads through a callback, so
+  Port addition (gump generic read, docs\gump-content-analysis.md sections 4, 5, 5.1, 5.2 and 7): the elements
+  of a server gump, read from the client's generic gump object, and the text the #GenericGumpElem... variables
+  and uo.dll's GetGenericGumpElem show for them. No process access: ReadGumpElems reads through a callback, so
   the test suite feeds it fake gumps of both layouts; TUOCmd.GumpRead (uocommands.pas) passes its
   ReadProcessMemory reader and checks that the gump is still the one ScanGumps saw, before and after.
   TGumpData is the buffer the later `gump new` / `gump add` will fill too.
@@ -26,17 +26,17 @@ unit uogumpelems;
   grsBadLayout when an element's kind is not one the client has: the rows do not fit this build.
 
   The variables, GumpElemFieldText, decided by the owner (docs\gump-system-prompt.md, phase 1):
-  numbers in decimal; a value the element does not have is N/A (False). #GumpElemKind is the layout word
+  numbers in decimal; a value the element does not have is N/A (False). #GenericGumpElemKind is the layout word
   (textentrylimited when the limit is not 1024, gumppicphued / picinpicphued for kinds 15 / 17).
-  #GumpElemArgs is what follows that word in the layout, in the layout's order with the text last instead
+  #GenericGumpElemArgs is what follows that word in the layout, in the layout's order with the text last instead
   of a line index (the form `gump add` will take): gumppic x y id [hue], tilepic x y id [hue], resizepic
   x y id w h, gumppictiled x y w h id, picinpic x y id sx sy w h [hue], checkertrans x y w h, text x y hue
   text, croppedtext x y w h hue text, textentry x y w h hue id text, textentrylimited x y w h hue id max
   text, button x y up down type page id, buttontileart the same and art hue ax ay, checkbox / radio
   x y off on state id (the shard's state, not the live one), htmlgump x y w h bg scroll text (a colour
   the shard sent goes around the text as <BASEFONT COLOR=#rrggbb>), group n. Line breaks and tabs in a text
-  become spaces there, and the end is trimmed. #GumpElemText is the text as the client keeps it, markup
-  included; #GumpElemPlain the same with an HTML element's markup removed (ClilocToPlain).
+  become spaces there, and the end is trimmed. #GenericGumpElemText is the text as the client keeps it, markup
+  included; #GenericGumpElemPlain the same with an HTML element's markup removed (ClilocToPlain).
 }
 
 {$mode delphi}{$H+}

@@ -355,7 +355,7 @@ Measured on the builds at hand:
 | `euomig/consensus.py` | All references to one result per field. |
 | `euomig/sigs.py`, `euomig/siggen.py` | The EUOUpdater signature format and the runtime scan, emulated on the exe; the signature generator. |
 | `euomig/conv.py` | Calling conventions to `F_` flags. |
-| `euomig/gumpfields.py` | The gump offsets `ScanGumps` and `gump read` read, from the code that uses them. |
+| `euomig/gumpfields.py` | The gump offsets `ScanGumps` and `gump generic read` read, from the code that uses them. |
 | `euomig/live.py`, `euomig/oracles.py`, `euomig/probe.py` | Read-only process access, the `verify` checks, the `probe` searches. |
 | `euomig/emit.py` | `candidates.json`, the report and the Pascal snippet. |
 | `euomig/kb.py` | Knowledge-base files. |

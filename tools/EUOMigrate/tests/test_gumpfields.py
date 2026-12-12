@@ -162,7 +162,7 @@ class Derive(unittest.TestCase):
         self.assertEqual(GF.derive(FakeCode(b'\xC3'), {'B_CONTSIZEX': 0x24}), {})
 
 
-# ---- gump read: the element list, the page, the flags, the HTML control ------------------------
+# ---- gump generic read: the element list, the page, the flags, the HTML control ------------------------
 
 def d8(v):
     return bytes([v & 0xFF])
@@ -235,7 +235,7 @@ def html_ctors(html, flags, text, scroll=None, colour=0x7BDE):
 
 
 def content_world(**kw):
-    """every shape gump read derives from, with the beta's values unless kw says otherwise"""
+    """every shape gump generic read derives from, with the beta's values unless kw says otherwise"""
     v = dict(serial=0x178, type_id=0x17C, items=0x188, page=0x154, html=0xA0, flags=0x1F8, text=0x20C)
     v.update(kw)
     ctl, elem = html_ctors(v.get('ctl_html', v['html']), v['flags'], v['text'])

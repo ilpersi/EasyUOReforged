@@ -1,5 +1,5 @@
 ; ============================================================================
-;  gump read hand test: GUMP READ and GUMP ELEM on a live client. It only reads the client: it sends
+;  gump generic read hand test: GUMP GENERIC READ and GUMP GENERIC ELEM on a live client. It only reads the client: it sends
 ;  nothing to the shard. It ends in halt.
 ;
 ;  Before running: open one or more gumps the server sends (a crafting menu, a runebook, a quest window).
@@ -8,12 +8,12 @@
 ;  Each result is a line: RESULT <what> <PASS|FAIL|INFO> observed=... expected=...
 ;  ELEM, ARGS, TEXT and PLAIN lines show every element's values, to compare with the gump on screen.
 ;
-;  1. For every server gump: gump read, then every element with all its values.
+;  1. For every server gump: gump generic read, then every element with all its values.
 ;  2. For every element: a known kind; a position except for a group; a state for a checkbox or radio
 ;     only; an ID for a button, checkbox, radio or text entry only; an htmlgump with its arguments.
-;     gump elem 0 and one past the last answer none; gump elem 1 answers ok again.
+;     gump generic elem 0 and one past the last answer none; gump generic elem 1 answers ok again.
 ;  3. It asks you to close the first server gump by hand and reads it again every half second until
-;     gump read answers gone (2 minutes at most; leave it open to skip this step).
+;     gump generic read answers gone (2 minutes at most; leave it open to skip this step).
 ; ============================================================================
 set %pass 0
 set %fail 0
@@ -45,27 +45,27 @@ if %gumps = 0
 
 ; ---- 3. the first server gump, closed by hand -------------------------------------------------------
 set #GumpIndex %first
-gump read
+gump generic read
 set %type #GumpTypeID
 log NOW: close the server gump of type %type by hand (within 2 minutes), or leave it open to skip.
 set %limit #SCnt + 120
 repeat
   wait 10
-  gump read
-until #GumpRes <> ok || #SCnt > %limit
-if #GumpRes = ok
+  gump generic read
+until #GenericGumpRes <> ok || #SCnt > %limit
+if #GenericGumpRes = ok
   log RESULT gone_after_close INFO observed=not_closed_skipped
 else
 {
   set %w gone_after_close
-  set %o #GumpRes
+  set %o #GenericGumpRes
   set %e gone
-  set %c #GumpRes = gone
+  set %c #GenericGumpRes = gone
   gosub check
   set %w count_after_gone
-  set %o #GumpElemCnt
+  set %o #GenericGumpElemCnt
   set %e 0
-  set %c #GumpElemCnt = 0
+  set %c #GenericGumpElemCnt = 0
   gosub check
 }
 log RESULT totals INFO observed= %pass passed, %fail failed
@@ -74,50 +74,50 @@ halt
 ; ---- one server gump: %1 is its #GumpIndex -----------------------------------------------------------
 sub readone
   set #GumpIndex %1
-  gump read
-  log GUMP %1 type #GumpTypeID serial #GumpSerial at #GumpPosX #GumpPosY size #GumpSizeX #GumpSizeY : #GumpRes #GumpElemCnt elements, page #GumpPage
+  gump generic read
+  log GUMP %1 type #GumpTypeID serial #GumpSerial at #GumpPosX #GumpPosY size #GumpSizeX #GumpSizeY : #GenericGumpRes #GenericGumpElemCnt elements, page #GenericGumpPage
   set %w read_ , %1
-  set %o #GumpRes
+  set %o #GenericGumpRes
   set %e ok
-  set %c #GumpRes = ok
+  set %c #GenericGumpRes = ok
   gosub check
-  if #GumpRes <> ok
+  if #GenericGumpRes <> ok
     return
   set %w elements_ , %1
-  set %o #GumpElemCnt
+  set %o #GenericGumpElemCnt
   set %e more_than_0
-  set %c #GumpElemCnt > 0
+  set %c #GenericGumpElemCnt > 0
   gosub check
   set %bad none
   set %kind1 N/A
-  for %i 1 #GumpElemCnt
+  for %i 1 #GenericGumpElemCnt
   {
-    gump elem %i
+    gump generic elem %i
     if %i = 1
-      set %kind1 #GumpElemKind
-    log ELEM %i #GumpElemKind pos #GumpElemPosX #GumpElemPosY size #GumpElemSizeX #GumpElemSizeY page #GumpElemPage group #GumpElemGroup id #GumpElemID art #GumpElemArt #GumpElemArt2 hue #GumpElemHue state #GumpElemState tip #GumpElemTooltip
-    log ARGS %i #GumpElemKind #GumpElemArgs
-    if #GumpElemText <> N/A
+      set %kind1 #GenericGumpElemKind
+    log ELEM %i #GenericGumpElemKind pos #GenericGumpElemPosX #GenericGumpElemPosY size #GenericGumpElemSizeX #GenericGumpElemSizeY page #GenericGumpElemPage group #GenericGumpElemGroup id #GenericGumpElemID art #GenericGumpElemArt #GenericGumpElemArt2 hue #GenericGumpElemHue state #GenericGumpElemState tip #GenericGumpElemTooltip
+    log ARGS %i #GenericGumpElemKind #GenericGumpElemArgs
+    if #GenericGumpElemText <> N/A
     {
-      log TEXT %i #GumpElemText
-      log PLAIN %i #GumpElemPlain
+      log TEXT %i #GenericGumpElemText
+      log PLAIN %i #GenericGumpElemPlain
     }
-    set %k | , #GumpElemKind , |
+    set %k | , #GenericGumpElemKind , |
     if %k notin %kinds
       set %bad %bad , _ , %i , -kind
-    set %isgroup #GumpElemKind = group
-    set %haspos #GumpElemPosX <> N/A
+    set %isgroup #GenericGumpElemKind = group
+    set %haspos #GenericGumpElemPosX <> N/A
     if %isgroup = %haspos
       set %bad %bad , _ , %i , -pos
     set %isswitch %k in %switches
-    set %hasstate #GumpElemState <> N/A
+    set %hasstate #GenericGumpElemState <> N/A
     if %isswitch <> %hasstate
       set %bad %bad , _ , %i , -state
     set %isid %k in %withid
-    set %hasid #GumpElemID <> N/A
+    set %hasid #GenericGumpElemID <> N/A
     if %isid <> %hasid
       set %bad %bad , _ , %i , -id
-    if #GumpElemKind = htmlgump && #GumpElemArgs = N/A
+    if #GenericGumpElemKind = htmlgump && #GenericGumpElemArgs = N/A
       set %bad %bad , _ , %i , -html
   }
   set %w element_values_ , %1
@@ -125,24 +125,24 @@ sub readone
   set %e none
   set %c %bad = none
   gosub check
-  gump elem 0
+  gump generic elem 0
   set %w elem_0_ , %1
-  set %o #GumpRes
+  set %o #GenericGumpRes
   set %e none
-  set %c #GumpRes = none && #GumpElemKind = N/A
+  set %c #GenericGumpRes = none && #GenericGumpElemKind = N/A
   gosub check
-  set %n #GumpElemCnt + 1
-  gump elem %n
+  set %n #GenericGumpElemCnt + 1
+  gump generic elem %n
   set %w elem_past_last_ , %1
-  set %o #GumpRes
+  set %o #GenericGumpRes
   set %e none
-  set %c #GumpRes = none
+  set %c #GenericGumpRes = none
   gosub check
-  gump elem 1
+  gump generic elem 1
   set %w elem_1_again_ , %1
-  set %o #GumpRes , _ , #GumpElemKind
+  set %o #GenericGumpRes , _ , #GenericGumpElemKind
   set %e ok_ , %kind1
-  set %c #GumpRes = ok && #GumpElemKind = %kind1
+  set %c #GenericGumpRes = ok && #GenericGumpElemKind = %kind1
   gosub check
 return
 

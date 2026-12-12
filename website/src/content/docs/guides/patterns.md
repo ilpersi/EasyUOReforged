@@ -270,27 +270,27 @@ halt
 
 ## Read what a server gump holds
 
-In EasyUO Reforged, [`gump read`](/commands/gump/) reads the elements of the server gump `scangumps` selected, and
-[`gump elem`](/commands/gump/#gump-elem) picks one: what it is ([`#GumpElemKind`](/variables/gumpelemkind/)), where,
-the ID a click on it sends back ([`#GumpElemID`](/variables/gumpelemid/)), its text
-([`#GumpElemPlain`](/variables/gumpelemplain/)). A script can find a button by the text next to it, read what the
+In EasyUO Reforged, [`gump generic read`](/commands/gump/) reads the elements of the server gump `scangumps` selected, and
+[`gump generic elem`](/commands/gump/#gump-generic-elem) picks one: what it is ([`#GenericGumpElemKind`](/variables/genericgumpelemkind/)), where,
+the ID a click on it sends back ([`#GenericGumpElemID`](/variables/genericgumpelemid/)), its text
+([`#GenericGumpElemPlain`](/variables/genericgumpelemplain/)). A script can find a button by the text next to it, read what the
 player typed in a text entry, or see which boxes are ticked, instead of numbers written down by hand. A button and
-its label are two elements: the label is the text on the same row. [`#GumpRes`](/variables/gumpres/) `gone` means the
+its label are two elements: the label is the text on the same row. [`#GenericGumpRes`](/variables/genericgumpres/) `gone` means the
 gump closed or opened again since `scangumps`: scan again.
 
 ```euo
 set %menu JHEIIPI                   ; the gump's #GumpTypeID on your shard
 scangumps T_ , %menu
-gump read
-if #GumpRes <> ok
+gump generic read
+if #GenericGumpRes <> ok
   halt
-for %i 1 #GumpElemCnt
+for %i 1 #GenericGumpElemCnt
 {
-  gump elem %i
-  if #GumpElemKind = button
-    log button #GumpElemID at #GumpElemPosX #GumpElemPosY
-  if #GumpElemPlain <> N/A
-    log text #GumpElemPlain at #GumpElemPosX #GumpElemPosY
+  gump generic elem %i
+  if #GenericGumpElemKind = button
+    log button #GenericGumpElemID at #GenericGumpElemPosX #GenericGumpElemPosY
+  if #GenericGumpElemPlain <> N/A
+    log text #GenericGumpElemPlain at #GenericGumpElemPosX #GenericGumpElemPosY
 }
 halt
 ```

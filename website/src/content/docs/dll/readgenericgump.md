@@ -1,15 +1,15 @@
 ---
-title: "ReadGump"
-description: "Reads what one server gump of the list `ScanGumps` made holds, like `gump read`: `index` is its position in that list, counting from 0."
+title: "ReadGenericGump"
+description: "Reads what one server gump of the list `ScanGumps` made holds, like `gump generic read`: `index` is its position in that list, counting from 0."
 kind: dll-method
 category: method
-syntax: "Call ReadGump index"
+syntax: "Call ReadGenericGump index"
 needsClient: true
-related: ["Gump", "#GumpRes", "dll:GetGumpElem", "dll:ScanGumps"]
-aliases: ["UO.ReadGump"]
+related: ["Gump", "#GenericGumpRes", "dll:GetGenericGumpElem", "dll:ScanGumps"]
+aliases: ["UO.ReadGenericGump"]
 ---
 
-Reads what one server gump of the list `ScanGumps` made holds, like `gump read`: `index` is its position in that list, counting from 0. Read the elements with `GetGumpElem`.
+Reads what one server gump of the list `ScanGumps` made holds, like `gump generic read`: `index` is its position in that list, counting from 0. Read the elements with `GetGenericGumpElem`.
 
 ## Parameters
 

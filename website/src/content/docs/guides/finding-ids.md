@@ -91,7 +91,7 @@ display ok exevent GumpReply #GumpReply
 halt
 ```
 
-Without clicking, [`gump read`](/commands/gump/) shows everything the gump holds: each button's ID, with its label
+Without clicking, [`gump generic read`](/commands/gump/) shows everything the gump holds: each button's ID, with its label
 on the same row. This probe writes the first server gump's elements to the Output panel:
 
 ```euo
@@ -104,12 +104,12 @@ for %i 1 #GumpCnt
     set %found %i
 }
 set #GumpIndex %found
-gump read
-log #GumpRes : #GumpElemCnt elements, type ID #GumpTypeID
-for %i 1 #GumpElemCnt
+gump generic read
+log #GenericGumpRes : #GenericGumpElemCnt elements, type ID #GumpTypeID
+for %i 1 #GenericGumpElemCnt
 {
-  gump elem %i
-  log %i #GumpElemKind #GumpElemArgs
+  gump generic elem %i
+  log %i #GenericGumpElemKind #GenericGumpElemArgs
 }
 halt
 ```

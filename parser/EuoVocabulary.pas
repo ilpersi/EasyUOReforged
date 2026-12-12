@@ -30,7 +30,7 @@ const
   // 'KEY=WORDS': the words that may follow KEY, the words before them on the line
   // ('MENU FONT=...' is what may follow "menu font"). A '*' in KEY stands for any one word
   // (a skill name, a namespace pattern).
-  EuoSubCommands : array[0..50] of String = (
+  EuoSubCommands : array[0..51] of String = (
     'DISPLAY=OK OKCANCEL YESNO YESNOCANCEL',
     'EVENT=CONTTOP DRAG EXMSG MACRO PATHFIND PROPERTY SKILLLOCK STATBAR SYSMESSAGE',
     'EVENT SKILLLOCK *=DOWN LOCKED UP',
@@ -38,7 +38,8 @@ const
     'EXEVENT SKILLLOCK *=DOWN LOCKED UP',
     'EXEVENT STATLOCK=DEX INT STR',
     'EXEVENT STATLOCK *=DOWN LOCKED UP',
-    'GUMP=ELEM READ',
+    'GUMP=GENERIC',
+    'GUMP GENERIC=ELEM READ',
     'IGNORECONT=RESET',
     'IGNOREITEM=RESET',
     'LIST=ADD CLEAR CLONE COUNT DELETE FIND FROMMENU GET INDEXOF INSERT INTERSECT JOIN MERGE SET SORT SPLIT SUBTRACT TOMENU',

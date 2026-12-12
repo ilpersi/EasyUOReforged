@@ -63,12 +63,12 @@ unit uowrap;
   single nil when there is no such line. A line known only from the text (old clients, objects the cache has
   nothing for) has cliloc 0 and no arguments.
 
-  Port addition (not in the original): UOTbl's methods 074 / 075, ReadGump and GetGumpElem, the script's
-  GUMP READ and GUMP ELEM (uogumpelems.pas), as a Read + Get pair. ReadGump(index, 0-based in ScanGumps' list)
-  reads that server gump's elements and returns their count, the page it shows and the script's #GumpRes word
+  Port addition (not in the original): UOTbl's methods 074 / 075, ReadGenericGump and GetGenericGumpElem, the script's
+  GUMP GENERIC READ and GUMP GENERIC ELEM (uogumpelems.pas), as a Read + Get pair. ReadGenericGump(index, 0-based in ScanGumps' list)
+  reads that server gump's elements and returns their count, the page it shows and the script's #GenericGumpRes word
   ('ok', 'noclient', 'none', 'notgeneric', 'unsupported', 'gone'); the count is 0 and the page nil unless 'ok'.
-  GetGumpElem(index, 0-based) pushes that element's kind word, x, y, width, height, page, group, ID, art, art2,
-  hue, state, text, plain text, tooltip and arguments, as the #GumpElem... variables have them, a nil in the
+  GetGenericGumpElem(index, 0-based) pushes that element's kind word, x, y, width, height, page, group, ID, art, art2,
+  hue, state, text, plain text, tooltip and arguments, as the #GenericGumpElem... variables have them, a nil in the
   slot of each value a script would see as N/A, or a single nil when there is no such element. Numbers stay
   numbers, the state is a boolean, texts are UTF-8 as GetBuff's.
 }
@@ -112,7 +112,7 @@ type
 // Port addition (GetGump): one gump's eleven values, nil where a script reads N/A. In the interface
 // for the unit tests.
 procedure PushGump(Stack : TStack; const G : TGumpInfo);
-// Port addition (GetGumpElem): one element's sixteen values, nil where a script reads N/A. In the interface
+// Port addition (GetGenericGumpElem): one element's sixteen values, nil where a script reads N/A. In the interface
 // for the unit tests.
 procedure PushGumpElem(Stack : TStack; const E : TGumpElem);
 
@@ -224,8 +224,8 @@ var
     (N: 'Followers'   ;T: RO ;C: 203 ;P: 'n'        ),
     (N: 'GetBuff'     ;T: ME ;C: 056 ;P: 'n'        ),
     (N: 'GetCont'     ;T: ME ;C: 032 ;P: 'n'        ),
+    (N: 'GetGenericGumpElem';T: ME ;C: 075 ;P: 'n'  ),    // port addition (GUMP GENERIC)
     (N: 'GetGump'     ;T: ME ;C: 068 ;P: 'n'        ),
-    (N: 'GetGumpElem' ;T: ME ;C: 075 ;P: 'n'        ),    // port addition (GUMP)
     (N: 'GetGumpReply';T: ME ;C: 070 ;P: ''         ),
     (N: 'GetItem'     ;T: ME ;C: 024 ;P: 'n'        ),
     (N: 'GetJournal'  ;T: ME ;C: 027 ;P: 'n'        ),
@@ -313,7 +313,7 @@ var
      (N: 'Popup'      ;T: ME ;C: 036 ;P: 'n'        ),
     (N: 'Property'    ;T: ME ;C: 010 ;P: 'n'        ),
     (N: 'RHandID'     ;T: RW ;C: 179 ;P: 'n'        ),
-    (N: 'ReadGump'    ;T: ME ;C: 074 ;P: 'n'        ),    // port addition (GUMP)
+    (N: 'ReadGenericGump';T: ME ;C: 074 ;P: 'n'     ),    // port addition (GUMP GENERIC)
     (N: 'RenamePet'   ;T: ME ;C: 020 ;P: 'ns'       ),
     (N: 'ScanBuffs'   ;T: ME ;C: 054 ;P: 'n'        ),
      (N:'ScanBuffs'   ;T: ME ;C: 055 ;P: ''         ),
@@ -895,8 +895,8 @@ begin
            end
            else PushNil;
          end;
-    // Gump elements (port addition, GUMP). ReadGump(index, 0-based) -> count, page, result word;
-    // GetGumpElem(index, 0-based) -> the element's sixteen values, nil when there is no such element.
+    // Gump elements (port addition, GUMP). ReadGenericGump(index, 0-based) -> count, page, result word;
+    // GetGenericGumpElem(index, 0-based) -> the element's sixteen values, nil when there is no such element.
     074: begin
            s:=Self.UOCmd.GumpRead(Cardinal(GetInteger(3)));
            PushInteger(Self.UOCmd.GumpData.Count);

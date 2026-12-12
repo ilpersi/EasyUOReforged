@@ -216,7 +216,7 @@ groups** go to 0 together when one member is not usable:
      (checked against the status gump's `$2A6C`); `B_GUMPMIN` from the bring-to-front code, which tests
      the flag and then takes the size from `B_CONTSIZEX` or 8 bytes further. Two different answers give
      no value rather than a guess.
-   - The rows `gump read` needs come from the same file: `B_GUMPITEMS` from the `$B1` reply, where the walk
+   - The rows `gump generic read` needs come from the same file: `B_GUMPITEMS` from the `$B1` reply, where the walk
      over the elements starts (only when it follows `+$30` / `+$2C` and reads the kind at `+$3C` and the state
      at `+$60`: 7.0.61.13 and older lay elements out differently and get none); `B_GUMPPAGE` from the
      page-visibility test of each element's `+$08`, and `B_GUMPFLAGS` from the server gump constructor's three

@@ -411,7 +411,7 @@ class Probe:
     KNOWN_KINDS = set(range(0, 16)) | {17}
 
     def gump_elements(self, g, cap=2048):
-        """checks B_GUMPITEMS (gump read) on an open server gump: its elements, children after their group,
+        """checks B_GUMPITEMS (gump generic read) on an open server gump: its elements, children after their group,
         must all have a known kind (+$3C) and the list must end. Only a note: nothing is found here."""
         items = self.c.v.get('B_GUMPITEMS')
         if not items:

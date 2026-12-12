@@ -1,15 +1,15 @@
 ---
-title: "GetGumpElem"
-description: "Reads one element of the gump the last `ReadGump` read, counting from 0."
+title: "GetGenericGumpElem"
+description: "Reads one element of the gump the last `ReadGenericGump` read, counting from 0."
 kind: dll-method
 category: method
-syntax: "Call GetGumpElem index"
+syntax: "Call GetGenericGumpElem index"
 needsClient: true
-related: ["Gump", "#GumpElemKind", "dll:ReadGump"]
-aliases: ["UO.GetGumpElem"]
+related: ["Gump", "#GenericGumpElemKind", "dll:ReadGenericGump"]
+aliases: ["UO.GetGenericGumpElem"]
 ---
 
-Reads one element of the gump the last `ReadGump` read, counting from 0. A value a script reads as `N/A` is nil in its slot, so there are always sixteen values. Returns a single nil when there is no such element.
+Reads one element of the gump the last `ReadGenericGump` read, counting from 0. A value a script reads as `N/A` is nil in its slot, so there are always sixteen values. Returns a single nil when there is no such element.
 
 ## Parameters
 
@@ -23,7 +23,7 @@ In this order, from stack position 1:
 
 | Value | Type | Meaning |
 |---|---|---|
-| `kind` | string | The layout word, as `#GumpElemKind`: `button`, `text`, `htmlgump`, ... |
+| `kind` | string | The layout word, as `#GenericGumpElemKind`: `button`, `text`, `htmlgump`, ... |
 | `x` | number | Left edge inside the gump, in pixels. |
 | `y` | number | Top edge inside the gump, in pixels. |
 | `width` | number | In pixels. |
@@ -38,7 +38,7 @@ In this order, from stack position 1:
 | `text` | string | Its text as the client keeps it, markup included. |
 | `plain` | string | The same, an HTML text's markup removed. |
 | `tooltip` | number | Its tooltip cliloc. |
-| `args` | string | What follows the kind word in the gump's layout, the text last, as `#GumpElemArgs`. |
+| `args` | string | What follows the kind word in the gump's layout, the text last, as `#GenericGumpElemArgs`. |
 
 :::note
 Texts are UTF-8, as `GetBuff`'s. See [`gump`](/commands/gump/) for what each kind keeps.

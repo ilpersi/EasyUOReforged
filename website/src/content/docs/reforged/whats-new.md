@@ -67,12 +67,14 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
   [`#GumpReplyRes`](/variables/gumpreplyres/) says whether it went out. It also records the answers you click by
   hand, counted by [`#GumpReplyCnt`](/variables/gumpreplycnt/), from the moment the editor finds the client: click
   once, read `#GumpReply`, and the script knows what to send.
-- **[`Gump`](/commands/gump/)**: read what a server gump holds. `gump read` reads the gump `scangumps` selected,
-  `gump elem 3` picks its third element: a button with the ID a click sends back
-  ([`#GumpElemID`](/variables/gumpelemid/)), a text, what the player typed in a text entry, whether a checkbox is
-  ticked, a picture's art, an HTML text with and without its markup, each with its position and size, and the
-  whole element as the gump's layout has it ([`#GumpElemArgs`](/variables/gumpelemargs/)). A script finds the button
-  next to a text and answers with `exevent GumpReply`, without IDs read by hand. It only reads client memory.
+- **[`Gump`](/commands/gump/)**: read what a server gump holds. `gump generic read` reads the gump `scangumps`
+  selected, `gump generic elem 3` picks its third element: a button with the ID a click sends back
+  ([`#GenericGumpElemID`](/variables/genericgumpelemid/)), a text, what the player typed in a text entry, whether a
+  checkbox is ticked, a picture's art, an HTML text with and without its markup, each with its position and size,
+  and the whole element as the gump's layout has it ([`#GenericGumpElemArgs`](/variables/genericgumpelemargs/)). A
+  script finds the button next to a text and answers with `exevent GumpReply`, without IDs read by hand. It only
+  reads client memory. The `#GenericGump…` variables have a group of their own, *Gumps - Generic*, in the
+  variable tree, next to the *Gumps* group of `scangumps`, now called *Gumps - Base*.
 - **[`MoveItem`](/commands/moveitem/)**: move an item, or part of a stack, into a container in one line. It
   picks it up, drops it, waits, tries again when that is safe, and checks the client's item list (never the
   journal) to say in [`#MoveRes`](/variables/moveres/) whether it arrived, instead of a hand-written drag,
@@ -213,8 +215,8 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
 - [`ScanGumps`](/dll/scangumps/) and [`GetGump`](/dll/getgump/) list the open gump windows, as `scangumps`;
   a value a script reads as `N/A` is nil in its slot. [`GumpReply`](/dll/gumpreply/) answers a server gump and
   [`GetGumpReply`](/dll/getgumpreply/) returns the last answer; [`GumpReplyCnt`](/dll/gumpreplycnt/) counts them.
-  [`ReadGump`](/dll/readgump/) and [`GetGumpElem`](/dll/getgumpelem/) read a server gump's elements, as `gump read`
-  and `gump elem`.
+  [`ReadGenericGump`](/dll/readgenericgump/) and [`GetGenericGumpElem`](/dll/getgenericgumpelem/) read a server gump's elements, as `gump generic read`
+  and `gump generic elem`.
 - [`MountID`](/dll/mountid/) and [`MountType`](/dll/mounttype/) read the mount, as `#MountID` and
   `#MountType` (0 on foot). [`GetItem`](/dll/getitem/) returns an 11th value after its original ten: the
   item's equip layer, as `#FindLayer` (0 when nobody wears it).

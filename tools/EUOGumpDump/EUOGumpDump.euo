@@ -81,19 +81,19 @@ logfile write md
 logfile write md - `N/A`: the window or the element does not have that value. *(empty)*: a text with nothing in it.
 logfile write md - `-1` is `#true`, `0` is `#false`.
 logfile write md - In a text, `\n` is a line break, `\t` a tab and `\\` a backslash. Markup such as `<BR>` is as the client keeps it.
-logfile write md - `#GumpElemID` is what a click sends, for `exevent GumpReply`.
+logfile write md - `#GenericGumpElemID` is what a click sends, for `exevent GumpReply`.
 logfile write md
 logfile write md ## Windows
 logfile write md
-logfile write md |#GumpIndex|#GumpName|#GumpKind|#GumpSerial|#GumpTypeID|#GumpRes|
+logfile write md |#GumpIndex|#GumpName|#GumpKind|#GumpSerial|#GumpTypeID|#GenericGumpRes|
 logfile write md |---|---|---|---|---|---|
 for %w 1 %windows
 {
   set #GumpIndex %w
   if ! %serveronly || #GumpName = generic_gump
   {
-    gump read
-    logfile write md | %w | ` , #GumpName , ` | ` , #GumpKind , ` | ` , #GumpSerial , ` | ` , #GumpTypeID , ` | ` , #GumpRes , ` |
+    gump generic read
+    logfile write md | %w | ` , #GumpName , ` | ` , #GumpKind , ` | ` , #GumpSerial , ` | ` , #GumpTypeID , ` | ` , #GenericGumpRes , ` |
   }
 }
 
@@ -116,9 +116,9 @@ halt
 
 ; ---- one window: the one #GumpIndex selects, number %w ---------------------
 sub window
-  gump read
-  set %count #GumpElemCnt
-  log Window %w of %windows , : #GumpName - #GumpRes - %count elements
+  gump generic read
+  set %count #GenericGumpElemCnt
+  log Window %w of %windows , : #GumpName - #GenericGumpRes - %count elements
   logfile write md
   if #GumpTypeID = N/A
     logfile write md ## %w , #dot #GumpName
@@ -138,11 +138,11 @@ sub window
   logfile write md | `#GumpObjID` | ` , #GumpObjID , ` |
   logfile write md | `#GumpSerial` | ` , #GumpSerial , ` |
   logfile write md | `#GumpTypeID` | ` , #GumpTypeID , ` |
-  logfile write md | `#GumpRes` | ` , #GumpRes , ` |
-  logfile write md | `#GumpElemCnt` | ` , %count , ` |
-  logfile write md | `#GumpPage` | ` , #GumpPage , ` |
+  logfile write md | `#GenericGumpRes` | ` , #GenericGumpRes , ` |
+  logfile write md | `#GenericGumpElemCnt` | ` , %count , ` |
+  logfile write md | `#GenericGumpPage` | ` , #GenericGumpPage , ` |
   logfile write md
-  if #GumpRes <> ok
+  if #GenericGumpRes <> ok
   {
     gosub whynot
     return
@@ -156,15 +156,15 @@ sub window
   gosub texts
 return
 
-; ---- why there are no elements: #GumpRes of the gump read just done --------
+; ---- why there are no elements: #GenericGumpRes of the gump generic read just done --------
 sub whynot
-  if #GumpRes = notgeneric
+  if #GenericGumpRes = notgeneric
     logfile write md Not a gump the server sent, so it has no elements to read.
-  if #GumpRes = gone
+  if #GenericGumpRes = gone
     logfile write md The gump closed, or the server replaced it, while this file was being written.
-  if #GumpRes = unsupported
+  if #GenericGumpRes = unsupported
     logfile write md The elements can't be read on this client build.
-  if #GumpRes notin notgeneric_gone_unsupported
+  if #GenericGumpRes notin notgeneric_gone_unsupported
     logfile write md The elements were not read.
 return
 
@@ -172,16 +172,16 @@ return
 sub numbers
   logfile write md ### Numbers
   logfile write md
-  logfile write md |Element|#GumpElemKind|#GumpElemPosX|#GumpElemPosY|#GumpElemSizeX|#GumpElemSizeY|#GumpElemPage|#GumpElemGroup|#GumpElemID|#GumpElemArt|#GumpElemArt2|#GumpElemHue|#GumpElemState|#GumpElemTooltip|
+  logfile write md |Element|#GenericGumpElemKind|#GenericGumpElemPosX|#GenericGumpElemPosY|#GenericGumpElemSizeX|#GenericGumpElemSizeY|#GenericGumpElemPage|#GenericGumpElemGroup|#GenericGumpElemID|#GenericGumpElemArt|#GenericGumpElemArt2|#GenericGumpElemHue|#GenericGumpElemState|#GenericGumpElemTooltip|
   logfile write md |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
   for %e 1 %count
   {
-    gump elem %e
-    logfile write md | %e | ` , #GumpElemKind , `
-      + | ` , #GumpElemPosX , ` | ` , #GumpElemPosY , ` | ` , #GumpElemSizeX , ` | ` , #GumpElemSizeY , `
-      + | ` , #GumpElemPage , ` | ` , #GumpElemGroup , ` | ` , #GumpElemID , `
-      + | ` , #GumpElemArt , ` | ` , #GumpElemArt2 , ` | ` , #GumpElemHue , `
-      + | ` , #GumpElemState , ` | ` , #GumpElemTooltip , ` |
+    gump generic elem %e
+    logfile write md | %e | ` , #GenericGumpElemKind , `
+      + | ` , #GenericGumpElemPosX , ` | ` , #GenericGumpElemPosY , ` | ` , #GenericGumpElemSizeX , ` | ` , #GenericGumpElemSizeY , `
+      + | ` , #GenericGumpElemPage , ` | ` , #GenericGumpElemGroup , ` | ` , #GenericGumpElemID , `
+      + | ` , #GenericGumpElemArt , ` | ` , #GenericGumpElemArt2 , ` | ` , #GenericGumpElemHue , `
+      + | ` , #GenericGumpElemState , ` | ` , #GenericGumpElemTooltip , ` |
   }
   logfile write md
 return
@@ -190,17 +190,17 @@ return
 sub texts
   logfile write md ### Texts and arguments
   logfile write md
-  logfile write md |Element|#GumpElemKind|#GumpElemText|#GumpElemPlain|#GumpElemArgs|
+  logfile write md |Element|#GenericGumpElemKind|#GenericGumpElemText|#GenericGumpElemPlain|#GenericGumpElemArgs|
   logfile write md |---|---|---|---|---|
   for %e 1 %count
   {
-    gump elem %e
-    gosub cell #GumpElemText
+    gump generic elem %e
+    gosub cell #GenericGumpElemText
     set %text %cell
-    gosub cell #GumpElemPlain
+    gosub cell #GenericGumpElemPlain
     set %plain %cell
-    gosub cell #GumpElemArgs
-    logfile write md | %e | ` , #GumpElemKind , ` | %text | %plain | %cell |
+    gosub cell #GenericGumpElemArgs
+    logfile write md | %e | ` , #GenericGumpElemKind , ` | %text | %plain | %cell |
   }
 return
 

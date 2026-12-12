@@ -96,7 +96,7 @@ unit uocommands;
   table since 4.0.0c B_CONTNEXT+$92 = B_STATNAME+$26, and the fixed-base builds keep the original
   expression byte for byte (docs/beta-31-variables.md).
 
-  Port addition (gump read, 2026-12-09): GumpRead reads the elements of one server gump of the last
+  Port addition (gump generic read, 2026-12-09): GumpRead reads the elements of one server gump of the last
   ScanGumps snapshot into GumpData (uogumpelems.pas holds the record layout and the formatting). It only
   reads: FindLiveGump checks before and after the read that the gump is still open, still a server gump of
   the same type, with the same serial, so a window that closed or was replaced meanwhile gives "gone"
@@ -284,7 +284,7 @@ type
     GumpRes     : TGumpInfo;            // the entry GetGump selected
     GumpValid   : Boolean;              // GumpRes holds a real entry
     GumpPos     : Cardinal;             // the selected position, 1-based (what #GumpIndex shows)
-    GumpData    : TGumpData;            // what the last GumpRead found (port addition, gump read)
+    GumpData    : TGumpData;            // what the last GumpRead found (port addition, gump generic read)
     PathPlanner : TPathPlanner;         // port addition (PATH): options, rules and the last path
     PathDifs    : Boolean;              // read the dif files (path set difs)
     PathLive    : TLiveOverlay;         // the world model plus what the client holds (PathSource)
@@ -361,7 +361,7 @@ type
     procedure   GetGump(Index : Cardinal);
     procedure   GumpSelect(Pos : Cardinal);
     function    FindLiveGump(Addr, TypeID : Cardinal; out G : TGumpInfo) : Boolean;
-    // Port addition (gump read): the elements of entry Index (0-based) of the snapshot into GumpData.
+    // Port addition (gump generic read): the elements of entry Index (0-based) of the snapshot into GumpData.
     // -> 'ok', 'noclient', 'none' (no such entry), 'notgeneric', 'unsupported' (the rows are 0 on this
     // build, or its elements do not fit them) or 'gone' (closed or replaced since the scan, or while
     // reading). GumpData is empty unless 'ok'.
@@ -1784,7 +1784,7 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
-// gump read: entry Index of the snapshot, checked against the client's list before and after.
+// gump generic read: entry Index of the snapshot, checked against the client's list before and after.
 function TUOCmd.GumpRead(Index : Cardinal) : String;
 var
   G, Live : TGumpInfo;
