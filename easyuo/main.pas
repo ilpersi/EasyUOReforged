@@ -1031,7 +1031,7 @@ begin
          end;
     // Port change: was http://wiki.easyuo.com, which is gone. The documentation site is built from
     // this repo's website\ folder.
-   100 : ShellExecute(0,'open','https://ilpersi.github.io/EasyUOReforged/','','',SW_SHOW);
+   100 : ShellExecute(0,'open','https://easyuo-reforged.com/','','',SW_SHOW);
     // Port change: was http://www.easyuo.com, the original project's site.
    101 : ShellExecute(0,'open','https://github.com/ilpersi/EasyUOReforged','','',SW_SHOW);
    102 : ShowMessage('EasyUO Reforged '+REFORGED_VERSION+#13#10#13#10+

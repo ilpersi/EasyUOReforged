@@ -9,8 +9,8 @@ It never edits the repository's sources. It writes a report, a Pascal snippet to
 and fresh signatures.
 
 A guided walkthrough with real output, and the full process of adding a client around it, are on the
-documentation site: [Using EUOMigrate](https://ilpersi.github.io/EasyUOReforged/developers/euomigrate/)
-and [Add a new client](https://ilpersi.github.io/EasyUOReforged/developers/adding-a-client/).
+documentation site: [Using EUOMigrate](https://easyuo-reforged.com/developers/euomigrate/)
+and [Add a new client](https://easyuo-reforged.com/developers/adding-a-client/).
 
 ## Setup
 

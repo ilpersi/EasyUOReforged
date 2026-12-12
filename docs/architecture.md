@@ -2,8 +2,8 @@
 
 How the codebase is laid out and the design decisions that aren't obvious from
 reading it. For build instructions see
-[Build from source](https://ilpersi.github.io/EasyUOReforged/developers/building/); for the
-scripting language see the [documentation site](https://ilpersi.github.io/EasyUOReforged/).
+[Build from source](https://easyuo-reforged.com/developers/building/); for the
+scripting language see the [documentation site](https://easyuo-reforged.com/).
 
 ## Layers
 
@@ -161,7 +161,7 @@ needs. The re-encoding was done mechanically (`tests/tools/DeriveCstDbMilestones
 and is verified end-to-end against a golden fixture (see *Testing*).
 
 Adding a new client version is the most common maintenance task — see
-[Add a new client](https://ilpersi.github.io/EasyUOReforged/developers/adding-a-client/) on the documentation site.
+[Add a new client](https://easyuo-reforged.com/developers/adding-a-client/) on the documentation site.
 
 ### `uo.dll` export names
 
