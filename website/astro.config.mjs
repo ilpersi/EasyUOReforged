@@ -23,9 +23,10 @@ const agentPack = {
 	},
 };
 
-// Pages link to each other root-relative ("/variables/findid/"); this puts the GitHub Pages
-// base ("/EasyUOReforged") in front at build time, so no page has to spell it out. It runs as an
-// mdast plugin, before the links validator (a hast plugin) sees the links.
+// Pages link to each other root-relative ("/variables/findid/"); this puts the deploy base
+// (BASE in src/reference.mjs, empty while the site is served at the root of its domain) in front at
+// build time, so no page has to spell it out. It runs as an mdast plugin, before the links validator
+// (a hast plugin) sees the links.
 const baseLinks = {
 	name: 'base-links',
 	/** @param {{ url: string }} node @param {any} ctx */
@@ -38,7 +39,7 @@ const baseLinks = {
 
 export default defineConfig({
 	site: SITE,
-	base: BASE,
+	base: BASE || '/',
 	trailingSlash: 'always',
 	// Pages that moved: the old address answers with a page that sends the browser on, so bookmarks
 	// and links from elsewhere keep working. Astro puts the base in front of the old address but not of

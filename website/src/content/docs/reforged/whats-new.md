@@ -276,7 +276,7 @@ See [Editing and debugging](/guide/debugging/).
 - **[The agent pack](/guide/agents/)** (the `agent` folder of the release zip): the language rules, every
   command and `#variable`, and this documentation as plain files, so that Claude Code, Codex, Cursor and other
   AI coding agents write EasyUO scripts from names they looked up instead of ones they made up. The site
-  offers the same as [llms.txt](https://ilpersi.github.io/EasyUOReforged/llms.txt).
+  offers the same as [llms.txt](https://easyuo-reforged.com/llms.txt).
 
 ## Not in Reforged
 

@@ -1,6 +1,6 @@
 # EasyUO Reforged documentation site
 
-The source of <https://ilpersi.github.io/EasyUOReforged/>, built with
+The source of <https://easyuo-reforged.com/>, built with
 [Astro Starlight](https://starlight.astro.build) and published to GitHub Pages by
 [`.github/workflows/docs.yml`](../.github/workflows/docs.yml) (*Publish docs site*) from the latest
 release, each time a release is cut or when the workflow is run by hand. Pushes to `main` and pull
@@ -14,7 +14,7 @@ Needs Node.js 22.23 or later.
 ```
 cd website
 npm ci
-npm run dev        # live preview at http://127.0.0.1:4321/EasyUOReforged/
+npm run dev        # live preview at http://127.0.0.1:4321/
 npm run build      # full build, as CI does: fails on broken links or bad frontmatter
 ```
 
@@ -45,9 +45,10 @@ the A–Z lists, so the body only needs prose and examples:
   endless main loop may end with its `goto`). `CheckDocsCoverage.ps1` checks the ending. An ID only the
   reader knows is set at the top with a comment (`set %petid ABCDEFG ; your pet's ID`). A file meant to be
   called gets a `title="..."` and ends with `exit`.
-- Link to other pages root-relative, without the `/EasyUOReforged` base: `[#FindID](/variables/findid/)`.
-  The build adds the base. (Hero `link:` and `LinkCard href` in `.mdx` files are the exception:
-  they need the base written out.)
+- Link to other pages root-relative: `[#FindID](/variables/findid/)`. The site is served at the root
+  of easyuo-reforged.com, so there is no base; if `BASE` in `src/reference.mjs` is ever set, the build
+  adds it to these links. (Hero `link:` and `LinkCard href` in `.mdx` files are the exception: they
+  would need that base written out.)
 - In `sets:` and `related:`, name things as a script would: `'#FindID'`, `'FindItem'`,
   `'event Drag'`, `'dll:ScanItems'`. A name whose page doesn't exist yet shows as plain text.
 - `source: wiki` marks text derived from the EasyUO wiki: the page then shows the GFDL 1.2 notice.

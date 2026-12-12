@@ -166,7 +166,7 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` serves the site at `http://localhost:4321/EasyUOReforged/` and reloads a page when you save
+`npm run dev` serves the site at `http://127.0.0.1:4321/` and reloads a page when you save
 it. `npm run build` builds it into `website/dist/` and fails on a broken internal link, as the Docs build
 check workflow does for every pull request and every push to `main`. The pages are the Markdown files in `website/src/content/docs/`.
 
