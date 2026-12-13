@@ -17,6 +17,9 @@ EasyUO 1.5 reads one pixel per call with `GetDC(window)` + `GetPixel`, and Refor
 
 ### The reporter's runs (KalOcrDiag maps)
 
+The maps come from `tests/tools/KalOcrDiag.euo` (pixel maps of the open bulk order book, one `kaldiag_*.txt` per
+run) and are drawn as PNG files by `tests/tools/RenderKalOcrDiag.ps1`.
+
 - Runs 214132 and 220443 (beta): the map showed other windows and flat grey where the book was.
 - Run 214300 (standard client): the map showed the book.
 - Run 225247 (beta maximized, the editor minimized, nothing covering the client): every pixel was 11250603 =
@@ -25,7 +28,7 @@ EasyUO 1.5 reads one pixel per call with `GetDC(window)` + `GetPixel`, and Refor
 - The beta process has one visible top-level window, class `Ultima Online`, ex-style `$110` (no
   `WS_EX_NOREDIRECTIONBITMAP`): `UOSel.HWnd` is the right window, and reads at a shifted position are ruled out.
 
-### The probe (`tests/tools/PixCaptureProbe.ps1`, untracked)
+### The probe (`tests/tools/PixCaptureProbe.ps1`)
 
 PowerShell with inline C#, run DPI-unaware as Reforged is. It times `GetPixel` on a 20x10 grid, a `BitBlt` of the
 window DC, and `PrintWindow` with flags 0, 2 (`PW_RENDERFULLCONTENT`) and 3 (`PW_CLIENTONLY` too), compares them on a

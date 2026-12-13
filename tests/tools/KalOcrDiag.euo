@@ -1,0 +1,110 @@
+; KalOcrDiag.euo - records what KalOCR sees in the bulk order book.
+; Open the book, then run this script. It takes about one minute.
+; It writes kaldiag_<client version>_<time>.txt in the EasyUO Reforged folder.
+set #lpc 10000
+set %file kaldiag_ , #cliver , _ , #time , .txt
+logfile open diag %file new
+if #logres <> ok
+{
+  display ok Can't write %file : #logres
+  halt
+}
+logfile write diag Reforged #reforgedver client #cliver
+logfile write diag gamearea #clileft #clitop #clixres #cliyres
+logfile write diag front #contname #contposx #contposy #contsizex #contsizey
+set %bx n/a
+scangumps
+for %g 1 #gumpcnt
+{
+  set #gumpindex %g
+  logfile write diag gump %g #gumpname #gumpposx #gumpposy #gumpsizex #gumpsizey #gumptypeid
+  if #gumpname = generic_gump && #gumpsizex >= 600 && #gumpsizex <= 640 && %bx = n/a
+  {
+    set %bx #gumpposx
+    set %by #gumpposy
+    set %bw #gumpsizex
+    set %bh #gumpsizey
+  }
+}
+if %bx = n/a
+{
+  logfile write diag no book found
+  display ok No bulk order book found. Open the book and run the script again.
+  halt
+}
+logfile write diag book %bx %by %bw %bh
+
+; the two colours KalOCR reads first
+set %x %bx + 147
+set %y %by + 77
+savepix %x %y 1
+logfile write diag textcolour %x %y #pixcol
+set %x %bx + 422
+set %y %by + 102
+savepix %x %y 1
+logfile write diag numbercolour %x %y #pixcol
+
+; maps: . is black, # is white, other colours get a letter (listed at the end)
+set %syms .#abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-/<>=()[]{}~@$^&:'"\`
+set %sym0 .
+set %sym16777215 #
+set %ncol 2
+log Reading the book. Don't move it until the Done message (about one minute).
+
+; 1: header and first row, every pixel
+set %x0 %bx + 30
+set %y0 %by + 60
+set %x1 %bx + 330
+set %y1 %by + 115
+set %st 1
+gosub map
+; 2: the whole book and 40 pixels around it, every 4th pixel
+set %x0 %bx - 40
+set %y0 %by - 40
+set %x1 %bx + %bw + 40
+set %y1 %by + %bh + 40
+set %st 4
+gosub map
+
+for %i 3 %ncol
+{
+  str mid %syms %i 1
+  set %v %palcol . %i
+  logfile write diag colour #strres %v
+}
+logfile write diag end
+logfile close diag
+display ok Done. Please send %file from the EasyUO Reforged folder.
+halt
+
+sub map
+  logfile write diag map %x0 %y0 %x1 %y1 step %st
+  set %my %y0
+  while %my <= %y1
+  {
+    set %line |
+    set %mx %x0
+    while %mx <= %x1
+    {
+      savepix %mx %my 1
+      set %c #pixcol
+      set %ch %sym . %c
+      if %ch = n/a
+      {
+        set %ch ?
+        if %ncol < 86
+        {
+          set %ncol %ncol + 1
+          str mid %syms %ncol 1
+          set %ch #strres
+          set %palcol . %ncol %c
+        }
+        set %sym . %c %ch
+      }
+      set %line %line , %ch
+      set %mx %mx + %st
+    }
+    logfile write diag %line
+    set %my %my + %st
+  }
+return
