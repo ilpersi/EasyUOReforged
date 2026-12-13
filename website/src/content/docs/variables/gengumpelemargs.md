@@ -1,19 +1,19 @@
 ---
-title: "#GenericGumpElemArgs"
+title: "#GenGumpElemArgs"
 description: "What follows the selected gump element's kind in the gump's layout: its numbers in the layout's order, the text last."
 kind: variable
-category: genericgump
+category: gengump
 access: ro
 type: string
 origin: reforged
 needsClient: true
-related: ["Gump", "#GenericGumpElemKind", "#GenericGumpElemText"]
+related: ["Gump", "#GenGumpElemKind", "#GenGumpElemText"]
 aliases: ["gump layout", "gump element arguments", "gump args"]
 ---
 
-`#GenericGumpElemArgs` is the element [`gump generic elem`](/commands/gump/#gump-generic-elem) selected as the gump's layout has it, after
-its [`#GenericGumpElemKind`](/variables/genericgumpelemkind/): its numbers in the layout's order, separated by spaces, then its
-text. `button 50 150 4005 4007 1 0 1` is read as `#GenericGumpElemKind` `button` and `#GenericGumpElemArgs`
+`#GenGumpElemArgs` is the element [`gump generic elem`](/commands/gump/#gump-generic-elem) selected as the gump's layout has it, after
+its [`#GenGumpElemKind`](/variables/gengumpelemkind/): its numbers in the layout's order, separated by spaces, then its
+text. `button 50 150 4005 4007 1 0 1` is read as `#GenGumpElemKind` `button` and `#GenGumpElemArgs`
 `50 150 4005 4007 1 0 1`. Each kind's order is in [Kinds and their arguments](/commands/gump/#kinds-and-their-arguments).
 
 - The text is last, on one line: line breaks and tabs are spaces, and spaces at its end are dropped.
@@ -27,10 +27,10 @@ Reads `N/A` for an `htmlgump` on a client build whose HTML texts are not mapped.
 ```euo
 scangumps
 gump generic read
-for %i 1 #GenericGumpElemCnt
+for %i 1 #GenGumpElemCnt
 {
   gump generic elem %i
-  log #GenericGumpElemKind #GenericGumpElemArgs
+  log #GenGumpElemKind #GenGumpElemArgs
 }
 halt
 ```

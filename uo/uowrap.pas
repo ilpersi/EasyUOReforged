@@ -65,10 +65,10 @@ unit uowrap;
 
   Port addition (not in the original): UOTbl's methods 074 / 075, ReadGenericGump and GetGenericGumpElem, the script's
   GUMP GENERIC READ and GUMP GENERIC ELEM (uogumpelems.pas), as a Read + Get pair. ReadGenericGump(index, 0-based in ScanGumps' list)
-  reads that server gump's elements and returns their count, the page it shows and the script's #GenericGumpRes word
+  reads that server gump's elements and returns their count, the page it shows and the script's #GenGumpRes word
   ('ok', 'noclient', 'none', 'notgeneric', 'unsupported', 'gone'); the count is 0 and the page nil unless 'ok'.
   GetGenericGumpElem(index, 0-based) pushes that element's kind word, x, y, width, height, page, group, ID, art, art2,
-  hue, state, text, plain text, tooltip and arguments, as the #GenericGumpElem... variables have them, a nil in the
+  hue, state, text, plain text, tooltip and arguments, as the #GenGumpElem... variables have them, a nil in the
   slot of each value a script would see as N/A, or a single nil when there is no such element. Numbers stay
   numbers, the state is a boolean, texts are UTF-8 as GetBuff's.
 }

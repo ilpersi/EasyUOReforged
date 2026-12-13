@@ -36,7 +36,7 @@ export const VARIABLE_CATEGORIES = [
 	['cursor', 'Cursor & targeting'],
 	['finditem', 'FindItem'],
 	['gumps', 'Gumps - Base'],
-	['genericgump', 'Gumps - Generic'],
+	['gengump', 'Gumps - Generic'],
 	['journal', 'Journal & messages'],
 	['lastaction', 'Last action'],
 	['path', 'Pathfinding'],

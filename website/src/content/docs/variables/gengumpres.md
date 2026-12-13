@@ -1,19 +1,19 @@
 ---
-title: "#GenericGumpRes"
+title: "#GenGumpRes"
 description: "The answer of the last gump generic line: ok, noclient, none, notgeneric, unsupported or gone after gump generic read; ok or none after gump generic elem."
 kind: variable
-category: genericgump
+category: gengump
 access: ro
 type: string
 origin: reforged
 needsClient: true
-related: ["Gump", "#GenericGumpElemCnt", "ScanGumps", "#GumpIndex"]
+related: ["Gump", "#GenGumpElemCnt", "ScanGumps", "#GumpIndex"]
 aliases: ["gump result", "gump generic read result"]
 ---
 
-`#GenericGumpRes` holds the answer of the last [`gump generic`](/commands/gump/) line:
+`#GenGumpRes` holds the answer of the last [`gump generic`](/commands/gump/) line:
 
-| Line | `#GenericGumpRes` |
+| Line | `#GenGumpRes` |
 |---|---|
 | `gump generic read` | `ok`, `noclient`, `none` (no gump selected), `notgeneric` (not a server gump), `unsupported` (this client build is not mapped) or `gone` (closed or replaced since `scangumps`). |
 | `gump generic elem {n}` | `ok`, or `none` when there is no element `n`. |
@@ -26,11 +26,11 @@ A `gump` line with another word after `gump` or after `generic`, or none, leaves
 ```euo
 scangumps
 gump generic read
-if #GenericGumpRes = gone
+if #GenGumpRes = gone
 {
   scangumps
   gump generic read
 }
-log #GenericGumpRes #GenericGumpElemCnt
+log #GenGumpRes #GenGumpElemCnt
 halt
 ```

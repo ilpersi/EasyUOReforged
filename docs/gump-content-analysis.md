@@ -1,7 +1,7 @@
 # Server gump contents in client memory, and showing gumps from a script
 
 Analysis of 2026-12-03/04 (command and variable names updated 2026-12-12 to `gump generic …` and
-`#GenericGump…`, see *Decisions on naming* in [`gump-system-prompt.md`](gump-system-prompt.md)). It continues [`gump-analysis.md`](gump-analysis.md), which covers the gump list
+`#GenGump…`, shortened from `#GenericGump…` on 2026-12-13, see *Decisions on naming* in [`gump-system-prompt.md`](gump-system-prompt.md)). It continues [`gump-analysis.md`](gump-analysis.md), which covers the gump list
 (`C_CONTPOS`, the `+$58` chain), the base gump fields and the `$B1` answer (its §11 already found the element
 tree on 7.0.117.33). This page maps **what is inside a server gump** ("generic gump") and **how the client
 builds one**, for two features:
@@ -451,7 +451,7 @@ They combine: a user can capture with one and come back with another.
 Route A is what was proposed first; in short:
 - The saved form is ordinary script text, so the editor, the checker and autocomplete already know it, the script
   stays one file, a line can use variables, and `call` takes it from another file if wanted.
-- Three ways to make it, cheapest first: a phase-1 loop that writes `gump generic add #GenericGumpElemKind #GenericGumpElemArgs` with
+- Three ways to make it, cheapest first: a phase-1 loop that writes `gump generic add #GenGumpElemKind #GenGumpElemArgs` with
   `logfile`; a `gump generic save <file>` sub-command (or `gump generic code` into a variable); an editor command
   *Tools → Insert gump* that lists the open gumps and inserts the lines at the cursor (also an EUOCli/MCP tool).
 - A saved gump gets a type ID of its own (the shard's would share the client's remembered position, §6.4, and OSI

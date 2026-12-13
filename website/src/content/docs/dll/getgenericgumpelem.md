@@ -5,7 +5,7 @@ kind: dll-method
 category: method
 syntax: "Call GetGenericGumpElem index"
 needsClient: true
-related: ["Gump", "#GenericGumpElemKind", "dll:ReadGenericGump"]
+related: ["Gump", "#GenGumpElemKind", "dll:ReadGenericGump"]
 aliases: ["UO.GetGenericGumpElem"]
 ---
 
@@ -23,7 +23,7 @@ In this order, from stack position 1:
 
 | Value | Type | Meaning |
 |---|---|---|
-| `kind` | string | The layout word, as `#GenericGumpElemKind`: `button`, `text`, `htmlgump`, ... |
+| `kind` | string | The layout word, as `#GenGumpElemKind`: `button`, `text`, `htmlgump`, ... |
 | `x` | number | Left edge inside the gump, in pixels. |
 | `y` | number | Top edge inside the gump, in pixels. |
 | `width` | number | In pixels. |
@@ -38,7 +38,7 @@ In this order, from stack position 1:
 | `text` | string | Its text as the client keeps it, markup included. |
 | `plain` | string | The same, an HTML text's markup removed. |
 | `tooltip` | number | Its tooltip cliloc. |
-| `args` | string | What follows the kind word in the gump's layout, the text last, as `#GenericGumpElemArgs`. |
+| `args` | string | What follows the kind word in the gump's layout, the text last, as `#GenGumpElemArgs`. |
 
 :::note
 Texts are UTF-8, as `GetBuff`'s. See [`gump`](/commands/gump/) for what each kind keeps.

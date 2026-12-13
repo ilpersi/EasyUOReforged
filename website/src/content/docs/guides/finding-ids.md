@@ -105,11 +105,11 @@ for %i 1 #GumpCnt
 }
 set #GumpIndex %found
 gump generic read
-log #GenericGumpRes : #GenericGumpElemCnt elements, type ID #GumpTypeID
-for %i 1 #GenericGumpElemCnt
+log #GenGumpRes : #GenGumpElemCnt elements, type ID #GumpTypeID
+for %i 1 #GenGumpElemCnt
 {
   gump generic elem %i
-  log %i #GenericGumpElemKind #GenericGumpElemArgs
+  log %i #GenGumpElemKind #GenGumpElemArgs
 }
 halt
 ```

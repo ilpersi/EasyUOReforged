@@ -6,8 +6,8 @@ category: client
 syntax: "gump generic read\ngump generic elem {n}"
 origin: reforged
 needsClient: true
-sets: ['#GenericGumpRes', '#GenericGumpElemCnt', '#GenericGumpPage', '#GenericGumpElemKind', '#GenericGumpElemPosX', '#GenericGumpElemPosY', '#GenericGumpElemSizeX', '#GenericGumpElemSizeY', '#GenericGumpElemPage', '#GenericGumpElemGroup', '#GenericGumpElemID', '#GenericGumpElemArt', '#GenericGumpElemArt2', '#GenericGumpElemHue', '#GenericGumpElemState', '#GenericGumpElemText', '#GenericGumpElemPlain', '#GenericGumpElemTooltip', '#GenericGumpElemArgs']
-related: ['ScanGumps', '#GenericGumpRes', '#GenericGumpElemArgs', 'exevent GumpReply', '#GumpTypeID', 'dll:ReadGenericGump', 'dll:GetGenericGumpElem']
+sets: ['#GenGumpRes', '#GenGumpElemCnt', '#GenGumpPage', '#GenGumpElemKind', '#GenGumpElemPosX', '#GenGumpElemPosY', '#GenGumpElemSizeX', '#GenGumpElemSizeY', '#GenGumpElemPage', '#GenGumpElemGroup', '#GenGumpElemID', '#GenGumpElemArt', '#GenGumpElemArt2', '#GenGumpElemHue', '#GenGumpElemState', '#GenGumpElemText', '#GenGumpElemPlain', '#GenGumpElemTooltip', '#GenGumpElemArgs']
+related: ['ScanGumps', '#GenGumpRes', '#GenGumpElemArgs', 'exevent GumpReply', '#GumpTypeID', 'dll:ReadGenericGump', 'dll:GetGenericGumpElem']
 dll: ReadGenericGump
 aliases: ['gump content', 'gump elements', 'gump buttons', 'button id', 'gump text', 'read gump', 'gump info', 'server gump', 'text entry', 'checkbox', 'radio button', 'html']
 ---
@@ -23,10 +23,10 @@ their own.
 ```euo
 scangumps
 gump generic read        ; the gump #GumpIndex selects
-for %i 1 #GenericGumpElemCnt
+for %i 1 #GenGumpElemCnt
 {
   gump generic elem %i
-  log #GenericGumpElemKind #GenericGumpElemArgs
+  log #GenGumpElemKind #GenGumpElemArgs
 }
 halt
 ```
@@ -36,41 +36,41 @@ halt
 ## gump generic read
 
 `gump generic read` reads the server gump that [`#GumpIndex`](/variables/gumpindex/) selects in the list of the last
-[`scangumps`](/commands/scangumps/). Its answer is in [`#GenericGumpRes`](/variables/genericgumpres/):
+[`scangumps`](/commands/scangumps/). Its answer is in [`#GenGumpRes`](/variables/gengumpres/):
 
-| `#GenericGumpRes` | Meaning |
+| `#GenGumpRes` | Meaning |
 |---|---|
-| `ok` | Read: [`#GenericGumpElemCnt`](/variables/genericgumpelemcnt/) elements, the gump shows page [`#GenericGumpPage`](/variables/genericgumppage/). |
+| `ok` | Read: [`#GenGumpElemCnt`](/variables/gengumpelemcnt/) elements, the gump shows page [`#GenGumpPage`](/variables/gengumppage/). |
 | `noclient` | No client is attached. |
 | `none` | No gump is selected: `scangumps` found none, or `#GumpIndex` is past [`#GumpCnt`](/variables/gumpcnt/). |
 | `notgeneric` | The selected window is not a server gump (a backpack, a paperdoll, ...). |
 | `unsupported` | This client build is not mapped for it (see [Notes](#notes)). |
 | `gone` | The gump closed, or the shard replaced it, since `scangumps` saw it. Run `scangumps` again. |
 
-Unless the answer is `ok`, `#GenericGumpElemCnt` is `0`. A `gump generic read` selects no element: use
+Unless the answer is `ok`, `#GenGumpElemCnt` is `0`. A `gump generic read` selects no element: use
 `gump generic elem`.
 
 ## gump generic elem
 
 `gump generic elem {n}` selects element `n` of the last `gump generic read`, counting from 1, for the
-`#GenericGumpElem…` variables. [`#GenericGumpRes`](/variables/genericgumpres/) is `ok`, or `none` when there is no
+`#GenGumpElem…` variables. [`#GenGumpRes`](/variables/gengumpres/) is `ok`, or `none` when there is no
 element `n`. It reads nothing from the client: the elements are those `gump generic read` found.
 
 | Variable | Value |
 |---|---|
-| [`#GenericGumpElemKind`](/variables/genericgumpelemkind/) | What it is: `button`, `text`, `htmlgump`, ... (table below). |
-| [`#GenericGumpElemPosX`](/variables/genericgumpelemposx/), [`#GenericGumpElemPosY`](/variables/genericgumpelemposy/) | Its position inside the gump, in pixels. |
-| [`#GenericGumpElemSizeX`](/variables/genericgumpelemsizex/), [`#GenericGumpElemSizeY`](/variables/genericgumpelemsizey/) | Its size, in pixels. |
-| [`#GenericGumpElemPage`](/variables/genericgumpelempage/) | The page it is on; `0` = every page. |
-| [`#GenericGumpElemGroup`](/variables/genericgumpelemgroup/) | Its radio group. |
-| [`#GenericGumpElemID`](/variables/genericgumpelemid/) | What a click sends back: the button ID, or the switch or text entry ID. |
-| [`#GenericGumpElemArt`](/variables/genericgumpelemart/), [`#GenericGumpElemArt2`](/variables/genericgumpelemart2/) | Its art: a picture's, a button's normal and pressed art, a checkbox's off and on art. |
-| [`#GenericGumpElemHue`](/variables/genericgumpelemhue/) | A text's colour, a picture's hue. |
-| [`#GenericGumpElemState`](/variables/genericgumpelemstate/) | A checkbox or radio: `#true` when ticked now. |
-| [`#GenericGumpElemText`](/variables/genericgumpelemtext/) | Its text, as the client keeps it: what the player typed in a text entry, the markup of an HTML text. |
-| [`#GenericGumpElemPlain`](/variables/genericgumpelemplain/) | The same text, without an HTML text's markup. |
-| [`#GenericGumpElemTooltip`](/variables/genericgumpelemtooltip/) | Its tooltip, a cliloc number. |
-| [`#GenericGumpElemArgs`](/variables/genericgumpelemargs/) | What follows its kind in the gump's layout, the text last. |
+| [`#GenGumpElemKind`](/variables/gengumpelemkind/) | What it is: `button`, `text`, `htmlgump`, ... (table below). |
+| [`#GenGumpElemPosX`](/variables/gengumpelemposx/), [`#GenGumpElemPosY`](/variables/gengumpelemposy/) | Its position inside the gump, in pixels. |
+| [`#GenGumpElemSizeX`](/variables/gengumpelemsizex/), [`#GenGumpElemSizeY`](/variables/gengumpelemsizey/) | Its size, in pixels. |
+| [`#GenGumpElemPage`](/variables/gengumpelempage/) | The page it is on; `0` = every page. |
+| [`#GenGumpElemGroup`](/variables/gengumpelemgroup/) | Its radio group. |
+| [`#GenGumpElemID`](/variables/gengumpelemid/) | What a click sends back: the button ID, or the switch or text entry ID. |
+| [`#GenGumpElemArt`](/variables/gengumpelemart/), [`#GenGumpElemArt2`](/variables/gengumpelemart2/) | Its art: a picture's, a button's normal and pressed art, a checkbox's off and on art. |
+| [`#GenGumpElemHue`](/variables/gengumpelemhue/) | A text's colour, a picture's hue. |
+| [`#GenGumpElemState`](/variables/gengumpelemstate/) | A checkbox or radio: `#true` when ticked now. |
+| [`#GenGumpElemText`](/variables/gengumpelemtext/) | Its text, as the client keeps it: what the player typed in a text entry, the markup of an HTML text. |
+| [`#GenGumpElemPlain`](/variables/gengumpelemplain/) | The same text, without an HTML text's markup. |
+| [`#GenGumpElemTooltip`](/variables/gengumpelemtooltip/) | Its tooltip, a cliloc number. |
+| [`#GenGumpElemArgs`](/variables/gengumpelemargs/) | What follows its kind in the gump's layout, the text last. |
 
 Numbers are plain decimal numbers, as the shard sends them (not the EUO format of
 [`#GumpArt`](/variables/gumpart/)). A value the element does not have reads `N/A`: a text has no ID, a button has
@@ -78,9 +78,9 @@ no hue, nothing but a checkbox or radio has a state.
 
 ## Kinds and their arguments
 
-[`#GenericGumpElemArgs`](/variables/genericgumpelemargs/) follows the gump's layout, the text last:
+[`#GenGumpElemArgs`](/variables/gengumpelemargs/) follows the gump's layout, the text last:
 
-| `#GenericGumpElemKind` | `#GenericGumpElemArgs` |
+| `#GenGumpElemKind` | `#GenGumpElemArgs` |
 |---|---|
 | `resizepic` | `x y art width height` |
 | `gumppic` | `x y art [hue]` |
@@ -101,10 +101,10 @@ no hue, nothing but a checkbox or radio has a state.
 | `group` | `group` |
 
 - A `button`'s `type` is `1` when a click answers the shard (with its `id`), `0` when it only turns to `page`.
-- A `checkbox`'s `state` in the arguments is the one the shard sent; `#GenericGumpElemState` is what it shows now.
+- A `checkbox`'s `state` in the arguments is the one the shard sent; `#GenGumpElemState` is what it shows now.
 - `htmlgump`'s `background` and `scrollbar` are `1` or `0`. A colour the shard sent goes around the text as
   `<BASEFONT COLOR=#rrggbb>…</BASEFONT>`.
-- A text's line breaks and tabs are spaces in `#GenericGumpElemArgs`; `#GenericGumpElemText` keeps them.
+- A text's line breaks and tabs are spaces in `#GenGumpElemArgs`; `#GenGumpElemText` keeps them.
 - A `group`'s children come right after it, in their order.
 
 ## Examples
@@ -115,23 +115,23 @@ Press the button next to a text, the way you would by hand:
 set %menu JHEIIPI            ; #GumpTypeID of the menu, read once by hand
 scangumps T_ , %menu
 gump generic read
-if #GenericGumpRes <> ok
+if #GenGumpRes <> ok
   halt
 set %row N/A
-for %i 1 #GenericGumpElemCnt
+for %i 1 #GenGumpElemCnt
 {
   gump generic elem %i
-  if %row = N/A && #GenericGumpElemPlain <> N/A && Repair in #GenericGumpElemPlain
-    set %row #GenericGumpElemPosY
+  if %row = N/A && #GenGumpElemPlain <> N/A && Repair in #GenGumpElemPlain
+    set %row #GenGumpElemPosY
 }
 if %row = N/A
   halt
 set %button N/A
-for %i 1 #GenericGumpElemCnt
+for %i 1 #GenGumpElemCnt
 {
   gump generic elem %i
-  if #GenericGumpElemKind = button && #GenericGumpElemPosY >= %row - 5 && #GenericGumpElemPosY <= %row + 5
-    set %button #GenericGumpElemID
+  if #GenGumpElemKind = button && #GenGumpElemPosY >= %row - 5 && #GenGumpElemPosY <= %row + 5
+    set %button #GenGumpElemID
 }
 if %button <> N/A
   exevent GumpReply %menu %button
@@ -143,13 +143,13 @@ Read what the player typed and which boxes are ticked:
 ```euo
 scangumps T_ , %menu
 gump generic read
-for %i 1 #GenericGumpElemCnt
+for %i 1 #GenGumpElemCnt
 {
   gump generic elem %i
-  if #GenericGumpElemKind = textentry || #GenericGumpElemKind = textentrylimited
-    log text #GenericGumpElemID : #GenericGumpElemText
-  if #GenericGumpElemKind = checkbox && #GenericGumpElemState = #true
-    log ticked #GenericGumpElemID
+  if #GenGumpElemKind = textentry || #GenGumpElemKind = textentrylimited
+    log text #GenGumpElemID : #GenGumpElemText
+  if #GenGumpElemKind = checkbox && #GenGumpElemState = #true
+    log ticked #GenGumpElemID
 }
 halt
 ```
@@ -168,7 +168,7 @@ halt
   shown as a gump picture (`tilepicasgumppic`) reads as `gumppic`. The pages, buttons, IDs and arts are as the shard
   sent them.
 - **Answer it** with [`exevent GumpReply`](/commands/exevent/gumpreply/): the gump's
-  [`#GumpTypeID`](/variables/gumptypeid/) and the button's `#GenericGumpElemID`, with the IDs of the ticked switches and the
+  [`#GumpTypeID`](/variables/gumptypeid/) and the button's `#GenGumpElemID`, with the IDs of the ticked switches and the
   texts.
 
 ## Reforged notes
@@ -178,4 +178,4 @@ sub or label called `gump` keeps working.
 
 It reads the client builds from 7.0.108.0 on, `client.exe` and the relocatable `client_beta.exe`. On older builds,
 whose elements are laid out differently, `gump generic read` answers `unsupported`; on a build whose HTML texts are not
-mapped, an `htmlgump`'s `#GenericGumpElemArgs` and `#GenericGumpElemHue` read `N/A`.
+mapped, an `htmlgump`'s `#GenGumpElemArgs` and `#GenGumpElemHue` read `N/A`.

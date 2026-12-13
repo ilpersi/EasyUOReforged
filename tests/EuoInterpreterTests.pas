@@ -443,33 +443,33 @@ end;
 // of before the rename.
 procedure TEuoInterpreterTests.TestGumpReadWithNoClient;
 const
-  Elem : array[0..15] of String = ('#GenericGumpElemKind', '#GenericGumpElemPosX', '#GenericGumpElemPosY', '#GenericGumpElemSizeX',
-    '#GenericGumpElemSizeY', '#GenericGumpElemPage', '#GenericGumpElemGroup', '#GenericGumpElemID', '#GenericGumpElemArt', '#GenericGumpElemArt2',
-    '#GenericGumpElemHue', '#GenericGumpElemState', '#GenericGumpElemText', '#GenericGumpElemPlain', '#GenericGumpElemTooltip', '#GenericGumpElemArgs');
+  Elem : array[0..15] of String = ('#GenGumpElemKind', '#GenGumpElemPosX', '#GenGumpElemPosY', '#GenGumpElemSizeX',
+    '#GenGumpElemSizeY', '#GenGumpElemPage', '#GenGumpElemGroup', '#GenGumpElemID', '#GenGumpElemArt', '#GenGumpElemArt2',
+    '#GenGumpElemHue', '#GenGumpElemState', '#GenGumpElemText', '#GenGumpElemPlain', '#GenGumpElemTooltip', '#GenGumpElemArgs');
 var
   Cnt : Integer;
 begin
-  AssertEquals('#GenericGumpRes before any GUMP', 'N/A', Interp.GetVar('#GenericGumpRes'));
-  AssertEquals('#GenericGumpElemCnt', '0', Interp.GetVar('#GenericGumpElemCnt'));
-  AssertEquals('#GenericGumpPage', 'N/A', Interp.GetVar('#GenericGumpPage'));
+  AssertEquals('#GenGumpRes before any GUMP', 'N/A', Interp.GetVar('#GenGumpRes'));
+  AssertEquals('#GenGumpElemCnt', '0', Interp.GetVar('#GenGumpElemCnt'));
+  AssertEquals('#GenGumpPage', 'N/A', Interp.GetVar('#GenGumpPage'));
   PlayScript(
     'gump generic read' + #13#10 +
-    'set %read #GenericGumpRes' + #13#10 +
-    'set %cnt #GenericGumpElemCnt' + #13#10 +
+    'set %read #GenGumpRes' + #13#10 +
+    'set %cnt #GenGumpElemCnt' + #13#10 +
     'gump generic elem 1' + #13#10 +
-    'set %elem #GenericGumpRes' + #13#10 +
+    'set %elem #GenGumpRes' + #13#10 +
     'GUMP GENERIC ELEM' + #13#10 +
-    'set %noarg #GenericGumpRes' + #13#10 +
+    'set %noarg #GenGumpRes' + #13#10 +
     'gump frob' + #13#10 +
-    'set %frob #GenericGumpRes' + #13#10 +
+    'set %frob #GenGumpRes' + #13#10 +
     'gump generic elem 1' + #13#10 +
     'gump read' + #13#10 +
-    'set %bare #GenericGumpRes' + #13#10 +
+    'set %bare #GenGumpRes' + #13#10 +
     'gump generic elem 1' + #13#10 +
     'gump elem 1' + #13#10 +
-    'set %bareelem #GenericGumpRes' + #13#10 +
+    'set %bareelem #GenGumpRes' + #13#10 +
     'gump generic frob' + #13#10 +
-    'set %genfrob #GenericGumpRes' + #13#10 +
+    'set %genfrob #GenGumpRes' + #13#10 +
     'gump' + #13#10 +
     'set %x reached' + #13#10 +
     'HALT');
@@ -482,8 +482,8 @@ begin
   AssertEquals('gump read, the bare form', 'N/A', Interp.GetVar('%bare'));
   AssertEquals('gump elem 1, the bare form', 'N/A', Interp.GetVar('%bareelem'));
   AssertEquals('gump generic frob', 'N/A', Interp.GetVar('%genfrob'));
-  AssertEquals('gump alone', 'N/A', Interp.GetVar('#GenericGumpRes'));
-  AssertEquals('#GenericGumpPage', 'N/A', Interp.GetVar('#GenericGumpPage'));
+  AssertEquals('gump alone', 'N/A', Interp.GetVar('#GenGumpRes'));
+  AssertEquals('#GenGumpPage', 'N/A', Interp.GetVar('#GenGumpPage'));
   for Cnt := 0 to High(Elem) do
     AssertEquals(Elem[Cnt], 'N/A', Interp.GetVar(Elem[Cnt]));
   // the variables just before them keep their meaning

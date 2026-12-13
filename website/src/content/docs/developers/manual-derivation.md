@@ -218,7 +218,7 @@ with the offsets of older builds, is `docs/gump-analysis.md` in the repository.
 
 [`gump generic read`](/commands/gump/) reads the elements of a server gump: six offsets of the gump and of its HTML texts'
 control. Each one is `0` on a build where it has not been derived; `gump generic read` then answers `unsupported` (without
-`B_GUMPITEMS`), or an `htmlgump` reads `N/A` in `#GenericGumpElemArgs` and `#GenericGumpElemHue` (without the three HTML rows).
+`B_GUMPITEMS`), or an `htmlgump` reads `N/A` in `#GenGumpElemArgs` and `#GenGumpElemHue` (without the three HTML rows).
 
 | Value | Meaning | Relocatable (beta) | Fixed-base 7.0.108.0 and newer |
 |---|---|---|---|

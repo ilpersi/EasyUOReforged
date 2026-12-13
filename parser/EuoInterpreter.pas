@@ -166,13 +166,14 @@ unit EuoInterpreter;
   same view (uoprops.TPropCache), so PROP keeps its UTF-8 copy of the last one (FPropRaw / FPropUtf8,
   EuoPropLines.PropViewUtf8Keep) instead of converting every line again. Same answers.
   Likewise the GUMP command (GENERIC READ and GENERIC ELEM, 2026-12-12: the bare READ and ELEM of 2026-12-09
-  were renamed before any release, GUMP keeps room for other scopes) plus the read-only #GenericGumpRes,
-  #GenericGumpElemCnt, #GenericGumpPage, #GenericGumpElemKind, #GenericGumpElemPosX, #GenericGumpElemPosY,
-  #GenericGumpElemSizeX, #GenericGumpElemSizeY, #GenericGumpElemPage, #GenericGumpElemGroup, #GenericGumpElemID,
-  #GenericGumpElemArt, #GenericGumpElemArt2, #GenericGumpElemHue, #GenericGumpElemState, #GenericGumpElemText,
-  #GenericGumpElemPlain, #GenericGumpElemTooltip and #GenericGumpElemArgs (indices 154..172): GUMP GENERIC READ
+  were renamed before any release, GUMP keeps room for other scopes; 2026-12-13, also before any release: the
+  variables, #GenericGump... for a day, shortened to #GenGump...) plus the read-only #GenGumpRes,
+  #GenGumpElemCnt, #GenGumpPage, #GenGumpElemKind, #GenGumpElemPosX, #GenGumpElemPosY,
+  #GenGumpElemSizeX, #GenGumpElemSizeY, #GenGumpElemPage, #GenGumpElemGroup, #GenGumpElemID,
+  #GenGumpElemArt, #GenGumpElemArt2, #GenGumpElemHue, #GenGumpElemState, #GenGumpElemText,
+  #GenGumpElemPlain, #GenGumpElemTooltip and #GenGumpElemArgs (indices 154..172): GUMP GENERIC READ
   reads the elements of the server gump #GumpIndex selects in SCANGUMPS' snapshot (TUOCmd.GumpRead,
-  uogumpelems.pas), GUMP GENERIC ELEM I (1-based) picks one for the #GenericGumpElem... variables. Registered
+  uogumpelems.pas), GUMP GENERIC ELEM I (1-based) picks one for the #GenGumpElem... variables. Registered
   without the client flag, for the later GUMP forms that need none; GUMP GENERIC READ answers noclient itself. A
   line starting with it was a silent no-op before, and a sub or label called "gump" keeps working. The result
   field is GumpReadRes, not GumpRes: GetVar's client block runs inside "with UOVar,UOCmd do", where GumpRes is
@@ -295,7 +296,7 @@ type
     ListRes      : String;             //   #ListRes
     FProps       : TPropStore;         // port addition (SCANPROPS): #FindProp texts by item ID
     PropRes      : String;             // port addition (PROP): #PropRes
-    GumpReadRes  : String;             // port addition (GUMP): #GenericGumpRes
+    GumpReadRes  : String;             // port addition (GUMP): #GenGumpRes
     GumpReadOk   : Boolean;            //   the last GUMP GENERIC READ found a gump (UOCmd.GumpData)
     GumpElemSel  : Integer;            //   the element GUMP GENERIC ELEM selected, 0-based; -1 = none
     FPropRaw     : TPropView;          // port addition (PROP speed): the last view read, and
@@ -746,9 +747,9 @@ const
     // Port addition (PROP): index 153.
     'PropRes',
     // Port additions (GUMP): indices 154..172.
-    'GenericGumpRes','GenericGumpElemCnt','GenericGumpPage','GenericGumpElemKind','GenericGumpElemPosX','GenericGumpElemPosY','GenericGumpElemSizeX',
-    'GenericGumpElemSizeY','GenericGumpElemPage','GenericGumpElemGroup','GenericGumpElemID','GenericGumpElemArt','GenericGumpElemArt2','GenericGumpElemHue',
-    'GenericGumpElemState','GenericGumpElemText','GenericGumpElemPlain','GenericGumpElemTooltip','GenericGumpElemArgs');
+    'GenGumpRes','GenGumpElemCnt','GenGumpPage','GenGumpElemKind','GenGumpElemPosX','GenGumpElemPosY','GenGumpElemSizeX',
+    'GenGumpElemSizeY','GenGumpElemPage','GenGumpElemGroup','GenGumpElemID','GenGumpElemArt','GenGumpElemArt2','GenGumpElemHue',
+    'GenGumpElemState','GenGumpElemText','GenGumpElemPlain','GenGumpElemTooltip','GenGumpElemArgs');
 
   VarNamesRW : Array[0..34] of String = (
     'SCnt','SCnt2','LShard','ContPosX','ContPosY','NextCPosX','NextCPosY',
@@ -5595,8 +5596,8 @@ end;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Port addition. Gump GENERIC READ: the elements of the server gump #GumpIndex selects in ScanGumps' snapshot
-// (TUOCmd.GumpRead), answer in #GenericGumpRes; no element is selected afterwards. Gump GENERIC ELEM {i}: element i
-// (1-based) for the #GenericGumpElem... variables, #GenericGumpRes ok or none. Another word, or none, after GUMP
+// (TUOCmd.GumpRead), answer in #GenGumpRes; no element is selected afterwards. Gump GENERIC ELEM {i}: element i
+// (1-based) for the #GenGumpElem... variables, #GenGumpRes ok or none. Another word, or none, after GUMP
 // or after GENERIC gives N/A and changes nothing else.
 procedure TEuoInterpreter.GumpProc;
 var
@@ -5630,7 +5631,7 @@ begin
 end;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Port addition (GUMP): #GenericGumpElemKind .. #GenericGumpElemArgs (indices 157..172) of the element GUMP GENERIC ELEM
+// Port addition (GUMP): #GenGumpElemKind .. #GenGumpElemArgs (indices 157..172) of the element GUMP GENERIC ELEM
 // selected; False = N/A.
 function TEuoInterpreter.GumpElemVar(Index : Integer; out Text : String) : Boolean;
 const

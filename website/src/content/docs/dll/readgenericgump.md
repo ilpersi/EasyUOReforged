@@ -5,7 +5,7 @@ kind: dll-method
 category: method
 syntax: "Call ReadGenericGump index"
 needsClient: true
-related: ["Gump", "#GenericGumpRes", "dll:GetGenericGumpElem", "dll:ScanGumps"]
+related: ["Gump", "#GenGumpRes", "dll:GetGenericGumpElem", "dll:ScanGumps"]
 aliases: ["UO.ReadGenericGump"]
 ---
 

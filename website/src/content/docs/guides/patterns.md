@@ -271,26 +271,26 @@ halt
 ## Read what a server gump holds
 
 In EasyUO Reforged, [`gump generic read`](/commands/gump/) reads the elements of the server gump `scangumps` selected, and
-[`gump generic elem`](/commands/gump/#gump-generic-elem) picks one: what it is ([`#GenericGumpElemKind`](/variables/genericgumpelemkind/)), where,
-the ID a click on it sends back ([`#GenericGumpElemID`](/variables/genericgumpelemid/)), its text
-([`#GenericGumpElemPlain`](/variables/genericgumpelemplain/)). A script can find a button by the text next to it, read what the
+[`gump generic elem`](/commands/gump/#gump-generic-elem) picks one: what it is ([`#GenGumpElemKind`](/variables/gengumpelemkind/)), where,
+the ID a click on it sends back ([`#GenGumpElemID`](/variables/gengumpelemid/)), its text
+([`#GenGumpElemPlain`](/variables/gengumpelemplain/)). A script can find a button by the text next to it, read what the
 player typed in a text entry, or see which boxes are ticked, instead of numbers written down by hand. A button and
-its label are two elements: the label is the text on the same row. [`#GenericGumpRes`](/variables/genericgumpres/) `gone` means the
+its label are two elements: the label is the text on the same row. [`#GenGumpRes`](/variables/gengumpres/) `gone` means the
 gump closed or opened again since `scangumps`: scan again.
 
 ```euo
 set %menu JHEIIPI                   ; the gump's #GumpTypeID on your shard
 scangumps T_ , %menu
 gump generic read
-if #GenericGumpRes <> ok
+if #GenGumpRes <> ok
   halt
-for %i 1 #GenericGumpElemCnt
+for %i 1 #GenGumpElemCnt
 {
   gump generic elem %i
-  if #GenericGumpElemKind = button
-    log button #GenericGumpElemID at #GenericGumpElemPosX #GenericGumpElemPosY
-  if #GenericGumpElemPlain <> N/A
-    log text #GenericGumpElemPlain at #GenericGumpElemPosX #GenericGumpElemPosY
+  if #GenGumpElemKind = button
+    log button #GenGumpElemID at #GenGumpElemPosX #GenGumpElemPosY
+  if #GenGumpElemPlain <> N/A
+    log text #GenGumpElemPlain at #GenGumpElemPosX #GenGumpElemPosY
 }
 halt
 ```

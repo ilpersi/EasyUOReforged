@@ -54,7 +54,7 @@
 ; ============================================================================
 menu Reforge Mode 1.6
 ; this file's revision, in the report header: raise it with every change, so a report shows which copy ran
-set %st_rev 2026.12.12.1
+set %st_rev 2026.12.13.1
 
 ; ---------------------------------------------------------------------------
 ;  DEVELOPER SWITCHES (no game values here: the script finds or asks for them)
@@ -4182,22 +4182,22 @@ return
 ; ModernUO's StaticWarningGump: a background, tiled pictures, see-through areas, HTML texts, OKAY (button 1)
 ; and CANCEL (button 0), both answering (type 1, page 0) (UOContent/Gumps/StaticWarningGump.cs).
 
-; the read gump's button with ID %1 -> %st_rdi its element (0: none), %st_rda its #GenericGumpElemArgs, %st_rde
+; the read gump's button with ID %1 -> %st_rdi its element (0: none), %st_rda its #GenGumpElemArgs, %st_rde
 ; what they should be: its own x, y and arts, type 1, page 0, the ID
 sub st_rd_button
   set %st_rdi 0
   set %st_rda none
   set %st_rde a_button_with_ID_ , %1
-  if #GenericGumpElemCnt < 1
+  if #GenGumpElemCnt < 1
     return
-  for %st_ri 1 #GenericGumpElemCnt
+  for %st_ri 1 #GenGumpElemCnt
   {
     gump generic elem %st_ri
-    if #GenericGumpElemKind = button && #GenericGumpElemID = %1 && %st_rdi = 0
+    if #GenGumpElemKind = button && #GenGumpElemID = %1 && %st_rdi = 0
     {
       set %st_rdi %st_ri
-      set %st_rda #GenericGumpElemArgs
-      set %st_rde #GenericGumpElemPosX , #spc , #GenericGumpElemPosY , #spc , #GenericGumpElemArt , #spc , #GenericGumpElemArt2
+      set %st_rda #GenGumpElemArgs
+      set %st_rde #GenGumpElemPosX , #spc , #GenGumpElemPosY , #spc , #GenGumpElemArt , #spc , #GenGumpElemArt2
       set %st_rde %st_rde , #spc , 1 , #spc , 0 , #spc , %1
     }
   }
@@ -4217,33 +4217,33 @@ sub st_c527
   gosub st_need 5.18
   scangumps T_ , %st_grt
   gump generic read
-  set %st_a #GenericGumpRes
+  set %st_a #GenGumpRes
   set %st_e ok
   gosub st_eq 5.27.res gump_generic_read_is_ok %fx_gumpread
-  set %st_a #GenericGumpElemCnt
-  set %st_c #GenericGumpElemCnt > 0
+  set %st_a #GenGumpElemCnt
+  set %st_c #GenGumpElemCnt > 0
   set %st_e more_than_0
   gosub st_ok 5.27.cnt it_has_elements %fx_gumpread
-  set %st_a #GenericGumpPage
+  set %st_a #GenGumpPage
   gosub st_has 5.27.page the_page_is_known %fx_gumppage
   ; every element: a kind word the client has, a size but for a group; HTML texts with their values
   set %st_rdk |group|gumppic|tilepic|resizepic|text|button|checkbox|radio|textentry|textentrylimited|
   set %st_rdk %st_rdk , croppedtext|htmlgump|checkertrans|gumppictiled|buttontileart|picinpic|gumppicphued|picinpicphued|
   set %st_rdbad none
   set %st_rdh 0
-  if #GenericGumpElemCnt > 0
+  if #GenGumpElemCnt > 0
   {
-    for %st_ri 1 #GenericGumpElemCnt
+    for %st_ri 1 #GenGumpElemCnt
     {
       gump generic elem %st_ri
-      set %st_rdw | , #GenericGumpElemKind , |
+      set %st_rdw | , #GenGumpElemKind , |
       if %st_rdw notin %st_rdk && %st_rdbad = none
-        set %st_rdbad %st_ri , _ , #GenericGumpElemKind
-      if #GenericGumpElemKind <> group && ( #GenericGumpElemSizeX = N/A || #GenericGumpElemSizeY = N/A ) && %st_rdbad = none
+        set %st_rdbad %st_ri , _ , #GenGumpElemKind
+      if #GenGumpElemKind <> group && ( #GenGumpElemSizeX = N/A || #GenGumpElemSizeY = N/A ) && %st_rdbad = none
         set %st_rdbad %st_ri , _has_no_size
-      if #GenericGumpElemKind = htmlgump && #GenericGumpElemArgs <> N/A && #GenericGumpElemText <> N/A
+      if #GenGumpElemKind = htmlgump && #GenGumpElemArgs <> N/A && #GenGumpElemText <> N/A
       {
-        str len #GenericGumpElemPlain
+        str len #GenGumpElemPlain
         if #StrRes > 0
           set %st_rdh %st_rdh + 1
       }
@@ -4269,12 +4269,12 @@ sub st_c527
   if %st_rdi > 0
   {
     gump generic elem %st_rdi
-    set %st_a #GenericGumpElemHue , _ , #GenericGumpElemState , _ , #GenericGumpElemTooltip , _ , #GenericGumpElemPage , _ , #GenericGumpElemGroup
+    set %st_a #GenGumpElemHue , _ , #GenGumpElemState , _ , #GenGumpElemTooltip , _ , #GenGumpElemPage , _ , #GenGumpElemGroup
   }
   set %st_e N/A_N/A_N/A_0_0
   gosub st_eq 5.27.na a_button_has_no_hue,_state_or_tooltip %fx_gumpread
   gump generic elem 0
-  set %st_a #GenericGumpRes , _ , #GenericGumpElemKind
+  set %st_a #GenGumpRes , _ , #GenGumpElemKind
   set %st_e none_N/A
   gosub st_eq 5.27.elem0 gump_generic_elem_0_selects_nothing none
 return
@@ -4303,8 +4303,8 @@ sub st_c528
   }
   set #GumpIndex %st_rdi
   gump generic read
-  set %st_a %st_rdi , _ , #GenericGumpRes , _ , #GenericGumpElemCnt
-  set %st_c ( %st_rdi > 0 ) && ( #GenericGumpRes = gone ) && ( #GenericGumpElemCnt = 0 )
+  set %st_a %st_rdi , _ , #GenGumpRes , _ , #GenGumpElemCnt
+  set %st_c ( %st_rdi > 0 ) && ( #GenGumpRes = gone ) && ( #GenGumpElemCnt = 0 )
   set %st_e in_the_scan_gone_0
   gosub st_ok 5.28.gone the_closed_gump_reads_gone %fx_gumpread
 return

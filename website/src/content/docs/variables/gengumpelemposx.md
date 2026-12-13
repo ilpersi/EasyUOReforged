@@ -1,17 +1,17 @@
 ---
-title: "#GenericGumpElemPosX"
+title: "#GenGumpElemPosX"
 description: "The left edge of the selected gump element inside its gump, in pixels."
 kind: variable
-category: genericgump
+category: gengump
 access: ro
 type: number
 origin: reforged
 needsClient: true
-related: ["Gump", "#GenericGumpElemPosY", "#GumpPosX"]
+related: ["Gump", "#GenGumpElemPosY", "#GumpPosX"]
 aliases: ["gump element x", "element position"]
 ---
 
-`#GenericGumpElemPosX` is the left edge of the element [`gump generic elem`](/commands/gump/#gump-generic-elem) selected, in pixels from the
+`#GenGumpElemPosX` is the left edge of the element [`gump generic elem`](/commands/gump/#gump-generic-elem) selected, in pixels from the
 gump's left edge, as the layout gave it. Add [`#GumpPosX`](/variables/gumpposx/)
 for its place on the screen.
 

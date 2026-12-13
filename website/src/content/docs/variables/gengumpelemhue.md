@@ -1,17 +1,17 @@
 ---
-title: "#GenericGumpElemHue"
+title: "#GenGumpElemHue"
 description: "The colour of the selected gump element: a text's hue, a picture's hue, an HTML text's colour."
 kind: variable
-category: genericgump
+category: gengump
 access: ro
 type: number
 origin: reforged
 needsClient: true
-related: ["Gump", "#GenericGumpElemKind", "#GenericGumpElemArgs"]
+related: ["Gump", "#GenGumpElemKind", "#GenGumpElemArgs"]
 aliases: ["gump element colour", "gump element color", "text hue"]
 ---
 
-`#GenericGumpElemHue` is the colour of the element [`gump generic elem`](/commands/gump/#gump-generic-elem) selected, a decimal number:
+`#GenGumpElemHue` is the colour of the element [`gump generic elem`](/commands/gump/#gump-generic-elem) selected, a decimal number:
 
 - a `text`'s, `croppedtext`'s or `textentry`'s hue;
 - a `gumppic`'s, `tilepic`'s or `picinpic`'s hue, `0` for none;

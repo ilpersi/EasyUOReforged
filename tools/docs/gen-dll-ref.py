@@ -121,7 +121,7 @@ METHODS = {
         'Reads one window of the list `ScanGumps` made, counted from the front (0). A value a script reads as `N/A` is nil '
         'in its slot, so there are always eleven values. Returns a single nil when there is no such window.',
         ['ScanGumps', '#GumpTypeID', 'dll:ScanGumps'], None),
-    'GetGenericGumpElem': ([('n', 'index')], [('kind', 'string', 'The layout word, as `#GenericGumpElemKind`: `button`, `text`, `htmlgump`, ...'),
+    'GetGenericGumpElem': ([('n', 'index')], [('kind', 'string', 'The layout word, as `#GenGumpElemKind`: `button`, `text`, `htmlgump`, ...'),
         ('x', 'number', 'Left edge inside the gump, in pixels.'), ('y', 'number', 'Top edge inside the gump, in pixels.'),
         ('width', 'number', 'In pixels.'), ('height', 'number', 'In pixels.'),
         ('page', 'number', 'The page it is on; 0 = every page.'), ('group', 'number', 'Its radio group.'),
@@ -133,10 +133,10 @@ METHODS = {
         ('text', 'string', 'Its text as the client keeps it, markup included.'),
         ('plain', 'string', "The same, an HTML text's markup removed."),
         ('tooltip', 'number', 'Its tooltip cliloc.'),
-        ('args', 'string', "What follows the kind word in the gump's layout, the text last, as `#GenericGumpElemArgs`.")],
+        ('args', 'string', "What follows the kind word in the gump's layout, the text last, as `#GenGumpElemArgs`.")],
         'Reads one element of the gump the last `ReadGenericGump` read, counting from 0. A value a script reads as `N/A` is nil '
         'in its slot, so there are always sixteen values. Returns a single nil when there is no such element.',
-        ['Gump', '#GenericGumpElemKind', 'dll:ReadGenericGump'], "Texts are UTF-8, as `GetBuff`'s. See [`gump`](/commands/gump/) "
+        ['Gump', '#GenGumpElemKind', 'dll:ReadGenericGump'], "Texts are UTF-8, as `GetBuff`'s. See [`gump`](/commands/gump/) "
         'for what each kind keeps.'),
     'GetGumpReply': ([('', '')], [('typeid', 'number', 'The gump\'s type ID.'), ('button', 'number', 'The button.'),
         ('switches', 'string', 'The switches that were on, as `3/7`; `-` for none.'),
@@ -259,7 +259,7 @@ METHODS = {
          '`unsupported` (this client build is not mapped) or `gone` (closed or replaced since `ScanGumps`).')],
         'Reads what one server gump of the list `ScanGumps` made holds, like `gump generic read`: `index` is its position in '
         'that list, counting from 0. Read the elements with `GetGenericGumpElem`.',
-        ['Gump', '#GenericGumpRes', 'dll:GetGenericGumpElem', 'dll:ScanGumps'], None),
+        ['Gump', '#GenGumpRes', 'dll:GetGenericGumpElem', 'dll:ScanGumps'], None),
     'RenamePet': ([('ns', 'id name')], [], 'Renames a pet, like `exevent RenamePet`.', ['exevent RenamePet'], None),
     'ScanBuffs': ([('', ''), ('n', 'icon')], [('count', 'number', 'How many buffs.')],
         'Reads the buff bar, like `scanbuffs`; with `icon`, only buffs with that icon ID. Read them with `GetBuff`.',

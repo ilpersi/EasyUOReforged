@@ -69,11 +69,11 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
   once, read `#GumpReply`, and the script knows what to send.
 - **[`Gump`](/commands/gump/)**: read what a server gump holds. `gump generic read` reads the gump `scangumps`
   selected, `gump generic elem 3` picks its third element: a button with the ID a click sends back
-  ([`#GenericGumpElemID`](/variables/genericgumpelemid/)), a text, what the player typed in a text entry, whether a
+  ([`#GenGumpElemID`](/variables/gengumpelemid/)), a text, what the player typed in a text entry, whether a
   checkbox is ticked, a picture's art, an HTML text with and without its markup, each with its position and size,
-  and the whole element as the gump's layout has it ([`#GenericGumpElemArgs`](/variables/genericgumpelemargs/)). A
+  and the whole element as the gump's layout has it ([`#GenGumpElemArgs`](/variables/gengumpelemargs/)). A
   script finds the button next to a text and answers with `exevent GumpReply`, without IDs read by hand. It only
-  reads client memory. The `#GenericGump…` variables have a group of their own, *Gumps - Generic*, in the
+  reads client memory. The `#GenGump…` variables have a group of their own, *Gumps - Generic*, in the
   variable tree, next to the *Gumps* group of `scangumps`, now called *Gumps - Base*.
 - **[`MoveItem`](/commands/moveitem/)**: move an item, or part of a stack, into a container in one line. It
   picks it up, drops it, waits, tries again when that is safe, and checks the client's item list (never the
