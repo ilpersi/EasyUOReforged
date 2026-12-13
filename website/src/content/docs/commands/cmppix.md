@@ -7,6 +7,7 @@ syntax: "cmppix {slot} [t|f] [lines]"
 needsClient: true
 related: ["SavePix", "#PixCol"]
 aliases: ["compare pixel", "pixel colour"]
+changed: true
 source: wiki
 ---
 
@@ -24,7 +25,7 @@ colour saved there. Depending on the result, it runs the next line or block, or 
 
 As with `if`, a block's `{` has to be the very next line.
 
-Pixels are read from the screen, so the client window has to be visible, not covered by another window.
+The client window can be covered by other windows, but not minimized.
 
 ## Example
 
@@ -40,3 +41,11 @@ cmppix 1 f
 wait 5
 goto check
 ```
+
+## Reforged notes
+
+- `cmppix` reads the pixel the way [`savepix`](/commands/savepix/#reforged-notes) does: on a PC where Windows can't
+  give the pixels of `client_beta.exe` (seen with NVIDIA graphics cards), it reads them from a picture of the client
+  window, so the comparison works there too. A picture is reused for 30 ms at most, and a [`wait`](/commands/wait/)
+  always lasts longer, so a loop like the example sees every change. There each check takes a new picture, 60 to
+  100 ms, so a loop with `wait 1` checks about 7 times a second instead of about 16. Everywhere else nothing changes.

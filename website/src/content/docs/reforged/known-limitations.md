@@ -89,6 +89,11 @@ EasyUO for anything important, until you have checked that the scripts and featu
   differently, so there it answers `unsupported`. The client keeps a localized text as its words in the client's
   language, not as its cliloc number, and a `text`'s size is the one it measured, so those are read that way. A
   server gump does not say which item opened it.
+- **[`SavePix`](/commands/savepix/) and [`CmpPix`](/commands/cmppix/)** can't read a minimized client. On PCs
+  where Windows can't give the pixels of `client_beta.exe` (seen with NVIDIA graphics cards), they read a picture
+  of the client window instead, which was checked on `client_beta.exe` 7.0.119.0 with an NVIDIA and an Intel
+  graphics card. On another PC or graphics driver where Windows gives neither, they read what EasyUO 1.5 read.
+  Only a client that draws with OpenGL is checked this way; `client.exe` is always read as EasyUO 1.5 read it.
 - **Symbol fonts in menus.** A [`menu`](/commands/menu/) text, button or checkbox using a symbol font such
   as Wingdings only shows the intended glyphs if that exact font is installed. Otherwise Windows substitutes
   another font, as the original did.

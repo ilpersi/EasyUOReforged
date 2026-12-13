@@ -1,0 +1,223 @@
+; ============================================================================
+;  pixel capture hand test: SAVEPIX and CMPPIX on a live client (docs\pixel-capture-analysis.md).
+;  It reads pixels of the client and, in step 4, opens your backpack with the client's Open Backpack
+;  macro. It sends nothing else to the shard and moves nothing. It ends in halt.
+;
+;  Before running: the client logged in, the character standing still, no container gump open.
+;  On the beta, switch off the see-through (grid) backpack skin: with it the backpack's middle shows
+;  what is behind it, so closing the backpack changes nothing there and step 4 fails.
+;  Run it in the editor and watch its Output panel (no message box, which would hold the client).
+;  What it asks you to do is also written in the client's system messages.
+;  Each result is a line: RESULT <what> <PASS|FAIL|INFO> observed=... expected=...
+;
+;  1. 500 savepix reads on a 25x20 grid over the game view (#CliLeft, #CliTop, #CliXRes x #CliYRes,
+;     the part of the client where the world is drawn): how long they take, and how many
+;     different colours they read. A stale window surface (the beta on an NVIDIA GPU, before the fix)
+;     reads 1 to 3 colours; the game reads many. The first read is timed on its own: it includes
+;     Reforged's check of the window (about 70 ms).
+;  2. The same reads again: nearly all equal to step 1 (only the game's animation differs).
+;  3. It asks you to move a window (the editor) over the middle of the game view within 15 seconds and
+;     leave it there; then the same reads again: still nearly all equal to step 1. On a large client
+;     the game view is only a part of it, so cover where the world is drawn, not the client's middle.
+;  4. It opens your backpack, saves the pixel in its middle, asks you to close the backpack by hand,
+;     and polls cmppix every tick until the colour changes (1200 polls at most: about 1 minute when
+;     GetPixel reads the client, about 3 minutes from a picture). A second later it tries to open the
+;     backpack again and asks you to open it by hand if it didn't (the beta once ignored the macro
+;     there), then polls until the colour is back (1200 polls at most). If the backpack opens at
+;     another place (it was open, away from its first place, before the test), its saved pixel can't
+;     come back: the test says so instead of polling. Run it again. The beta may open it at a new
+;     place each time (64,64, then 80,80 on 2026-12-13), and then this last check can't run there.
+;     The time of one poll is shown: about 60 ms when GetPixel reads the client, 100 to 170 ms when
+;     Reforged reads it from a picture (one picture per poll).
+; ============================================================================
+set %cols 25                    ; grid columns
+set %rows 20                    ; grid rows: %cols * %rows reads
+set %minsame 80                 ; % of reads equal to step 1 for a PASS in steps 2 and 3
+set %pass 0
+set %fail 0
+
+log RESULT client INFO observed= , #CliVer , _game_area_ , #CliXRes , x , #CliYRes expected=a_logged-in_client
+if #CliXRes = N/A
+{
+  log No client: nothing to test.
+  halt
+}
+
+; ---- 1. the grid, first time ----
+timer start first
+savepix 1 1 0
+timer elapsed first
+log RESULT first-read INFO observed= , #TimerRes , _ms expected=about_70_ms_more_than_a_read
+gosub Grid a 1
+
+; ---- 2. the grid again ----
+gosub Grid b 2
+gosub Same a b
+gosub Verdict 2-same-as-1 #Result
+
+; ---- 3. covered ----
+event sysmessage Pixel test: move a window over the middle of the game view (where the world is drawn) within 15 seconds.
+log Move a window (the editor) over the middle of the game view (where the world is drawn) within 15 seconds, and leave it there.
+wait 15s
+gosub Grid c 3
+gosub Same a c
+gosub Verdict 3-covered-same-as-1 #Result
+event sysmessage Pixel test: you can move that window away.
+log You can move that window away.
+
+; ---- 4. cmppix ----
+gosub OpenPack
+if #Result = #false
+{
+  set %fail %fail + 1
+  log RESULT 4-open-pack FAIL observed=no_container_gump expected=the_backpack_opens
+  goto done
+}
+set %bpx #ContPosX
+set %bpy #ContPosY
+set %px #ContPosX + #ContSizeX / 2
+set %py #ContPosY + #ContSizeY / 2
+savepix %px %py 1
+log RESULT 4-saved INFO observed= , %px , _ , %py , _colour_ , #PixCol expected=the_middle_of_the_backpack
+event sysmessage Pixel test: close your backpack now (right-click it).
+log Close your backpack now (right-click it).
+gosub Poll f 1200
+if #Result = #true
+{
+  wait 1s
+  gosub OpenPack
+  set %moved #false
+  if #Result = #true && #ContPosX <> %bpx
+    set %moved #true
+  if #Result = #true && #ContPosY <> %bpy
+    set %moved #true
+  log RESULT 4-reopen INFO observed= , #ContName , _ , #ContPosX , _ , #ContPosY expected=container_gump_ , %bpx , _ , %bpy
+  if %moved = #true
+  {
+    log RESULT 4-cmppix-t INFO observed=reopened_at_ , #ContPosX , _ , #ContPosY expected=reopened_at_ , %bpx , _ , %bpy
+    event sysmessage Pixel test: your backpack opened at another place. Leave it there and run the test again.
+    log Your backpack opened at another place, so its saved pixel can't come back. Leave it there and run the test again.
+  }
+  else
+  {
+    event sysmessage Pixel test: if your backpack did not open again, open it now.
+    log If your backpack did not open again, open it now.
+    gosub Poll t 1200
+  }
+}
+
+done:
+log RESULT total INFO observed=pass_ , %pass , _fail_ , %fail expected=fail_0
+event sysmessage Pixel test done: %pass passed, %fail failed.
+halt
+
+; Grid list step: reads the grid into list %1, and logs its time and colours.
+sub Grid
+  set %gl %1
+  set %gs %2
+  set %gu u , %gl
+  list clear %gl
+  set %cm %cols - 1
+  set %rm %rows - 1
+  set #LPC 5000
+  timer start grid
+  for %gj 0 %rm
+  {
+    for %gi 0 %cm
+    {
+      set %gx #CliLeft + ( 2 * %gi + 1 ) * #CliXRes / ( 2 * %cols )
+      set %gy #CliTop + ( 2 * %gj + 1 ) * #CliYRes / ( 2 * %rows )
+      savepix %gx %gy 0
+      list add %gl #PixCol
+    }
+  }
+  timer elapsed grid
+  set %gms #TimerRes
+  set #LPC 10
+  list count %gl
+  set %gn #ListRes
+  list merge %gu %gl
+  set %gd #ListRes
+  log RESULT %gs , -grid INFO observed= , %gn , _reads_in_ , %gms , _ms expected=the_loop_alone_takes_about_150_ms
+  if %gd >= 8
+  {
+    set %pass %pass + 1
+    log RESULT %gs , -colours PASS observed= , %gd , _colours expected=8_or_more
+  }
+  else
+  {
+    set %fail %fail + 1
+    log RESULT %gs , -colours FAIL observed= , %gd , _colours expected=8_or_more
+  }
+return
+
+; Same list1 list2: the % of positions where the two lists hold the same colour.
+sub Same
+  set %sa %1
+  set %sb %2
+  set #LPC 5000
+  list count %sa
+  set %sn #ListRes
+  set %ss 0
+  for %si 1 %sn
+  {
+    list get %sa %si
+    set %sc #ListRes
+    list get %sb %si
+    if #ListRes = %sc
+      set %ss %ss + 1
+  }
+  set #LPC 10
+  if %sn < 1
+    return 0
+return %ss * 100 / %sn
+
+; Verdict name percent: PASS when percent >= %minsame.
+sub Verdict
+  if %2 >= %minsame
+  {
+    set %pass %pass + 1
+    log RESULT %1 PASS observed= , %2 , _pct expected= , %minsame , _pct_or_more
+  }
+  else
+  {
+    set %fail %fail + 1
+    log RESULT %1 FAIL observed= , %2 , _pct expected= , %minsame , _pct_or_more
+  }
+return
+
+; OpenPack: the client's Open Backpack macro; #true once a container gump is on top.
+sub OpenPack
+  event macro 8 7
+  waitfor #ContName = container_gump 3s
+return #WaitRes
+
+; Poll t|f ticks: cmppix slot 1 every tick until it is true (t: the saved colour is back,
+; f: it changed), at most ticks ticks; logs the time of one poll.
+sub Poll
+  set %pm %1
+  set %pt %2
+  set %pk 0
+  set %pdone #false
+  timer start poll
+  while %pk < %pt && %pdone = #false
+  {
+    set %pk %pk + 1
+    cmppix 1 %pm
+      set %pdone #true
+    if %pdone = #false
+      wait 1
+  }
+  timer elapsed poll
+  set %pms #TimerRes / %pk
+  if %pdone = #true
+  {
+    set %pass %pass + 1
+    log RESULT 4-cmppix- , %pm PASS observed=after_ , %pk , _polls_ , %pms , _ms_each expected=a_change_seen
+  }
+  else
+  {
+    set %fail %fail + 1
+    log RESULT 4-cmppix- , %pm FAIL observed=no_change_in_ , %pk , _polls_ , %pms , _ms_each expected=a_change_seen
+  }
+return %pdone

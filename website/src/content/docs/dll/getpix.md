@@ -27,5 +27,5 @@ In this order, from stack position 1:
 | `colour` | number | In `$BBGGRR` order. |
 
 :::note
-The client window has to be visible.
+The client window can be covered by other windows, but not minimized. Where Windows can't give the pixels of `client_beta.exe` (seen with NVIDIA graphics cards), it reads a picture of the client window, as [`savepix`](/commands/savepix/#reforged-notes) does.
 :::

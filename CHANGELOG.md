@@ -15,6 +15,7 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 
 ### Fixed
 
+- **`savepix` and `cmppix` read `client_beta.exe` on PCs where they read nothing useful.** On some PCs (seen with NVIDIA graphics cards) Windows doesn't give the beta's pixels the way EasyUO 1.5 reads them, so every pixel read as the same grey, or as the window behind the client, and pixel-reading scripts such as KalOCR found nothing. Reforged now notices this and reads a picture of the client window instead; a picture takes up to a tenth of a second, so reading there is slower unless the script raises `#LPC`. On other PCs and with `client.exe` nothing changes. In `uo.dll`, `GetPix` reads the same way. See [savepix](https://docs.easyuo-reforged.com/commands/savepix/#reforged-notes).
 - **EasyUO Reforged could close without a message while you typed with the Problems panel open.** Typing on a line the checker had just flagged (a `gosub` to a sub not written yet, say) could make the Problems list read the warning that typing had removed, and Windows then closed the program. See [Checking the script](https://docs.easyuo-reforged.com/guide/debugging/#checking-the-script).
 
 ## v26.12.07 - 2026-12-07

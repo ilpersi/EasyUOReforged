@@ -15,7 +15,7 @@ source: wiki
 Windows' `$BBGGRR` order: blue, green, red, each from `$00` to `$FF`. It reads as an ordinary number, so compare
 it with `$` numbers: `#PixCol = $0000FF` is pure red.
 
-Pixels are read from the screen, so the client window has to be visible, and the same spot can give slightly
+The client window can be covered by other windows, but not minimized, and the same spot can give slightly
 different values on different computers.
 
 ## Example
