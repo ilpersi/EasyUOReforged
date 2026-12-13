@@ -8,13 +8,15 @@
 ;  What it asks you to do is also written in the client's system messages.
 ;  Each result is a line: RESULT <what> <PASS|FAIL|INFO> observed=... expected=...
 ;
-;  1. 500 savepix reads on a 25x20 grid over the game area: how long they take, and how many
+;  1. 500 savepix reads on a 25x20 grid over the game view (#CliLeft, #CliTop, #CliXRes x #CliYRes,
+;     the part of the client where the world is drawn): how long they take, and how many
 ;     different colours they read. A stale window surface (the beta on an NVIDIA GPU, before the fix)
 ;     reads 1 to 3 colours; the game reads many. The first read is timed on its own: it includes
 ;     Reforged's check of the window (about 70 ms).
 ;  2. The same reads again: nearly all equal to step 1 (only the game's animation differs).
-;  3. It asks you to move a window (the editor) over the middle of the client within 15 seconds and
-;     leave it there; then the same reads again: still nearly all equal to step 1.
+;  3. It asks you to move a window (the editor) over the middle of the game view within 15 seconds and
+;     leave it there; then the same reads again: still nearly all equal to step 1. On a large client
+;     the game view is only a part of it, so cover where the world is drawn, not the client's middle.
 ;  4. It opens your backpack, saves the pixel in its middle, asks you to close the backpack by hand,
 ;     and polls cmppix every tick until the colour changes (1 minute at most). A second later it
 ;     tries to open the backpack again and asks you to open it by hand if it didn't (the beta once
@@ -50,8 +52,8 @@ gosub Same a b
 gosub Verdict 2-same-as-1 #Result
 
 ; ---- 3. covered ----
-event sysmessage Pixel test: move a window over the middle of the client within 15 seconds.
-log Move a window (the editor) over the middle of the client within 15 seconds, and leave it there.
+event sysmessage Pixel test: move a window over the middle of the game view (where the world is drawn) within 15 seconds.
+log Move a window (the editor) over the middle of the game view (where the world is drawn) within 15 seconds, and leave it there.
 wait 15s
 gosub Grid c 3
 gosub Same a c
@@ -119,8 +121,8 @@ sub Grid
   {
     for %gi 0 %cm
     {
-      set %gx ( 2 * %gi + 1 ) * #CliXRes / ( 2 * %cols )
-      set %gy ( 2 * %gj + 1 ) * #CliYRes / ( 2 * %rows )
+      set %gx #CliLeft + ( 2 * %gi + 1 ) * #CliXRes / ( 2 * %cols )
+      set %gy #CliTop + ( 2 * %gj + 1 ) * #CliYRes / ( 2 * %rows )
       savepix %gx %gy 0
       list add %gl #PixCol
     }
