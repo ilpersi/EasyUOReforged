@@ -11,6 +11,7 @@ What changes for script users in each release of EasyUO Reforged. New entries go
 
 ### Changed
 
+- **Coding agents write subs you can read on their own.** With the agent pack or `EUOCli mcp`, an agent now gives each sub a comment that says what it does, what each parameter holds and what it returns, passes it everything it needs as `gosub` parameters instead of letting it read `%` variables set elsewhere in the script, keeps the sub's own variables as `!` variables in a namespace of its own, and gives results back with `return`. The documentation shows the same way of writing subs, including one that returns more than one value and one that calls itself. See [Write a sub](https://docs.easyuo-reforged.com/guides/patterns/#write-a-sub).
 - **The documentation has its own address: https://docs.easyuo-reforged.com/.** Links to the old address (ilpersi.github.io/EasyUOReforged) still work and lead to the same page there. The Help menu, `EUOCli` and the MENU Designer now point to the new address.
 
 ### Fixed

@@ -17,10 +17,29 @@ source: wiki
 gosub say hello world
 halt
 
+; say: shows two words and how many words it was given.
+; Parameters:
+;   %1 first: a word
+;   %2 second: another word
+; Returns: nothing
 sub say
   display ok %0 words: %1 %2
 return
 ```
+
+## Writing a sub
+
+Every `%` variable belongs to the whole script, so a sub that reads variables set somewhere else can only be
+understood by reading the whole script. Write each sub so that it reads on its own:
+
+- a comment above the `sub` line says what it does, what each parameter holds (`Parameters:`) and what it
+  gives back (`Returns:`);
+- it gets everything it needs as parameters of its `gosub`;
+- its own variables are `!` variables in a [namespace](/commands/namespace/) of its own, and its result goes
+  back with `return`.
+
+[Write a sub](/guides/patterns/#write-a-sub) shows it whole, with a sub that gives back more than one value and
+one that calls itself.
 
 ## Where to put subs
 
@@ -33,15 +52,19 @@ therefore not skipped completely: the script lands in the middle of it. Two ways
 - **Or wrap the body in a block** right after the `sub` line. The script then skips the whole block:
 
 ```euo
+; check: says whether a number is other than 0.
+; Parameters:
+;   %1 number: a whole number
+; Returns: in #Result, 0 when the number is 0, else 1
 sub check
 {
-  if %x = 0
+  if %1 = 0
     return 0
   return 1
 }
 
 set %x 0
-gosub check
+gosub check %x
 display ok #Result         ; 0
 halt
 ```

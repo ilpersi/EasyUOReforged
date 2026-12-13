@@ -37,7 +37,11 @@ what you write with `EUOCli`.
    examples as examples.
 4. **Write the script.** Put the values the user may want to change in `set` lines at the top, with
    a comment each. Use `log` to say what the script is doing: you will read those lines in step 6,
-   and the user sees them in the editor's Output panel.
+   and the user sees them in the editor's Output panel. **Write every sub as "Write a sub" in
+   `language.md` shows:** a header comment (what it does, `Parameters:`, `Returns:`), everything it
+   needs from outside passed as `gosub` parameters (the settings at the top too), its own variables
+   as `!` variables in a namespace of its own, its result given back with `return` (more than one:
+   `%SubName_x` output variables). A sub never reads a `%` variable set somewhere else.
 5. **Check it.** Run `EUOCli check` on the file and fix every warning.
 6. **Run it without a client.** `EUOCli run` shows whether the logic does what you meant.
 7. **Hand it over.** Save it as a `.euo` file. Say what it does, which values the user must fill in,
@@ -180,13 +184,16 @@ stopped when your session ends.
 
 ## Before you hand a script over
 
-`EUOCli check` covers the first four. The last two are yours.
+`EUOCli check` covers the first four. The last three are yours.
 
 - Every command is in `commands.md`, every `#variable` in `variables.md`.
 - Every operator and parenthesis has spaces around it.
 - Every `{` is alone on the line right after its command, and every `{` has its `}`.
 - Every `gosub` has its `sub`, every `goto` its label, every `repeat` its `until`.
 - The script ends with `halt`, or with a `goto` back into its main loop, and the subs come after.
+- Every sub you wrote has its header, reads no `%` variable but its parameters, and runs
+  `namespace pop` before each of its `return`s. A sub that calls itself uses a namespace for each
+  depth, `while` instead of `for`, and no `else`.
 - Every game value came from the user, from a `#variable` or from `EUOCli vars`, and the ones the
   user has to fill in are `set` at the top with a comment.
 
@@ -194,6 +201,8 @@ stopped when your session ends.
 
 - Old scripts rely on the odd behaviour `language.md` describes. Change what you were asked to
   change and leave the rest: don't reformat, rename, or replace `goto` with loops unasked.
+- Old subs often read and change the script's `%` variables. Leave them so unless the user asks you
+  to rewrite them. A sub you add follows "Write a sub" in `language.md`.
 - A line that looks wrong may be a line the interpreter ignores, or one that works by a quirk.
   Check it against `commands.md` before you "fix" it, and say what you found.
 - Commands marked `[new]` in `commands.md` don't exist in the original EasyUO 1.5: `log`, `waitfor`,

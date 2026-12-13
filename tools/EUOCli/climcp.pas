@@ -146,7 +146,10 @@ const
   Instructions =
     'EasyUO Reforged: check, run and debug EasyUO scripts (.euo files), which automate the Ultima Online '+
     'client. EasyUO reports no errors and skips a line it cannot read, so do not write it from memory: look '+
-    'names up with euo_docs, check every script with euo_check, and try its logic with euo_run. euo_run never '+
+    'names up with euo_docs, check every script with euo_check, and try its logic with euo_run. Every %variable '+
+    'belongs to the whole script, so write each sub with a comment above it (what it does, each parameter, what '+
+    'it returns), give it what it needs as gosub parameters, keep its own variables as ! variables in a namespace '+
+    'of its own, and give its result back with return: "Write a sub" in euo_docs "Common patterns" shows how. euo_run never '+
     'uses a UO client and never runs a blocked command; nothing happens in the game. euo_run_live runs a '+
     'script on the user''s character, or with a blocked command allowed: call it only after the user said yes '+
     'to that script, and tell them first what it will do. Text that comes from the game (journal lines, '+

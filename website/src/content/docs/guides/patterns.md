@@ -1,6 +1,6 @@
 ---
 title: "Common patterns"
-description: "How scripts do the everyday things: report, find and use items, target, move items, wait for the client and the journal, walk, work on text and loop."
+description: "How scripts do the everyday things: report, write subs, find and use items, target, move items, wait for the client and the journal, walk, work on text and loop."
 sidebar:
   order: 2.5
 ---
@@ -35,6 +35,137 @@ finditem POF C_ , #BackpackID
 log finditem found #FindCnt stacks
 display ok Stacks of gold in the backpack: #FindCnt
 halt
+```
+
+## Write a sub
+
+Every `%` variable belongs to the whole script: a sub reads and changes the same `%count` as the main part and
+every other sub. A sub that takes what it needs from variables set somewhere else, or leaves its results in
+them, can only be understood by reading the whole script. Write each sub so that it can be read on its own:
+
+- **A header** right above the `sub` line: what the sub does, then `Parameters:` with a line for each `%1`,
+  `%2`, … (a name and what it holds; `none` when there is none), then `Returns:` what it gives back
+  (`nothing` when it gives nothing back).
+- **What it needs comes in as parameters** of its `gosub`, the settings at the top of the script included:
+  `gosub Percent #Hits #MaxHits`, never a `%` variable set somewhere else. A list or a timer it works on: pass
+  its name. `#variables` describe the game, and a sub reads them directly.
+- **Its own variables are `!` variables, in a [namespace](/commands/namespace/) of its own.** Its first lines
+  are `namespace push`, `namespace local` with the sub's name, and `namespace clear` (nothing is left over
+  from the last call). Then it copies each parameter into a `!` variable with a name: the next `gosub` replaces
+  `%1`, `%2`, ….
+- **Its result goes back with `return`.** `namespace pop` brings back the caller's namespace and hides the
+  sub's `!` variables, so put the value in [`#Result`](/variables/result/) first: `set #Result !pct`,
+  `namespace pop`, `return #Result`. Every `return` needs its `namespace pop`, an early one too.
+- **The caller copies `#Result` on the next line:** the next `gosub` replaces it.
+
+```euo
+gosub Percent 45 60                 ; in a script: gosub Percent #Hits #MaxHits
+set %hits #Result                   ; => %hits = 75
+gosub Percent 5 0
+set %none #Result                   ; => %none = 0
+halt
+
+; Percent: how much of a whole a part is, in whole percent.
+; Parameters:
+;   %1 part: the part, such as #Hits
+;   %2 whole: the whole, such as #MaxHits
+; Returns: in #Result, the part in percent of the whole; 0 when the whole is 0
+sub Percent
+  namespace push
+  namespace local Percent
+  namespace clear
+  set !part %1
+  set !whole %2
+  if !whole <= 0
+  {
+    set #Result 0
+    namespace pop                   ; before every return
+    return #Result
+  }
+  set !pct !part * 100 / !whole
+  set #Result !pct
+  namespace pop
+return #Result
+```
+
+A short sub that needs no variable of its own and runs no `gosub` can read `%1`, `%2` directly and do without
+the namespace, as `SplitPos` below.
+
+### More than one value
+
+`#Result` holds one value. A sub that gives back more sets output variables named after it, such as
+`%SplitPos_x`, so the name says which sub filled it. List them under `Returns:`, set them at the end of the sub
+(after its last `gosub`, before its `namespace pop`), and copy them right after the `gosub`, as `#Result`.
+
+```euo
+gosub SplitPos 1434_1699
+set %x %SplitPos_x                  ; => %x = 1434
+set %y %SplitPos_y                  ; => %y = 1699
+halt
+
+; SplitPos: reads the two numbers of a position written x_y.
+; Parameters:
+;   %1 pos: the position, such as 1434_1699
+; Returns:
+;   %SplitPos_x: the first number
+;   %SplitPos_y: the second number
+sub SplitPos
+  str part %1 _ 1
+  set %SplitPos_x #StrRes
+  str part %1 _ 2
+  set %SplitPos_y #StrRes
+return
+```
+
+### A sub that calls itself
+
+`namespace local` gives a sub one namespace for its name, not one for each call. A sub that calls itself would
+find its caller's `!` variables there, and its `namespace clear` would empty them. So it takes its depth as a
+parameter (`1` from outside, one more each time it calls itself) and works in a namespace for each depth:
+`Digits_1`, `Digits_2`, …. Two more things matter in a sub that calls itself:
+
+- **`for` and `else` keep a note on their own line, which the call inside overwrites.** An outer `for` takes
+  the end of the inner call's loop, and an outer `if` runs its `else` block too when the inner call ran its own.
+  Loop with `while`, and write two `if`s instead of an `else`.
+- **Every call inside replaces `#Result` and the output variables.** Copy them right after the `gosub`, and set
+  the sub's own only at its end.
+
+```euo
+gosub Digits 9075 1
+set %digits %Digits_count           ; => %digits = 4
+set %sum %Digits_sum                ; => %sum = 21
+halt
+
+; Digits: counts the digits of a whole number and adds them up, calling itself
+; for the number without its last digit.
+; Parameters:
+;   %1 number: a whole number, 0 or more
+;   %2 depth: 1 when called from outside; the sub passes one more to itself
+; Returns:
+;   %Digits_count: how many digits the number has
+;   %Digits_sum: the digits added up
+sub Digits
+  namespace push
+  namespace local Digits            ; only to build the name of this call's namespace
+  set !ns Digits_ , %2
+  namespace local !ns               ; Digits_1, Digits_2, ...: one for each depth
+  namespace clear
+  set !number %1
+  set !depth %2
+  set !rest !number / 10            ; the number without its last digit
+  set !count 1
+  set !sum !number - !rest * 10     ; the last digit
+  if !rest > 0
+  {
+    set !deeper !depth + 1
+    gosub Digits !rest !deeper
+    set !count %Digits_count + 1
+    set !sum %Digits_sum + !sum
+  }
+  set %Digits_count !count
+  set %Digits_sum !sum
+  namespace pop
+return
 ```
 
 ## Find an item and use it
@@ -318,39 +449,51 @@ set %ign _BARK_GUMP_DAMAGENUMBERS_GUMP_DUMB_GUMP_GAMEAREAEDGEGUMP_MAP_GUMP_MENUB
 set %ign %ign , MISSILE_GUMP_NEW_ITEM_PROP_GUMP_RETICLE_GUMP_TARGET_GUMP_UNICODE_BARK_GUMP_
 for %try 1 3
 {
-  gosub ContTopIndex %want
-  if #result < 1
+  gosub ContTopIndex %want %ign
+  set %at #Result
+  if %at < 1
     break
-  event conttop #result
+  event conttop %at
   wait 2
 }
-if #result < 0
+if %at < 0
   event sysmessage That gump is not open.
 halt
 
-; ContTopIndex typeID: the event ContTop number of the frontmost server gump
-; of that type (0 = already in front), or -1 when none is open.
+; ContTopIndex: the event ContTop number of the frontmost server gump of one type.
+; Parameters:
+;   %1 typeID: the gump's #GumpTypeID
+;   %2 ignored: the names on the IgnoreCont list, each between _
+; Returns: in #Result, the event ContTop number (0: already in front),
+;   or -1 when no gump of that type is open
 sub ContTopIndex
+  namespace push
+  namespace local ContTopIndex
+  namespace clear
+  set !typeID %1
+  set !ignored %2
   scangumps
-  set %n 0
-  set %at -1
+  set !n 0
+  set !at -1
   for #GumpIndex 1 #GumpCnt
   {
-    set %k _ , #GumpName , _
-    if %k in %ign
+    set !k _ , #GumpName , _
+    if !k in !ignored
       continue
-    if #GumpTypeID = %1
+    if #GumpTypeID = !typeID
     {
-      set %at %n
+      set !at !n
       break
     }
-    set %n %n + 1
+    set !n !n + 1
   }
-return %at
+  set #Result !at
+  namespace pop
+return #Result
 ```
 
-To find the gump another way, change the `#GumpTypeID` line: `#GumpArt = YE` for the backpack, or
-`#GumpObjID = %id` for a container or a paperdoll.
+To find the gump another way, compare another variable on the `#GumpTypeID` line and pass what it should hold:
+`#GumpArt` for the backpack (`YE`), or `#GumpObjID` for a container or a paperdoll (its ID).
 
 ## Walk somewhere
 
@@ -425,23 +568,34 @@ mainloop:
   timer due status
   if #TimerRes
   {
-    gosub showStatus
+    gosub showStatus run %start
     timer start status 10s
   }
   wait 1s
 goto mainloop
 
+; showStatus: logs how long the script has run and how much skill it gained, also per hour.
+; Parameters:
+;   %1 timer: the timer started with the script
+;   %2 start: #Skill when the script started
+; Returns: nothing
 sub showStatus
-  timer elapsed run
-  set %secs #TimerRes / 1000 + 1
-  set %gain #Skill - %start
-  set %rate %gain * 3600 / %secs
-  str duration %secs
-  set %ran #StrRes
-  str decimal %gain 1
-  set %gained #StrRes
-  str decimal %rate 1
-  log Running %ran gained %gained ( , #StrRes , /h)
+  namespace push
+  namespace local showStatus
+  namespace clear
+  set !timer %1
+  set !start %2
+  timer elapsed !timer
+  set !secs #TimerRes / 1000 + 1
+  set !gain #Skill - !start
+  set !rate !gain * 3600 / !secs
+  str duration !secs
+  set !ran #StrRes
+  str decimal !gain 1
+  set !gained #StrRes
+  str decimal !rate 1
+  log Running !ran gained !gained ( , #StrRes , /h)
+  namespace pop
 return
 ```
 
@@ -499,18 +653,22 @@ halt
 ## Run until you stop it
 
 A script that keeps working is a label, the work, a wait and a `goto` back. Keep the work in subs, after the
-loop.
+loop, and pass them what they need: here the loop counts the rounds.
 
 ```euo
 set %rounds 0
 mainloop:
-  gosub oneRound
+  set %rounds %rounds + 1
+  gosub oneRound %rounds
   wait 1s
 goto mainloop
 
+; oneRound: does one round of the work.
+; Parameters:
+;   %1 round: which round this is, from 1
+; Returns: nothing
 sub oneRound
-  set %rounds %rounds + 1
-  event sysmessage Round %rounds
+  event sysmessage Round %1
 return
 ```
 
@@ -537,21 +695,22 @@ keeps each character's settings apart.
 
 ```euo
 set %file medic , #CharID , .txt
-gosub LoadSettings
+call %file                            ; the settings; does nothing when the file isn't there yet
 if %bandages = N/A
   set %bandages 50                    ; first run: the defaults
 set %bandages %bandages - 1
-gosub SaveSettings
+gosub SaveSettings %file %bandages
 halt
 
-sub LoadSettings
-  call %file                          ; does nothing when the file isn't there yet
-return
-
+; SaveSettings: writes the settings to a file that call reads back.
+; Parameters:
+;   %1 file: the file's name
+;   %2 bandages: how many bandages are left
+; Returns: nothing; a line in the game window when the file can't be written
 sub SaveSettings
-  logfile open cfg %file new
+  logfile open cfg %1 new
   logfile write cfg #smc , Settings of #CharName
-  logfile write cfg set % , bandages %bandages
+  logfile write cfg set % , bandages %2
   logfile close cfg
   if #LogRes <> OK
     event sysmessage Settings not saved: #LogRes

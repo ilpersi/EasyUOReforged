@@ -71,12 +71,15 @@ halt
 ```euo
 set %a 5
 gosub count %a + 1              ; rule 3: gosub doesn't calculate, it passes three words
+set %words #Result              ; => %words = 3
 halt
 
+; count: says how many parameters it was given.
+; Parameters:
+;   %1, %2, ...: any words
+; Returns: in #Result, how many there are
 sub count
-  set %words %0                 ; => %words = 3
-  set %first %1                 ; => %first = 5
-return
+return %0
 ```
 
 ```euo
@@ -152,6 +155,9 @@ halt                            ; => %text = abcdef
 - A variable is replaced by its value only when it is a word of its own. Glue it to other text with a comma.
   To write a variable's **name** (in a settings file for `call`), glue `%` to it: `set % , hp %hp` is the text
   `set %hp 50`.
+- Every `%` variable belongs to the whole script: a sub reads and changes the same ones as the main part. Pass
+  a sub what it needs as parameters and keep its own variables in a namespace of its own: see
+  [Write a sub](/guides/patterns/#write-a-sub).
 - `%0`, `%1`, `%2`, … are the parameters of the last `gosub` or `call`. They are ordinary variables shared by
   the whole script, so a sub that calls another sub loses its own. Copy them first.
 - Numbers are whole numbers. `$1A` is hexadecimal. Text counts as `0` in arithmetic.
@@ -188,13 +194,21 @@ halt
 
 ```euo
 gosub outer A
+set %mine #Result               ; => %mine = B
 halt
 
+; outer: shows what a gosub does to the parameters of the sub that runs it.
+; Parameters:
+;   %1 letter: any letter
+; Returns: in #Result, its %1 after it ran gosub inner B
 sub outer
   gosub inner B
-  set %mine %1                  ; => %mine = B
-return
+return %1
 
+; inner: takes a parameter and does nothing with it.
+; Parameters:
+;   %1 letter: any letter
+; Returns: nothing
 sub inner
 return
 ```
@@ -236,6 +250,8 @@ halt
   run on EasyUO 1.5, call files in the program's folder or a folder inside it (`call lib\healing.euo`): see
   [where call looks for the file](/commands/call/#where-call-looks-for-the-file).
 - `return %x` puts `%x` in [`#Result`](/variables/result/).
+- In a sub that calls itself, `for` and `else` go wrong, and the sub needs a namespace for each depth: see
+  [A sub that calls itself](/guides/patterns/#a-sub-that-calls-itself).
 - Old scripts write `if %a > 1 2` to make the `if` control the next 2 lines. Read it that way when you meet
   it, and write blocks in new scripts.
 
@@ -254,6 +270,11 @@ gosub nosuchsub
 set %after after                ; => %after = after
 halt
 
+; add: adds two numbers.
+; Parameters:
+;   %1 a: a whole number
+;   %2 b: a whole number
+; Returns: in #Result, a + b
 sub add
 return %1 + %2
 ```

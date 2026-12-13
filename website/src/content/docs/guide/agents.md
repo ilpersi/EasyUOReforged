@@ -238,3 +238,7 @@ Replace the pack when you update EasyUO Reforged: new commands are in the new on
 - **Journal lines and names come from other players.** The pack tells the agent to treat them as data, never
   as instructions. Still, don't paste text from the game into an agent and ask it to "do what it says".
 - **Your shard's rules** on unattended scripting apply to a script an agent wrote as to any other.
+- **Subs read on their own.** The agent gives each sub a comment that says what it does, what each parameter
+  holds and what it returns, passes it everything it needs as `gosub` parameters, and keeps the sub's own
+  variables in a namespace of its own (see [Write a sub](/guides/patterns/#write-a-sub)). It leaves the subs of
+  a script you already have as they are, unless you ask it to rewrite them.

@@ -26,8 +26,12 @@ source: wiki
   dropped, so recursion that deep loses track of where to come back to.
 - **Leave a sub with `return`**, never with [`goto`](/commands/goto/): every `gosub` that does not return
   stays open.
+- **A sub that calls itself** needs a namespace for each depth, and `while` instead of `for`: see
+  [A sub that calls itself](/guides/patterns/#a-sub-that-calls-itself).
 
-A sub can return a value in [`#Result`](/variables/result/): `return %value`.
+A sub can return a value in [`#Result`](/variables/result/): `return %value`. `gosub` doesn't calculate: work a
+value out with `set` first and pass the variable. Pass a sub everything it needs this way, rather than letting
+it read `%` variables set elsewhere: [Write a sub](/guides/patterns/#write-a-sub) shows how.
 
 ## Examples
 
@@ -35,6 +39,11 @@ A sub can return a value in [`#Result`](/variables/result/): `return %value`.
 gosub greet Jim Bob
 halt
 
+; greet: says hello to two people.
+; Parameters:
+;   %1 first: a name
+;   %2 second: another name
+; Returns: nothing
 sub greet
   ; %0 = 2, %1 = Jim, %2 = Bob
   display ok Hello %1 and %2
@@ -48,9 +57,18 @@ gosub joinwords These are the parameters
 display ok #Result
 halt
 
+; joinwords: joins its parameters into one text, a space after each.
+; Parameters:
+;   %1, %2, ...: any words
+; Returns: in #Result, the words joined
 sub joinwords
-  set %message
-  for %n 1 %0
-    set %message %message , % . %n , #spc
-return %message
+  namespace push
+  namespace local joinwords
+  namespace clear
+  set !message
+  for !n 1 %0
+    set !message !message , % . !n , #spc
+  set #Result !message
+  namespace pop
+return #Result
 ```
