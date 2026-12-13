@@ -213,14 +213,44 @@ picture (99 colours, the most common 76% of the grid, no grey), and the owner sa
 GDI read and a capture taken one after the other were 100% equal (194 colours), and no point changed over 1.5 s,
 so a blanked frame would have shown.
 
+Then the beta on NVIDIA again (the owner's yes: Windows' per-app GPU preference `GpuPreference=2;` for
+`UOCH_n0p3_Client00.exe`, the beta's copy, under `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`; restarted
+14:27, `nvoglv32.dll` loaded), with the builds stamped `da518a5`: the stale state again (GDI 2 colours, 1188 of 1296
+grid points grey; a capture 183 colours, no point equal). `FlashProbe2.ps1` (14:33, 48 `PrintWindow` calls): the
+owner saw no flicker. The probe's own reads can't show it there, since all of them read the stale picture.
+
+Then `tests/euo/pixel-capture-hand-test.euo` on that beta, three times (the owner's yes, `EUOCli run --client 1`),
+with the `da518a5` builds, which have every rule:
+
+| | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| First read (with the check) | 140 ms | 203 ms | 157 ms |
+| Grids 1, 2, covered: 500 reads | 219, 265, 328 ms | 1000, 1062, 656 ms | 344, 406, 641 ms |
+| Colours (grid 1) | 251 | 251 | 266 |
+| Grid 2 / covered grid equal to grid 1 | 100% / 98% | 100% / 98% | 100% / 98% |
+| Backpack's middle saved | 1343,546: 0 | 1549,645: 2064 | 179,166: 2064 |
+| `cmppix` sees it closed | FAIL, 1200 polls of 134 ms | 38 polls of 158 ms | 15 polls of 170 ms |
+| Reopened at | (not reached) | 64,64, not 1434,543 | 80,80, not 64,64 |
+| Result | 5 pass, 1 fail | 6 pass, 0 fail | 6 pass, 0 fail |
+
+- Run 1 failed on the beta's see-through (grid) backpack skin: the backpack's middle showed the black background, so
+  closing the backpack changed nothing. The owner switched the skin off, and the hand test's header now says to.
+- The beta opened the backpack again at a new place each time (64,64, then 80,80), so the "colour comes back"
+  check could not run with this build on NVIDIA. It passed there earlier in the day, before the flat, undrawn and
+  OpenGL rules; none of them touches a window in capture mode except the survey of each capture, which the
+  covered grids and the polls went through.
+- Run 2's grids were 3 to 4 times slower than runs 1 and 3, with the same build and mode; the beta was slower to
+  give a capture then. Nothing failed.
+
+Then, on the same beta (the owner's yes), `KalOcrDiag.euo` with the book at 1169,468: KalOCR's two colours read
+right (16777215 and 16185078), and the header and first row map is equal to the night's NVIDIA and Intel runs in
+all 16,856 pixels. Inside the book, the step-4 map differs in 41 of 17,556 cells, and each of them is the diag's
+`?`: its 84-colour list was full before that colour came up, because what is around the book differs. No cell
+with a listed colour differs. `getBodInfo` read the same 10 rows as the book shows, in 1.3 s (2.6 s on NVIDIA
+in the night, 1.4 s on Intel).
+
 ## 8. Open
 
-- Whether `PrintWindow` flashes the beta on NVIDIA. On Intel it doesn't (section 7). On NVIDIA the GDI surface
-  is stale, so a probe can't see a flash: only the owner's eyes, with the beta on NVIDIA. The NVIDIA hand tests
-  ran in capture mode (a capture on almost every read) and no flicker was mentioned, which is a hint only.
-- The beta on NVIDIA with this branch's final build: the flat-capture, undrawn and OpenGL rules came after the
-  NVIDIA runs. They can't change anything there by design (the beta loads `opengl32.dll`, its GDI read is flat,
-  its captures are the game), and the unit tests cover it, but it was not run live again.
 - The reporter's PC: the final proof is their run of a test build.
 - A display scale above 100%.
 - User-side workaround for EasyUO 1.5/1.6 and older Reforged versions: on the integrated GPU (Windows Settings >

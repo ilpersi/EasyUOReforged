@@ -4,6 +4,8 @@
 ;  macro. It sends nothing else to the shard and moves nothing. It ends in halt.
 ;
 ;  Before running: the client logged in, the character standing still, no container gump open.
+;  On the beta, switch off the see-through (grid) backpack skin: with it the backpack's middle shows
+;  what is behind it, so closing the backpack changes nothing there and step 4 fails.
 ;  Run it in the editor and watch its Output panel (no message box, which would hold the client).
 ;  What it asks you to do is also written in the client's system messages.
 ;  Each result is a line: RESULT <what> <PASS|FAIL|INFO> observed=... expected=...
@@ -18,13 +20,15 @@
 ;     leave it there; then the same reads again: still nearly all equal to step 1. On a large client
 ;     the game view is only a part of it, so cover where the world is drawn, not the client's middle.
 ;  4. It opens your backpack, saves the pixel in its middle, asks you to close the backpack by hand,
-;     and polls cmppix every tick until the colour changes (1 minute at most). A second later it
-;     tries to open the backpack again and asks you to open it by hand if it didn't (the beta once
-;     ignored the macro there), then polls until the colour is back (1 minute at most). If the
-;     backpack opens at another place (it was open, away from its first place, before the test), its
-;     saved pixel can't come back: the test says so instead of polling. Run it again. The time of
-;     one poll is shown: about 60 ms when GetPixel reads the client, 100 to 150 ms when Reforged
-;     reads it from a picture (one picture per poll).
+;     and polls cmppix every tick until the colour changes (1200 polls at most: about 1 minute when
+;     GetPixel reads the client, about 3 minutes from a picture). A second later it tries to open the
+;     backpack again and asks you to open it by hand if it didn't (the beta once ignored the macro
+;     there), then polls until the colour is back (1200 polls at most). If the backpack opens at
+;     another place (it was open, away from its first place, before the test), its saved pixel can't
+;     come back: the test says so instead of polling. Run it again. The beta may open it at a new
+;     place each time (64,64, then 80,80 on 2026-12-13), and then this last check can't run there.
+;     The time of one poll is shown: about 60 ms when GetPixel reads the client, 100 to 170 ms when
+;     Reforged reads it from a picture (one picture per poll).
 ; ============================================================================
 set %cols 25                    ; grid columns
 set %rows 20                    ; grid rows: %cols * %rows reads
