@@ -101,6 +101,14 @@ unit uocommands;
   reads: FindLiveGump checks before and after the read that the gump is still open, still a server gump of
   the same type, with the same serial, so a window that closed or was replaced meanwhile gives "gone"
   rather than a mix. Nothing else in this unit uses GumpData.
+
+  Port change (GetPix, 2026-12-13): GetPix (SAVEPIX, CMPPIX, uo.dll's GetPix) first asks PixReader
+  (uopixels.pas), and reads GetDC + GetPixel as the original did whenever it doesn't answer. It answers
+  only for a client window whose GDI surface is not what the window shows: client_beta.exe on an
+  NVIDIA GPU keeps a stale picture there, so GetPixel gave the wrong colour everywhere. PixReader finds
+  that out by comparing the two, and then reads that window from PrintWindow captures. Where GetPixel
+  reads the window (client.exe, the beta on other GPUs), the values and the speed are unchanged.
+  docs/pixel-capture-analysis.md.
 }
 
 {$mode delphi}{$H+}
@@ -108,7 +116,7 @@ unit uocommands;
 interface
 uses Windows, SysUtils, Messages, Classes, Registry, access, EuoSortedList,
      uotypes, uovariables, uoselector, uoclidata, tiles, walkrules, walkmap, pathplan, walklive,
-     pathwalk, uoprops, uogumpelems;
+     pathwalk, uoprops, uogumpelems, uopixels;
 
 type
   TSkillEntry   = record
@@ -290,6 +298,7 @@ type
     PathLive    : TLiveOverlay;         // the world model plus what the client holds (PathSource)
     PathWalker  : TPathWalker;
     PropCache   : TPropCache;           // port addition (PROP speed): uoprops' templates and tooltips
+    PixReader   : TPixReader;           // port change (GetPix): reads a window GetPixel can't
     constructor Create(UOSelector : TUOSel; UOVariables : TUOVar; DFunc : TDelayFunc);
     procedure   Free;
     procedure   Key(KeyStr : String; Ctrl,Alt,Shift : Boolean);
@@ -441,6 +450,7 @@ begin
   PathLive:=TLiveOverlay.Create;
   PathWalker:=TPathWalker.Create(PathPlanner,PathLive);
   PropCache:=TPropCache.Create;
+  PixReader:=TPixReader.Create;
   PropPaging:=False;
   PropPageCnt:=0;
   SetLength(PropPages,Length(PropPageAt)*$1000);
@@ -528,6 +538,7 @@ begin
   WalkMap.Free;
   PathPlanner.Free;
   PropCache.Free;
+  PixReader.Free;
   inherited Free;
 end;
 
@@ -2897,6 +2908,8 @@ function TUOCmd.GetPix(X,Y : Cardinal) : Cardinal;
 var
   DC : HDC;
 begin
+  // Port change: a window GetPixel can't read is read from a capture (see the header, GetPix).
+  if PixReader.Read(HWND(UOSel.HWnd),X,Y,Result) then Exit;
   DC:=GetDC(UOSel.HWnd);
   Result:=GetPixel(DC,X,Y);
   ReleaseDC(UOSel.HWnd,DC);

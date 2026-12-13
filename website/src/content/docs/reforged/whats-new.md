@@ -197,6 +197,11 @@ Reforged**, and the [command](/commands/) and [variable](/variables/) lists can 
 - **Stop** ends a script that is inside a [`wait`](/commands/wait/), [`target`](/commands/target/),
   [`waitfor`](/commands/waitfor/) or another waiting command without running anything more. In EasyUO 1.5 the
   line after the wait could still run once.
+- **[`SavePix`](/commands/savepix/)** and **[`CmpPix`](/commands/cmppix/)** read `client_beta.exe` on PCs where
+  Windows can't give its pixels the way EasyUO 1.5 reads them (seen with NVIDIA graphics cards): there every pixel
+  read as the same grey, so OCR scripts such as KalOCR found nothing. Reforged notices it and reads a picture of
+  the client window instead. Everywhere else the colours and the speed are unchanged. `uo.dll`'s
+  [`GetPix`](/dll/getpix/) reads the same way.
 - **[`#EnemyHits`](/variables/enemyhits/)** is a percentage on every shard. EasyUO 1.5 multiplied the
   client's number by 4, which is right only on shards that send health out of 25, and read up to 400 on
   ModernUO shards. On shards that count out of 25 the numbers are the same as before.

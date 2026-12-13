@@ -24,7 +24,7 @@ uses
   EuoLogFileTests, EuoOutlineTests, EuoOutlineViewTests, EuoHttpTests, EuoVarUsageTests,
   EuoWatchViewTests, EuoSearchPathTests, EuoTimersTests, EuoListsTests, EuoLayoutTests,
   EuoTextEncodingTests, UoPropsTests, EuoPropLinesTests, EuoLintHostTests, EuoProblemsViewTests,
-  UoGumpElemsTests;
+  UoGumpElemsTests, PixReaderTests;
 
 type
   TEasyUOTestRunner = class(TTestRunner)

@@ -175,7 +175,9 @@ METHODS = {
         '7.0.117.31), a route can run through a house. Before walking a step, `PathCheck` asks the client about it: '
         'the walker of `path go` does the same.'),
     'GetPix': ([('nn', 'x y')], [('colour', 'number', 'In `$BBGGRR` order.')], 'Reads the colour of a pixel of the client window.',
-        ['SavePix', '#PixCol'], 'The client window has to be visible.'),
+        ['SavePix', '#PixCol'], 'The client window can be covered by other windows, but not minimized. Where Windows can\'t give the pixels of '
+        '`client_beta.exe` (seen with NVIDIA graphics cards), it reads a picture of the client window, as '
+        '[`savepix`](/commands/savepix/#reforged-notes) does.'),
     'GetPropLine': ([('n', 'index')], [('cliloc', 'number', "The line's cliloc number; 0 for a line known only from "
         "its text."), ('text', 'string', 'The line as `#Property` shows it.'), ('values', 'string', 'Its values as the shard '
         'sent them, separated by tabs; a value that is a cliloc is `#` and its number.')],

@@ -177,6 +177,9 @@ unit EuoInterpreter;
   line starting with it was a silent no-op before, and a sub or label called "gump" keeps working. The result
   field is GumpReadRes, not GumpRes: GetVar's client block runs inside "with UOVar,UOCmd do", where GumpRes is
   TUOCmd's selected gump. Clear empties the buffer.
+  Port change (CMPPIX, 2026-12-13): CmpPixProc reads through UOCmd.GetPix, as SavePixProc always did, instead of
+  StdCmd.GetPix (the same GetDC + GetPixel), so both read a client window whose GDI surface is stale from a
+  capture (uo\uopixels.pas). StdCmd.GetPix is kept as ported, unused.
 }
 
 {$mode delphi}{$H+}
@@ -4847,8 +4850,10 @@ begin
   if ParList.Count>2 then
     TF:=ParList[2].StrU<>'F';
 
+  // Port change (2026-12-13): reads through UOCmd.GetPix, as SAVEPIX does, so both see a window GetPixel
+  // can't read (uo\uopixels.pas). It was StdCmd.GetPix(UOSel.HWnd,X,Y), the same GetDC + GetPixel.
   with PixData[ParList[1].Int] do
-    if (StdCmd.GetPix(UOSel.HWnd,X,Y)=Col) xor TF then
+    if (UOCmd.GetPix(X,Y)=Col) xor TF then
   begin
     if ParList.Count>3 then
       if ParList[3].IntValid then
